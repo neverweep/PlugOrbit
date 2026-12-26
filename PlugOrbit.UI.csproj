@@ -1,0 +1,95 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- C# WinUI 3：windows10 TFM 启用 WinRT 投影引用 -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RootNamespace>PlugOrbit</RootNamespace>
+    <AssemblyName>PlugOrbit</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- 版本号单一来源：bug 修复升 patch、新增功能升 minor；与 CMakeLists / app.rc.in / app.manifest 同步 -->
+    <Version>1.0.3</Version>
+    <AssemblyVersion>1.0.3.0</AssemblyVersion>
+    <FileVersion>1.0.3.0</FileVersion>
+    <InformationalVersion>1.0.3</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+
+    <!-- WinUI 3：非打包桌面应用（WindowsPackageType=None 即普通 Win32 EXE） -->
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+
+    <!-- 自包含部署：连 .NET 运行时一起带进输出目录，文件夹即应用 -->
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Platforms>x64</Platforms>
+
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- WinUI XAML 编译要求单线程 XamlPreprocessor 有时更稳；关闭不必要的加速 -->
+    <UseRidGraph>false</UseRidGraph>
+
+    <!-- exe 文件图标：资源管理器 / 任务栏固定项显示的图标 -->
+    <ApplicationIcon>resources\icons\PlugOrbit.ico</ApplicationIcon>
+
+    <!-- 关键修复：dotnet CLI 下 obj/bin 默认是相对路径，
+         而 XamlCompiler.exe（net472 子进程）内部会把 OutputPath 与 SavedStateFile
+         再次拼接，相对路径会翻倍导致 WMC9999 / 空 .g.cs。
+         绝对化 BaseIntermediateOutputPath/BaseOutputPath（SDK 会在此基础上推导，
+         保持其自身的 TFM/RID 追加逻辑不被破坏），以复现 VS 构建的绝对路径条件。 -->
+    <BaseIntermediateOutputPath>$(MSBuildProjectDirectory)\obj\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(MSBuildProjectDirectory)\bin\</BaseOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      排除 scripts/ 下的 .cs：SDK 默认把项目目录内所有 .cs 通配编译，
+      而 scripts/ 里放的是独立的诊断/验证工具源码（例如托盘探针的 P/Invoke 声明）。
+      这些文件不属于 UI 程序集，混进来会撞出 CS0101「命名空间已包含定义」
+      以及随之而来的 WMC9999 XAML 内部错误。
+    -->
+    <Compile Remove="scripts\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 版本与本地包源 packages-cache 一致，离线还原 -->
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260804001" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 运行时窗口图标（AppWindow.SetIcon 按路径加载），复制到输出根目录 -->
+    <None Include="resources\icons\PlugOrbit.ico"
+          Link="PlugOrbit.ico"
+          CopyToOutputDirectory="PreserveNewest" />
+    <!-- 关于页高清标识图（256px PNG；ico 多尺寸解码常取小帧导致发虚） -->
+    <None Include="resources\icons\PlugOrbit_256.png"
+          Link="PlugOrbit_256.png"
+          CopyToOutputDirectory="PreserveNewest" />
+    <!-- 双语资源：非打包 WinUI 3 无法使用 ApplicationLanguages.PrimaryLanguageOverride，
+         由 L10n 直接读取输出目录下的 lang\<culture>\Resources.resw；
+         中英文键集完全一致，缺失时一律回退 en-US -->
+    <None Include="src\ui\Strings\**\*.resw"
+          Link="lang\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+    <!-- WinAppSDK 默认把 .resw 编入 PRI，而资源键含中文/空格/标点，
+         PRI 规范化后会报 0x80073b0f 重复条目；这里只需按文件复制到输出目录，
+         不走 MRT/PRI，故显式排除 PRIResource 编译。 -->
+    <PRIResource Remove="src\ui\Strings\**\*.resw" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 关键修复：App.xaml 不在工程根目录（WinAppSDK 只对根目录 App.xaml 自动收编为
+         ApplicationDefinition），必须显式声明，否则入口 Main 不会生成（CS5001），
+         且 App.xaml 被当 Page 处理会让 XAML 编译 Pass2 崩溃（WMC9999）。 -->
+    <ApplicationDefinition Include="src\ui\App.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </ApplicationDefinition>
+    <Page Remove="src\ui\App.xaml" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "settings": {
+    "start_with_windows": false,
+    "minimize_to_tray": true,
+    "close_to_tray": true,
+    "theme": "system",
+    "enable_logging": true,
+    "log_level": 2,
+    "log_retention_days": 30,
+    "log_directory": "",
+    "usb_debounce_ms": 500,
+    "bluetooth_debounce_ms": 1500,
+    "display_debounce_ms": 1500,
+    "pnp_debounce_ms": 500,
+    "state_stable_count": 2,
+    "duplicate_suppress_ms": 2000
+  },
+  "rules": [
+    {
+      "id": "capture_rule",
+      "name": "采集环境",
+      "description": "连接采集卡后自动启动 OBS",
+      "enabled": false,
+      "priority": 0,
+      "conditions": {
+        "logic": "AND",
+        "conditions": [
+          {
+            "device": "USB\\VID_0FD9&PID_0060",
+            "state": "connected"
+          }
+        ]
+      },
+      "applications": [
+        {
+          "id": "obs",
+          "name": "OBS Studio",
+          "path": "C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe",
+          "working_directory": "C:\\Program Files\\obs-studio\\bin\\64bit",
+          "arguments": "",
+          "instance_policy": "skip",
+          "startup_delay_ms": 2000,
+          "minimize": false,
+          "hidden": false,
+          "wait_for_process": false,
+          "run_as_admin": false
+        }
+      ],
+      "disconnect": {
+        "action": "keep_running",
+        "grace_period_ms": 5000,
+        "force_terminate": false
+      }
+    }
+  ]
+}

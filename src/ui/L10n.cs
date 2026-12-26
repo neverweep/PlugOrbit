@@ -1,0 +1,393 @@
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Reflection;
+using System.Text;
+using System.Xml.Linq;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
+
+namespace PlugOrbit;
+
+/// <summary>
+/// 双语本地化（简体中文 / English），基于独立的语言资源文件：
+/// lang/zh-CN/Resources.resw 与 lang/en-US/Resources.resw，键集完全一致。
+///
+/// 非打包 WinUI 3 进程没有包标识符：Windows.Globalization.ApplicationLanguages.
+/// PrimaryLanguageOverride 会抛 0x80073D54「该进程没有程序包标识符」，MRT 的
+/// 语言候选始终锁定在系统语言上，因此 x:Uid / ResourceManager 无法按用户选择切换。
+///
+/// 本实现不依赖包标识：
+/// • 所有显示文案一律按资源键从 lang/&lt;culture&gt;/Resources.resw 读取；
+/// • 源码中残留的中文仅作为资源键使用，绝不作为兜底文案输出；
+/// • 所选语言文件缺失、损坏或词条缺失时，一律回退到 en-US（英文兜底），
+///   不回退中文；en-US 自身缺失时写入 ui-l10n.log 并明确暴露缺失标记；
+/// • 语言选择存 HKCU\SOFTWARE\PlugOrbit\UI\Language，切换后重启生效。
+/// </summary>
+public static class L10n
+{
+    private const string RegistryKey = @"SOFTWARE\PlugOrbit\UI";
+    private const string RegistryValue = "Language";
+    private const string FallbackCulture = "en-US";
+    private const string MissingMarker = "[Missing translation]";
+
+    private static Dictionary<string, string> _dict = new(StringComparer.Ordinal);
+    private static Dictionary<string, string> _fallback = new(StringComparer.Ordinal);
+    private static List<KeyValuePair<string, string>> _fragOrdered = new();
+    private static string _effective = "zh-CN";
+
+    // ConditionalWeakTable 以弱引用记录已注册翻译的列表/容器：
+    // 页面反复导航 Loaded 会多次进入 ApplyToPage，若不防重会持续累加
+    // ContainerContentChanging / Loaded 订阅，造成重复遍历与内存泄漏。
+    private static readonly ConditionalWeakTable<ListViewBase, object> _translatedLists = new();
+    private static readonly ConditionalWeakTable<FrameworkElement, object> _pendingContainers = new();
+
+    /// <summary>当前语言选择：auto（跟随系统）/ zh-CN / en-US。</summary>
+    public static string SelectedLanguage
+    {
+        get
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RegistryKey);
+                return key?.GetValue(RegistryValue) as string ?? "auto";
+            }
+            catch { return "auto"; }
+        }
+        set
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RegistryKey);
+                key?.SetValue(RegistryValue, value);
+            }
+            catch { /* 注册表不可写时保持本次会话设置 */ }
+        }
+    }
+
+    /// <summary>App 启动时调用：加载所选语言与英文兜底资源（绝不回退中文原文）。</summary>
+    public static void ApplyLanguageOverride()
+    {
+        var selected = SelectedLanguage;
+        _effective = selected == "zh-CN" ? "zh-CN"
+                   : selected == "en-US" ? "en-US"
+                   : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
+                       ? "zh-CN" : "en-US";
+
+        _fallback = LoadResw(FallbackCulture);
+        _dict = _effective == FallbackCulture ? _fallback : LoadResw(_effective);
+
+        if (_dict.Count == 0 && _effective != FallbackCulture)
+        {
+            // 所选语言文件缺失或损坏 → 英文兜底，不回退中文
+            Log($"language '{_effective}' unavailable, falling back to {FallbackCulture}");
+            _dict = _fallback;
+            _effective = FallbackCulture;
+        }
+        if (_fallback.Count == 0)
+            Log("CRITICAL: en-US/Resources.resw missing or unreadable; no fallback language available");
+
+        // 片段表本身也是 en-US/Resources.resw 中的词条（键为中文片段，值为英文片段），
+        // 用于插值/拼接动态文案的兜底翻译；长片段优先，避免被短片段截断。
+        _fragOrdered = _fallback
+            .Where(kv => ContainsCjk(kv.Key))
+            .OrderByDescending(kv => kv.Key.Length)
+            .ToList();
+    }
+
+    /// <summary>按资源键查找文案；当前语言缺失时回退 en-US，绝不返回中文 fallback。</summary>
+    public static string T(string key, string? fallback = null)
+    {
+        if (_dict.TryGetValue(key, out var value)) return value;
+        if (_fallback.TryGetValue(key, out value)) return value;
+        Log($"missing key: {key}");
+        return MissingMarker;
+    }
+
+    /// <summary>把中文原文（作为资源键）翻译为当前界面语言；缺失时回退英文，绝不输出中文原文。</summary>
+    public static string Translate(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return text ?? "";
+        if (_dict.Count == 0 && _fallback.Count == 0) return text;
+        if (text == MissingMarker) return text;
+
+        if (_dict.TryGetValue(text, out var value)) return value;
+        if (_fallback.TryGetValue(text, out value)) return value;
+
+        // 幂等性：控件已翻译过的英文文案、数字、产品名或用户数据不是资源键，
+        // 无中文字符时原样返回，避免页面重复 Loaded 时被误判为缺失。
+        if (!ContainsCjk(text)) return text;
+
+        // 仅英文界面尝试片段替换：用 en-US 资源中的片段词条翻译插值/拼接文案。
+        // 整串精确匹配优先，避免误伤设备名等数据；若替换后仍含中文则视为缺失，不输出中文。
+        if (_effective == FallbackCulture && _fragOrdered.Count > 0)
+        {
+            var s = text;
+            foreach (var kv in _fragOrdered)
+            {
+                if (s.Contains(kv.Key, StringComparison.Ordinal))
+                    s = s.Replace(kv.Key, kv.Value, StringComparison.Ordinal);
+            }
+            if (!ContainsCjk(s)) return s;
+        }
+
+        // 未知中文多为设备名 / 规则名等用户数据：原样返回，绝不破坏数据；
+        // 真正的 UI 漏翻由构建期静态校验（scripts/acceptance/check_l10n.py）拦截。
+        Log($"untranslated text: {text}");
+        return text;
+    }
+
+    private static bool ContainsCjk(string s)
+    {
+        foreach (var ch in s)
+            if (ch >= '\u4e00' && ch <= '\u9fff') return true;
+        return false;
+    }
+
+    private static void Log(string message)
+    {
+        try
+        {
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "PlugOrbit", "ui-l10n.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.AppendAllText(path, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}\n", Encoding.UTF8);
+        }
+        catch { /* 日志目录不可写时忽略，不影响界面呈现 */ }
+    }
+
+    /// <summary>遍历可视化树及非可视树容器（下拉项 / 菜单 / 内联 Run），把中文键替换为当前语言文案。</summary>
+    public static void ApplyTo(DependencyObject? root)
+    {
+        if (root is null || (_dict.Count == 0 && _fallback.Count == 0)) return;
+        ApplyNode(root, new HashSet<object>());
+    }
+
+    /// <summary>翻译浮出层（MenuFlyout / Flyout）：它们挂在 Popup 上，不在页面可视化树中。</summary>
+    public static void ApplyTo(FlyoutBase? flyout)
+    {
+        if (flyout is null || (_dict.Count == 0 && _fallback.Count == 0)) return;
+        ApplyFlyout(flyout, new HashSet<object>());
+    }
+
+    /// <summary>
+    /// 页面加载后调用：翻译当前可视化树，并为列表注册「新行容器实例化后翻译」。
+    /// 规则/应用/设备列表的数据来自 daemon 异步回调，行模板在 ApplyTo 之后才生成，
+    /// 只靠一次遍历会漏掉行内按钮与内联文案。
+    /// </summary>
+    public static void ApplyToPage(FrameworkElement page)
+    {
+        ApplyTo(page);
+        if (_dict.Count == 0 && _fallback.Count == 0) return;
+        var seen = new HashSet<DependencyObject>();
+        void Walk(DependencyObject node)
+        {
+            if (!seen.Add(node)) return;
+            if (node is ListViewBase list && !_translatedLists.TryGetValue(list, out _))
+            {
+                _translatedLists.Add(list, new object());
+                ApplyToContainers(list);
+            }
+            if (node is UIElement ui)
+            {
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(ui); ++i)
+                    if (VisualTreeHelper.GetChild(ui, i) is DependencyObject child) Walk(child);
+            }
+        }
+        Walk(page);
+    }
+
+    /// <summary>虚拟化列表每次生成新行容器时翻译一次行内文案（含按钮、Run、下拉项）。</summary>
+    private static void ApplyToContainers(ListViewBase list)
+    {
+        list.ContainerContentChanging += (sender, e) =>
+        {
+            if (e.ItemContainer is not FrameworkElement container) return;
+            // 容器复用/已在树中时 Loaded 不会再触发：此时必须立即翻译新行内容。
+            if (container.IsLoaded)
+            {
+                ApplyTo(container);
+                return;
+            }
+            // 同一个容器在 Loaded 前可能多次触发 ContainerContentChanging，只挂一次回调。
+            if (_pendingContainers.TryGetValue(container, out _)) return;
+            _pendingContainers.Add(container, new object());
+            void OnLoaded(object? sender, RoutedEventArgs args)
+            {
+                container.Loaded -= OnLoaded;
+                _pendingContainers.Remove(container);
+                ApplyTo(container);
+            }
+            container.Loaded += OnLoaded;
+        };
+    }
+
+    private static void TranslateProperties(object node)
+    {
+        // Content 在 ContentControl 上是 object 类型，需单独处理；其余为 string 属性。
+        if (node is ContentControl cc && cc.Content is string content)
+        {
+            var tr = Translate(content);
+            if (!ReferenceEquals(tr, content)) cc.Content = tr;
+        }
+
+        // ToggleSwitch 的开/关态文案同为 object 属性，反射字符串列表覆盖不到。
+        if (node is ToggleSwitch toggle)
+        {
+            if (toggle.OnContent is string onStr)
+            {
+                var tr = Translate(onStr);
+                if (!ReferenceEquals(tr, onStr)) toggle.OnContent = tr;
+            }
+            if (toggle.OffContent is string offStr)
+            {
+                var tr = Translate(offStr);
+                if (!ReferenceEquals(tr, offStr)) toggle.OffContent = tr;
+            }
+        }
+
+        // ToolTipService.ToolTip 是附加属性，不在实例属性反射范围内，单独处理。
+        if (node is UIElement tipOwner)
+        {
+            if (ToolTipService.GetToolTip(tipOwner) is string tip)
+            {
+                var tr = Translate(tip);
+                if (!ReferenceEquals(tr, tip)) ToolTipService.SetToolTip(tipOwner, tr);
+            }
+        }
+
+        foreach (var prop in PublicProps(node))
+        {
+            if (prop.Name is "Content" or "Text" or "PlaceholderText" or "Header" or "Description"
+                && prop.PropertyType == typeof(string) && prop.CanWrite)
+            {
+                try
+                {
+                    if (prop.GetValue(node) is string s)
+                    {
+                        var tr = Translate(s);
+                        if (!ReferenceEquals(tr, s)) prop.SetValue(node, tr);
+                    }
+                }
+                catch { /* 个别控件属性在特定状态下不可读，不应中断整棵树的翻译 */ }
+            }
+        }
+    }
+
+    /// <summary>只枚举无参 public 属性：索引器会让 GetValue(node) 抛 TargetParameterCountException。</summary>
+    private static IEnumerable<PropertyInfo> PublicProps(object node)
+    {
+        foreach (var prop in node.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public))
+        {
+            if (prop.CanRead && prop.GetIndexParameters().Length == 0) yield return prop;
+        }
+    }
+
+    private static void ApplyFlyout(FlyoutBase flyout, HashSet<object> visited)
+    {
+        if (!visited.Add(flyout)) return;
+        if (flyout is MenuFlyout menu)
+        {
+            ApplyMenuItems(menu.Items, visited);
+            return;
+        }
+        foreach (var prop in PublicProps(flyout))
+        {
+            if (prop.Name is not "Content" || !prop.CanWrite) continue;
+            object? value;
+            try { value = prop.GetValue(flyout); }
+            catch { continue; }
+            if (value is string s)
+            {
+                var tr = Translate(s);
+                if (!ReferenceEquals(tr, s)) prop.SetValue(flyout, tr);
+            }
+            else if (value is DependencyObject contentObj)
+                ApplyNode(contentObj, visited);
+        }
+    }
+
+    private static void ApplyMenuItems(IEnumerable<MenuFlyoutItemBase> items, HashSet<object> visited)
+    {
+        foreach (var item in items) ApplyNode(item, visited);
+    }
+
+    private static void ApplyNode(object node, HashSet<object> visited)
+    {
+        if (!visited.Add(node)) return;
+
+        TranslateProperties(node);
+
+        if (node is ContentControl cc && cc.Content is DependencyObject contentObj)
+            ApplyNode(contentObj, visited);
+
+        // TextBlock.Inlines 中的 Run/Span 不属于 VisualTreeHelper 子节点，
+        // 规则页「触发: 」「断开: 」、应用页「引用: 」都靠这里翻译。
+        if (node is TextBlock tb)
+            foreach (var inline in tb.Inlines) ApplyNode(inline, visited);
+        if (node is Microsoft.UI.Xaml.Documents.Span span)
+            foreach (var inline in span.Inlines) ApplyNode(inline, visited);
+
+        // ComboBox / ListView 的静态项在 Items 集合中，未展开时不在可视化树里。
+        if (node is ItemsControl ic && ic.ItemsSource is null)
+        {
+            for (int i = 0; i < ic.Items.Count; ++i)
+            {
+                var item = ic.Items[i];
+                if (item is DependencyObject itemObj) ApplyNode(itemObj, visited);
+                else if (item is string itemStr)
+                {
+                    var tr = Translate(itemStr);
+                    if (!ReferenceEquals(tr, itemStr))
+                    {
+                        try { ic.Items[i] = tr; } catch { /* 只读集合忽略 */ }
+                    }
+                }
+            }
+        }
+
+        if (node is MenuFlyout menu) ApplyMenuItems(menu.Items, visited);
+        if (node is MenuFlyoutSubItem sub) ApplyMenuItems(sub.Items, visited);
+
+        // Button.Flyout / UIElement.ContextFlyout 等浮出层同样在可视化树之外。
+        foreach (var prop in PublicProps(node))
+        {
+            if (!typeof(FlyoutBase).IsAssignableFrom(prop.PropertyType)) continue;
+            try
+            {
+                if (prop.GetValue(node) is FlyoutBase fb) ApplyFlyout(fb, visited);
+            }
+            catch { /* 某些浮出层属性仅在特定状态下可取，忽略不影响其它节点 */ }
+        }
+
+        if (node is UIElement ui)
+        {
+            int count = VisualTreeHelper.GetChildrenCount(ui);
+            for (int i = 0; i < count; ++i)
+            {
+                var child = VisualTreeHelper.GetChild(ui, i);
+                if (child is DependencyObject childObj) ApplyNode(childObj, visited);
+            }
+        }
+    }
+
+    private static Dictionary<string, string> LoadResw(string culture)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "lang", culture, "Resources.resw");
+            if (!File.Exists(path)) return result;
+            var doc = XDocument.Load(path);
+            foreach (var data in doc.Descendants("data"))
+            {
+                var key = (string?)data.Attribute("name");
+                var value = (string?)data.Element("value");
+                if (!string.IsNullOrEmpty(key) && value is not null) result[key] = value;
+            }
+        }
+        catch { /* 资源损坏时返回空字典，由调用方回退 en-US */ }
+        return result;
+    }
+}

@@ -1,0 +1,354 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  设备页：清晰的设备管理
+  ==================================================================
+  顶部：标题 + 副标题；工具行：搜索 / 类型筛选 / 连接状态筛选 / 显示已忽略 / 重新扫描
+  主体：ListView 风格的设备列表（状态点 + 名称 + 类型 + 详情 + 更多操作）
+  批量操作栏：勾选设备后出现
+  保持 code-behind 依赖的控件名与事件不变。
+-->
+<Page
+    x:Class="PlugOrbit.DevicePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:loc="using:PlugOrbit.Helpers"
+    xmlns:local="using:PlugOrbit"
+    mc:Ignorable="d">
+
+    <Grid Padding="{StaticResource HlPageMargin}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题区 -->
+        <StackPanel Grid.Row="0" Spacing="6">
+            <TextBlock x:Uid="DevicePage_Title" Text="设备"
+                       Style="{StaticResource HlPageTitle}" />
+            <TextBlock Text="实时设备状态与识别信息" Style="{StaticResource HlPageSubtitle}" />
+        </StackPanel>
+
+        <!--
+          工具行分两行排布，而不是一行塞 7 个控件。
+          原先 7 列同居一行：搜索框是 2*，其余 6 列全是 Auto（各带 MinWidth 120~130），
+          Auto 列先按内容吃满，星号列只剩残渣 —— 实测搜索框被压到约 180px
+          （正好是它的 MinWidth），而「搜索设备名称或标识」这句提示语根本显示不全。
+          现在拆成两行：
+            第一行：搜索框（* 独占剩余宽度）+ 显示已忽略 + 重新扫描
+            第二行：类型 / 状态 / 分组 / 排序 四个筛选，等宽均分
+          搜索是最常用的操作，优先给它宽度；筛选是低频操作，放在次行不影响效率。
+        -->
+        <Border Grid.Row="1" Style="{StaticResource HlCardCompact}" Margin="0,24,0,0">
+            <StackPanel Spacing="12">
+
+                <!-- 第一行：搜索 + 次要操作 -->
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox x:Name="TxtSearch" Grid.Column="0"
+                             PlaceholderText="搜索设备名称或标识"
+                             loc:Localize.Tip="Tip.Device.Search|按设备名称、标识、别名或类型筛选列表"
+                             TextChanged="Search_Changed"
+                             Style="{StaticResource HlTextBox}" />
+
+                    <CheckBox x:Name="ChkShowIgnored" Grid.Column="1"
+                              x:Uid="DevicePage_ShowIgnored" Content="显示已忽略"
+                              loc:Localize.Tip="Tip.Device.ShowIgnored|勾选后在列表中一并显示已被忽略的设备"
+                              Checked="Filter_Changed" Unchecked="Filter_Changed"
+                              VerticalAlignment="Center" />
+
+                    <Button x:Name="BtnScan" Grid.Column="2"
+                            x:Uid="DevicePage_ScanButton" Content="重新扫描"
+                            loc:Localize.Tip="Tip.Device.Scan|重新枚举并刷新当前连接的所有设备"
+                            Click="BtnScan_Click" Style="{StaticResource HlPrimaryButton}"
+                            VerticalAlignment="Center" />
+                </Grid>
+
+                <!-- 第二行：四个筛选等宽，视觉上整齐，也避免任一项被挤成省略号 -->
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                <ComboBox x:Name="CmbFilter" Grid.Column="0"
+                          SelectionChanged="CmbFilter_SelectionChanged"
+                          Style="{StaticResource HlComboBox}" SelectedIndex="0"
+                          HorizontalAlignment="Stretch"
+                          loc:Localize.Tip="Tip.Device.FilterType|按设备类型筛选">
+                    <ComboBoxItem x:Uid="DevicePage_FilterAll" Content="全部类型" Tag="all" />
+                    <ComboBoxItem Content="USB" Tag="Usb" />
+                    <ComboBoxItem Content="蓝牙" Tag="Bluetooth" />
+                    <ComboBoxItem Content="有线网络" Tag="WiredNetwork" />
+                    <ComboBoxItem Content="无线网络" Tag="WirelessNetwork" />
+                    <ComboBoxItem Content="U盘" Tag="UsbFlashDrive" />
+                    <ComboBoxItem Content="移动硬盘" Tag="PortableHardDrive" />
+                    <ComboBoxItem Content="SD卡" Tag="SdCard" />
+                    <ComboBoxItem Content="逻辑卷" Tag="Volume" />
+                    <ComboBoxItem Content="显示器" Tag="Display" />
+                    <ComboBoxItem Content="鼠标" Tag="Mouse" />
+                    <ComboBoxItem Content="键盘" Tag="Keyboard" />
+                    <ComboBoxItem Content="摄像头" Tag="Camera" />
+                    <ComboBoxItem Content="麦克风" Tag="Microphone" />
+                    <ComboBoxItem Content="PnP" Tag="Pnp" />
+                </ComboBox>
+
+                <ComboBox x:Name="CmbState" Grid.Column="1"
+                          SelectionChanged="Filter_Changed"
+                          Style="{StaticResource HlComboBox}" SelectedIndex="0"
+                          HorizontalAlignment="Stretch"
+                          loc:Localize.Tip="Tip.Device.FilterState|按连接状态筛选">
+                    <ComboBoxItem Content="全部状态" Tag="all" />
+                    <ComboBoxItem Content="已连接" Tag="connected" />
+                    <ComboBoxItem Content="未连接" Tag="disconnected" />
+                </ComboBox>
+
+                <ComboBox x:Name="CmbGroup" Grid.Column="2"
+                          SelectionChanged="Filter_Changed"
+                          Style="{StaticResource HlComboBox}" SelectedIndex="0"
+                          HorizontalAlignment="Stretch"
+                          loc:Localize.Tip="Tip.Device.FilterGroup|按分组筛选">
+                    <ComboBoxItem Content="全部分组" Tag="all" />
+                    <ComboBoxItem Content="未分组" Tag="ungrouped" />
+                </ComboBox>
+
+                <!-- 排序：与表头点击互通（下拉选列 + 表头切换方向） -->
+                <ComboBox x:Name="CmbSortBy" Grid.Column="3"
+                          SelectionChanged="CmbSortBy_SelectionChanged"
+                          Style="{StaticResource HlComboBox}" SelectedIndex="0"
+                          HorizontalAlignment="Stretch"
+                          loc:Localize.Tip="Tip.Device.SortBy|选择排序方式">
+                    <ComboBoxItem Content="按连接状态" Tag="state" />
+                    <ComboBoxItem Content="按名称" Tag="name" />
+                    <ComboBoxItem Content="按类型" Tag="type" />
+                    <ComboBoxItem Content="按分组" Tag="group" />
+                </ComboBox>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- 批量操作栏：第一行是数量 + 操作按钮，第二行是结果反馈（成功/失败原因，避免静默失败） -->
+        <Border Grid.Row="2" x:Name="BatchBar" Style="{StaticResource HlCardCompact}"
+                Margin="0,16,0,0" Visibility="Collapsed">
+            <Grid ColumnSpacing="12" RowSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Column="0" x:Name="TxtBatchCount" VerticalAlignment="Center"
+                           Style="{StaticResource HlBody}" />
+                <Button Grid.Column="1" Content="建规则" Click="BatchCreateRule_Click"
+                        loc:Localize.Tip="Tip.Device.BatchCreateRule|用选中的设备新建一条自动化规则"
+                        Style="{StaticResource HlPrimaryButton}" />
+                <Button Grid.Column="2" Content="忽略" Click="BatchIgnore_Click"
+                        loc:Localize.Tip="Tip.Device.BatchIgnore|忽略选中的设备：仍会记录，但不参与规则触发"
+                        Style="{StaticResource HlButton}" />
+                <Button Grid.Column="3" Content="取消忽略" Click="BatchUnignore_Click"
+                        loc:Localize.Tip="Tip.Device.BatchUnignore|恢复选中的设备参与规则触发"
+                        Style="{StaticResource HlButton}" />
+                <Button Grid.Column="4" Content="移到分组" Click="BatchSetGroup_Click"
+                        loc:Localize.Tip="Tip.Device.BatchGroup|把选中的设备批量设置到同一分组（留空则取消分组）"
+                        Style="{StaticResource HlButton}" />
+                <Button Grid.Column="5" Content="清除选择" Click="BatchClear_Click"
+                        loc:Localize.Tip="Tip.Device.BatchClear|取消当前所有勾选，收起批量操作栏"
+                        Style="{StaticResource HlCompactButton}" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="6"
+                           x:Name="TxtBatchStatus" Visibility="Collapsed"
+                           Style="{StaticResource HlCaption}" FontSize="12"
+                           Foreground="{ThemeResource HlSecondaryTextBrush}"
+                           TextWrapping="Wrap" />
+            </Grid>
+        </Border>
+
+        <!-- 批量操作栏下方的常显提示：不随 BatchBar 折叠，扫描/忽略失败等也能看到 -->
+        <TextBlock Grid.Row="3" x:Name="TxtPageNotice" Visibility="Collapsed"
+                   Margin="0,8,0,0"
+                   Style="{StaticResource HlCaption}" FontSize="12"
+                   Foreground="{ThemeResource HlSecondaryTextBrush}"
+                   TextWrapping="Wrap" />
+
+        <!-- 设备列表 -->
+        <Grid Grid.Row="4" Margin="0,24,0,0">
+            <Border Style="{StaticResource HlCard}" Padding="0">
+                <!--
+                  必须用 Grid 而不是 StackPanel：StackPanel 会给子元素「无限高度」，
+                  ListView 因此永不认为自己需要滚动，内容超出就被直接裁掉（没有滚动条）。
+                  Grid 的行定义给 ListView 一个受父级约束的高度，滚动才成立。
+                -->
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <!--
+                      表头：可点击排序（同一列再点切换升降序）。
+                      表头与行模板共用同一套固定列宽 —— WinUI 3 没有 WPF 的 SharedSizeGroup，
+                      两套 Grid 都用 Auto 时列宽会各自按内容算，分割线必然错位。
+                      水平留白也对齐：ListView 的 Padding(0) + ListViewItem 的 Padding(0)
+                      + 行 Grid 的 Padding(12,x)，使表头与行内容起点同为 12。
+                      列宽：勾选 40 / 状态点 28 / 内容 * / 状态 96 / 间距 12 / 菜单 40 / 尾距 12。
+                      状态列与「更多」按钮之间留 12px 间隙列，避免文字贴到按钮上。
+                    -->
+                    <Grid Grid.Row="0" Height="40" Padding="12,0" Background="{ThemeResource HlSubtleBackgroundBrush}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="40" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="104" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="44" />
+                            <ColumnDefinition Width="8" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="1" x:Name="BtnSortName" Style="{StaticResource HlTableHeaderButton}"
+                                Content="名称" loc:Localize.Tip="Tip.Device.SortName|点击按名称排序（再次点击切换升序/降序）" />
+                        <Button Grid.Column="2" x:Name="BtnSortState" Style="{StaticResource HlTableHeaderButton}"
+                                Content="连接状态" loc:Localize.Tip="Tip.Device.SortState|点击按连接状态排序（再次点击切换升序/降序）" />
+                    </Grid>
+
+                    <!--
+                      滚动条常显：WinUI 的 Fluent 滚动条默认是 overlay，
+                      鼠标不悬停时会完全淡出，用户会以为「列表显示不全且没有滚动条」。
+                      显式指定 Visible + IsVerticalRailEnabled 让它一直可见可拖。
+                      底部 Margin 给最后一行留呼吸空间，避免贴边框被误读成截断。
+                    -->
+                    <ListView Grid.Row="1" x:Name="DeviceCards" SelectionMode="None"
+                              Padding="0,0,0,8"
+                              HorizontalAlignment="Stretch"
+                              ScrollViewer.HorizontalScrollMode="Disabled"
+                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                              ScrollViewer.VerticalScrollBarVisibility="Visible"
+                              ScrollViewer.VerticalScrollMode="Enabled"
+                              ScrollViewer.IsVerticalRailEnabled="True">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <!-- 容器 padding 归零：行内留白统一由行 Grid 的 Padding 提供，
+                                     否则会与表头的 Padding 叠加造成列错位 -->
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="MinHeight" Value="0" />
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:DeviceCardViewModel">
+                                <Grid ColumnSpacing="0" Padding="12,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="104" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="44" />
+                                        <ColumnDefinition Width="8" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <CheckBox Grid.Column="0" MinWidth="0"
+                                              IsChecked="{x:Bind IsSelected, Mode=TwoWay}"
+                                              loc:Localize.Tip="Tip.Device.RowSelect|勾选该设备以进行批量操作（建规则 / 忽略 / 分组）"
+                                              Checked="Select_Changed" Unchecked="Select_Changed"
+                                              VerticalAlignment="Center" Tag="{x:Bind}" />
+
+                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center"
+                                                Margin="0,0,8,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <!-- 类型图标：按设备类型分配字形与深浅色 -->
+                                            <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                                      Glyph="{x:Bind IconGlyph, Mode=OneWay}"
+                                                      Foreground="{x:Bind IconColor, Mode=OneWay}"
+                                                      VerticalAlignment="Center" />
+                                            <TextBlock Text="{x:Bind Name, Mode=OneWay}"
+                                                       Style="{StaticResource HlTableText}" FontWeight="SemiBold" />
+                                            <Border Background="{ThemeResource HlSubtleBackgroundBrush}"
+                                                    CornerRadius="4" Padding="6,2">
+                                                <TextBlock Text="{x:Bind TypeText, Mode=OneWay}"
+                                                           Style="{StaticResource HlCaption}" FontSize="11" />
+                                            </Border>
+                                            <Border Background="{ThemeResource HlSubtleBackgroundBrush}"
+                                                    CornerRadius="4" Padding="6,2"
+                                                    Visibility="{x:Bind GroupVisibility, Mode=OneWay}">
+                                                <TextBlock Text="{x:Bind GroupText, Mode=OneWay}"
+                                                           Style="{StaticResource HlCaption}" FontSize="11" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{x:Bind DetailText, Mode=OneWay}"
+                                                   Style="{StaticResource HlCaption}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <!-- 连接状态：色灯紧贴文字左侧，组成一个不可分割的状态单元 -->
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
+                                                VerticalAlignment="Center">
+                                        <Ellipse Width="9" Height="9" VerticalAlignment="Center"
+                                                 Fill="{x:Bind StateDot, Mode=OneWay}" />
+                                        <TextBlock Text="{x:Bind StateText, Mode=OneWay}"
+                                                   Style="{StaticResource HlCaption}"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <!--
+                                      「更多」按钮：两个真实原因叠加，都不是字体问题。
+                                      1) 原来写在 Grid.Column="5"，而这一行只有 6 列（索引 0~5），
+                                         第 5 列就是最后那个 12px 尾距列 —— 按钮被塞进 12px 宽的格子，
+                                         图标被裁到看不见。表头那一行把「名称/连接状态」按钮放在 1/2 列，
+                                         网格列序与内容语义并不对应，容易数错列。按钮应落在第 4 列（44px）。
+                                      2) 视觉符号不再依赖私有区字形。E712 在 Segoe MDL2 的 cmap 里
+                                         确实存在（字形索引 118），但「有映射」不等于「字形可见」，
+                                         实测渲染为空白。改用普通 Unicode 字符 ⋯ (U+22EF)，
+                                         走 Segoe UI 常规字体，任何系统上都必然可见。
+                                    -->
+                                    <Button Grid.Column="4" Padding="0" MinWidth="0" MinHeight="28"
+                                            HorizontalAlignment="Stretch"
+                                            VerticalAlignment="Center"
+                                            HorizontalContentAlignment="Center"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            loc:Localize.Tip="Tip.Common.More|更多操作">
+                                        <TextBlock Text="⋯" FontSize="17" LineHeight="18"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{ThemeResource HlSecondaryTextBrush}" />
+                                        <Button.Flyout>
+                                            <MenuFlyout>
+                                                <MenuFlyoutItem Text="用此设备新建规则"
+                                                                loc:Localize.Tip="Tip.Device.MenuCreateRule|打开规则编辑器，自动把此设备填为条件"
+                                                                Click="MenuCreateRule_Click" Tag="{x:Bind}" />
+                                                <MenuFlyoutItem Text="基于此设备自动生成规则"
+                                                                loc:Localize.Tip="Tip.Device.MenuAutoCreateRule|按设备类型快速生成一条规则草稿"
+                                                                Click="MenuAutoCreateRule_Click" Tag="{x:Bind}" />
+                                                <MenuFlyoutItem Text="{x:Bind MenuIgnoreText, Mode=OneWay}"
+                                                                loc:Localize.Tip="Tip.Device.MenuIgnore|忽略后仍会记录设备，但不参与规则触发；再次点击取消忽略"
+                                                                Click="MenuIgnoreToggle_Click" Tag="{x:Bind}" />
+                                                <MenuFlyoutItem Text="设置别名与分组"
+                                                                loc:Localize.Tip="Tip.Device.MenuEditMeta|设置显示别名与分组"
+                                                                Click="MenuEditMeta_Click" Tag="{x:Bind}" />
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
+            </Border>
+
+            <TextBlock x:Name="TxtNoDevice" Text="没有匹配当前筛选条件的设备。"
+                       Visibility="Collapsed" Style="{StaticResource HlCaption}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
+    </Grid>
+</Page>

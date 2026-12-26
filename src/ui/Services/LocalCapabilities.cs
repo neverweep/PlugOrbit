@@ -1,0 +1,381 @@
+using System.Xml.Linq;
+using PlugOrbit.Models;
+
+namespace PlugOrbit.Services;
+
+/// <summary>
+/// 与 daemon 无关的本地能力：Windows 启动项扫描 / 恢复、进程检测、自启动注册表。
+/// Demo 与 IPC 两种数据源共用（daemon 协议 v1 未定义这些消息，属 UI 本地能力）。
+/// </summary>
+public static class LocalCapabilities
+{
+    // ---------------------------------------------------------------- 启动项
+
+    public static IReadOnlyList<StartupItemInfo> ScanStartupItems()
+    {
+        var items = new List<StartupItemInfo>();
+        // 1) 注册表 Run 键（HKCU / HKLM）
+        ScanRunKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", "HKCU\\...\\Run", 0, isHklm: false, items);
+        ScanRunKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", "HKLM\\...\\Run", 1, isHklm: true, items);
+        // 2) 启动文件夹（当前用户 / 公共）
+        ScanStartupFolder(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "启动文件夹（当前用户）", 2, items);
+        ScanStartupFolder(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), "启动文件夹（公共）", 3, items);
+        // 3) MSIX / Store 应用的 windows.startupTask（如 Twinkle Tray），
+        //    它们不写 Run 键也不放启动文件夹，任务管理器「启动」页能看到，旧扫描会漏掉。
+        ScanMsixStartupTasks(items);
+        return items;
+    }
+
+    private const string DisabledPrefix = "DISABLED_";  // 仅兼容清理历史遗留的改名项
+    private const string RunKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+    private const string ApprovedRunPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    private const string ApprovedFolderPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
+
+    /// <summary>
+    /// Windows StartupApproved 二进制标记：12 字节，首字节 0x02=启用 / 0x03=禁用，
+    /// 后 8 字节为禁用时刻 FILETIME。任务管理器「启动」页即读写此标记。
+    /// 用此方式禁用不会重命名 Run 值或 .lnk 文件，完全保持启动项原样。
+    /// </summary>
+    private static byte[] ApprovalData(bool enabled)
+    {
+        var data = new byte[12];
+        data[0] = enabled ? (byte)0x02 : (byte)0x03;
+        if (!enabled)
+        {
+            long ft = DateTime.UtcNow.ToFileTimeUtc();
+            for (int i = 0; i < 8; i++) data[4 + i] = (byte)(ft >> (8 * i));
+        }
+        return data;
+    }
+
+    private static bool IsApprovalDisabled(object? value) =>
+        value is byte[] bytes && bytes.Length > 0 && (bytes[0] & 0x01) != 0;
+
+    private static string ApprovalPath(int category) =>
+        category is 0 or 1 ? ApprovedRunPath : ApprovedFolderPath;
+
+    private static Microsoft.Win32.RegistryKey ApprovalRoot(int category, bool isHklm) =>
+        isHklm ? Microsoft.Win32.Registry.LocalMachine : Microsoft.Win32.Registry.CurrentUser;
+
+    private static string ApprovalValueName(string name, int category) =>
+        category is 0 or 1 ? name : name + ".lnk";
+
+    /// <summary>
+    /// 禁用一条 Windows 启动项：写 Windows 标准 StartupApproved 禁用标记，
+    /// 不改注册表值名、不改 .lnk 文件名与内容，可用 <see cref="RestoreStartupItem"/> 无损还原。
+    /// 若存在旧版留下的 DISABLED_ 前缀改名项，会顺带还原为原名。
+    /// </summary>
+    public static string DisableStartupItem(StartupItemInfo item)
+    {
+        if (string.IsNullOrWhiteSpace(item.Name)) return "启动项名称为空，无法禁用";
+        if (item.Category == 4)
+            return "MSIX 应用自启动需到「设置 → 应用 → 启动」手动关闭（Win32 程序无法代管）";
+        if (item.Category is < 0 or > 3) return "该类别暂不支持自动禁用";
+        try
+        {
+            var normalizeErr = NormalizeLegacyDisabledName(item.Name, item.Category, item.IsHklm);
+            if (!string.IsNullOrEmpty(normalizeErr)) return normalizeErr;
+
+            using var key = ApprovalRoot(item.Category, item.IsHklm)
+                .OpenSubKey(ApprovalPath(item.Category), writable: true);
+            if (key is null)
+            {
+                return item.IsHklm
+                    ? "无法打开 HKLM 启动项审批键，请以管理员身份运行后重试"
+                    : "无法打开启动项审批键";
+            }
+            key.SetValue(ApprovalValueName(item.Name, item.Category), ApprovalData(enabled: false),
+                Microsoft.Win32.RegistryValueKind.Binary);
+            return "";
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// 恢复一条从 Windows 启动项导入的程序：清除 StartupApproved 禁用标记（写回启用态），
+    /// 并兼容旧版 DISABLED_ 前缀改名项的还原。
+    /// </summary>
+    public static string RestoreStartupItem(ApplicationConfig app)
+    {
+        if (app.SourceStartupCategoryInt == 4)
+            return "MSIX 应用自启动请在「设置 → 应用 → 启动」中重新开启";
+        if (app.SourceStartupCategoryInt is < 0 or > 3)
+            return "该程序不是 Windows 启动项导入，暂不支持恢复自启动";
+        if (string.IsNullOrWhiteSpace(app.SourceStartupName))
+            return "缺少来源信息，无法恢复";
+
+        try
+        {
+            int cat = app.SourceStartupCategoryInt;
+            var normalizeErr = NormalizeLegacyDisabledName(app.SourceStartupName, cat, app.SourceStartupIsHklm);
+            if (!string.IsNullOrEmpty(normalizeErr)) return normalizeErr;
+
+            using (var key = ApprovalRoot(cat, app.SourceStartupIsHklm)
+                       .OpenSubKey(ApprovalPath(cat), writable: true))
+            {
+                if (key is null)
+                {
+                    if (!app.SourceStartupIsHklm) return "无法打开启动项审批键";
+                    return "无法打开 HKLM 启动项审批键，请以管理员身份运行后重试";
+                }
+                var valueName = ApprovalValueName(app.SourceStartupName, cat);
+                if (key.GetValue(valueName) is not null)
+                {
+                    key.SetValue(valueName, ApprovalData(enabled: true),
+                        Microsoft.Win32.RegistryValueKind.Binary);
+                    return "";
+                }
+            }
+
+            // 兼容极旧版本：无审批标记且原 Run 值缺失时按记录的路径写回
+            if (cat is 0 or 1)
+            {
+                var baseKey = app.SourceStartupIsHklm
+                    ? Microsoft.Win32.Registry.LocalMachine : Microsoft.Win32.Registry.CurrentUser;
+                using var key = baseKey.OpenSubKey(RunKeyPath, writable: true);
+                if (key is null) return "无法打开启动项注册表键（HKLM 需要管理员权限）";
+                if (key.GetValue(app.SourceStartupName) is not null)
+                    return "原启动项已处于启用状态";
+                key.SetValue(app.SourceStartupName, app.Path);
+                return "";
+            }
+            return "原启动项已处于启用状态";
+        }
+        catch (System.UnauthorizedAccessException)
+        {
+            return app.SourceStartupIsHklm
+                ? "没有权限写入系统级启动项（HKLM）。请以管理员身份运行主界面后再恢复。"
+                : "没有权限修改启动项，请检查文件或注册表权限。";
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    /// <summary>把旧版 DISABLED_ 前缀改名项还原为原名（当前版本不再改名禁用）。</summary>
+    private static string NormalizeLegacyDisabledName(string name, int category, bool isHklm)
+    {
+        if (category is 0 or 1)
+        {
+            var baseKey = isHklm ? Microsoft.Win32.Registry.LocalMachine : Microsoft.Win32.Registry.CurrentUser;
+            using var key = baseKey.OpenSubKey(RunKeyPath, writable: true);
+            if (key is null) return "";
+            var disabledName = DisabledPrefix + name;
+            if (key.GetValue(disabledName) is not { } data) return "";
+            if (key.GetValue(name) is null)
+                key.SetValue(name, data, key.GetValueKind(disabledName));
+            key.DeleteValue(disabledName);
+            return "";
+        }
+        if (category is 2 or 3)
+        {
+            var folder = StartupFolder(category);
+            var disabled = Path.Combine(folder, DisabledPrefix + name + ".lnk");
+            if (!File.Exists(disabled)) return "";
+            var enabled = Path.Combine(folder, name + ".lnk");
+            if (!File.Exists(enabled)) File.Move(disabled, enabled);
+            else File.Delete(disabled);
+        }
+        return "";
+    }
+
+    private static string StartupFolder(int category) => category == 3
+        ? Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup)
+        : Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+
+    private static Microsoft.Win32.RegistryKey? OpenApprovalKey(int category, bool isHklm, bool writable)
+    {
+        try
+        {
+            return ApprovalRoot(category, isHklm).OpenSubKey(ApprovalPath(category), writable);
+        }
+        catch { return null; }
+    }
+
+    private static void ScanRunKey(string subKey, string location, int category, bool isHklm, List<StartupItemInfo> items)
+    {
+        try
+        {
+            var baseKey = isHklm ? Microsoft.Win32.Registry.LocalMachine : Microsoft.Win32.Registry.CurrentUser;
+            using var key = baseKey.OpenSubKey(subKey);
+            if (key is null) return;
+            using var approved = OpenApprovalKey(category, isHklm, writable: false);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var rawName in key.GetValueNames())
+            {
+                var data = key.GetValue(rawName) as string;
+                if (string.IsNullOrWhiteSpace(data)) continue;
+                bool legacyDisabled = rawName.StartsWith(DisabledPrefix, StringComparison.OrdinalIgnoreCase);
+                string name = legacyDisabled ? rawName[DisabledPrefix.Length..] : rawName;
+                if (!seen.Add(name)) continue;
+                bool enabled = !legacyDisabled && !(approved?.GetValue(rawName) is { } a && IsApprovalDisabled(a));
+                items.Add(new StartupItemInfo
+                {
+                    Name = name, Command = data, Location = location,
+                    IsHklm = isHklm, Category = category, Enabled = enabled,
+                });
+            }
+        }
+        catch
+        {
+            // HKLM 无权限等场景静默跳过，导入列表照常展示其余来源
+        }
+    }
+
+    private static void ScanStartupFolder(string folder, string location, int category, List<StartupItemInfo> items)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return;
+            // 启动文件夹的审批标记统一位于 HKCU\...\StartupApproved\StartupFolder
+            using var approved = OpenApprovalKey(2, isHklm: false, writable: false);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var lnk in Directory.EnumerateFiles(folder, "*.lnk"))
+            {
+                var fileName = Path.GetFileName(lnk);
+                bool legacyDisabled = fileName.StartsWith(DisabledPrefix, StringComparison.OrdinalIgnoreCase);
+                string name = legacyDisabled
+                    ? Path.GetFileNameWithoutExtension(fileName)[DisabledPrefix.Length..]
+                    : Path.GetFileNameWithoutExtension(lnk);
+                if (!seen.Add(name)) continue;
+                bool enabled = !legacyDisabled && !(approved?.GetValue(fileName) is { } a && IsApprovalDisabled(a));
+                items.Add(new StartupItemInfo
+                {
+                    Name = name,
+                    Command = lnk,
+                    Location = location,
+                    Category = category,
+                    Enabled = enabled,
+                });
+            }
+        }
+        catch
+        {
+            // 同上：单个来源失败不影响整体
+        }
+    }
+
+    /// <summary>
+    /// 扫描 MSIX / Store 打包应用声明的 windows.startupTask 扩展。
+    /// 这类自启动由「设置 → 应用 → 启动」管理，不写 Run 键也不放启动文件夹，
+    /// 典型例子就是 Twinkle Tray（38002AlexanderFrangos.TwinkleTray）。
+    /// </summary>
+    private static void ScanMsixStartupTasks(List<StartupItemInfo> items)
+    {
+        try
+        {
+            var pm = new Windows.Management.Deployment.PackageManager();
+            var pkgs = pm.FindPackagesForUser(string.Empty);
+            XNamespace desktop = "http://schemas.microsoft.com/appx/manifest/desktop/windows10";
+            using var stateKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\StartupTask");
+            foreach (var pkg in pkgs)
+            {
+                string installDir;
+                try { installDir = pkg.InstalledLocation.Path; }
+                catch { continue; }
+                string manifest = Path.Combine(installDir, "AppxManifest.xml");
+                if (!File.Exists(manifest)) continue;
+                try
+                {
+                    var doc = XDocument.Load(manifest);
+                    var root = doc.Root;
+                    if (root is null) continue;
+                    XNamespace ns = root.Name.NamespaceName;
+                    var apps = root.Element(ns + "Applications");
+                    if (apps is null) continue;
+                    foreach (var app in apps.Elements(ns + "Application"))
+                    {
+                        string appExe = (string?)app.Attribute("Executable") ?? "";
+                        var exts = app.Element(ns + "Extensions");
+                        if (exts is null) continue;
+                        foreach (var ext in exts.Elements(desktop + "Extension"))
+                        {
+                            if ((string?)ext.Attribute("Category") != "windows.startupTask") continue;
+                            foreach (var task in ext.Elements(desktop + "StartupTask"))
+                            {
+                                string taskId = (string?)task.Attribute("TaskId") ?? "";
+                                string label = (string?)task.Attribute("DisplayName")
+                                               ?? pkg.DisplayName ?? "";
+                                if (string.IsNullOrWhiteSpace(label)) continue;
+                                string exeRel = (string?)ext.Attribute("Executable") ?? appExe;
+                                string exe = exeRel.Length > 0 ? Path.Combine(installDir, exeRel) : "";
+                                bool manifestEnabled = string.Equals(
+                                    (string?)task.Attribute("Enabled"), "true", StringComparison.OrdinalIgnoreCase);
+                                // State：1=启用、2=禁用、0/缺失=沿用 manifest 默认
+                                var state = stateKey?.GetValue(pkg.Id.FamilyName + "_" + taskId);
+                                bool enabled = state is int st ? st != 2 : manifestEnabled;
+                                items.Add(new StartupItemInfo
+                                {
+                                    Name = label,
+                                    Command = exe,
+                                    Location = "MSIX 应用自启动（设置 → 应用 → 启动）",
+                                    IsHklm = false,
+                                    Category = 4,
+                                    Enabled = enabled,
+                                    RequiresManualDisable = true,
+                                });
+                            }
+                        }
+                    }
+                }
+                catch
+                {
+                    // 单个包 manifest 不可读不影响其余来源
+                }
+            }
+        }
+        catch
+        {
+            // PackageManager 不可用时静默跳过，Run 键与启动文件夹照常展示
+        }
+    }
+
+    // ---------------------------------------------------------------- 进程 / 自启动
+
+    public static bool IsApplicationRunning(string path)
+    {
+        try
+        {
+            return System.Diagnostics.Process.GetProcesses().Any(p =>
+            {
+                try { return string.Equals(p.MainModule?.FileName, path, StringComparison.OrdinalIgnoreCase); }
+                catch { return false; }   // 系统进程 / 权限不足访问不到 MainModule
+            });
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>自启动开关的真实实现：写/删 HKCU Run 注册表值（daemon 接入后移交 daemon 管理）。</summary>
+    public static void ApplyAutoStart(Settings settings)
+    {
+        const string valueName = "PlugOrbit";
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", writable: true);
+            if (key is null) return;
+            if (settings.StartWithWindows && !string.IsNullOrEmpty(Environment.ProcessPath))
+            {
+                // 自启动静默进入托盘：--minimized 由 App.OnLaunched 解析，
+                // 开机后不弹主窗口（与 SyncTrayzor 等托盘应用一致）。
+                key.SetValue(valueName, $"\"{Environment.ProcessPath}\" --minimized");
+            }
+            else
+            {
+                if (key.GetValue(valueName) is not null) key.DeleteValue(valueName);
+            }
+        }
+        catch
+        {
+            // 注册表不可写时不阻塞保存，下次保存再尝试
+        }
+    }
+}

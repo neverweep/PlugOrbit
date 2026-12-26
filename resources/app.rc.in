@@ -1,0 +1,37 @@
+#include <windows.h>
+
+// 应用程序清单：启用 Common Controls v6（Fluent 视觉）、DPI 感知
+1 24 "@HL_MANIFEST_PATH@"
+
+// 应用图标：所有 exe 嵌入与主程序相同的 PlugOrbit.ico（DIB 帧，Win32 LoadImage 兼容）
+1 ICON "@HL_ICON_PATH@"
+
+// 版本信息（描述/内部名/原始文件名由 CMake 按 target 注入：
+// 主程序 PlugOrbit / 后台服务 PlugOrbit Daemon，任务管理器据此显示）
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 1,0,1,0
+PRODUCTVERSION 1,0,1,0
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS VOS__WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404b0"
+        BEGIN
+            VALUE "CompanyName", "PlugOrbit"
+            VALUE "FileDescription", "@HL_FILE_DESCRIPTION@"
+            VALUE "FileVersion", "1.0.3.0"
+            VALUE "InternalName", "@HL_INTERNAL_NAME@"
+            VALUE "OriginalFilename", "@HL_ORIGINAL_FILENAME@"
+            VALUE "ProductName", "PlugOrbit"
+            VALUE "ProductVersion", "1.0.3.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x804, 1200
+    END
+END

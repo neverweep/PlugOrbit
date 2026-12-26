@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 日志页：事件日志流 + 等级筛选 + 关键字搜索 + 导出 -->
+<Page
+    x:Class="PlugOrbit.LogPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:loc="using:PlugOrbit.Helpers"
+    xmlns:local="using:PlugOrbit"
+    xmlns:helpers="using:PlugOrbit.Helpers"
+    mc:Ignorable="d">
+
+    <Grid Padding="{StaticResource HlPageMargin}" MaxWidth="1200" HorizontalAlignment="Stretch">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题区：与设备/规则/应用页统一 -->
+        <StackPanel Grid.Row="0" Spacing="6">
+            <TextBlock Text="日志" Style="{StaticResource HlPageTitle}" />
+            <TextBlock Text="硬件事件与规则执行记录" Style="{StaticResource HlPageSubtitle}" />
+        </StackPanel>
+
+        <!-- 工具行：计数 + 等级筛选 + 关键字搜索 + 导出 -->
+        <Border Grid.Row="1" Style="{StaticResource HlCardCompact}" Margin="0,24,0,0">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="140" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="TxtCount" Grid.Column="0" Style="{StaticResource HlCaption}"
+                           VerticalAlignment="Center" MinWidth="160" />
+                <ComboBox x:Name="CmbFilter" Grid.Column="1" SelectionChanged="CmbFilter_SelectionChanged"
+                          loc:Localize.Tip="Tip.Log.FilterLevel|按日志等级筛选（全部 / 错误 / 警告 / 信息）"
+                          SelectedIndex="0" Style="{StaticResource HlComboBox}" MinWidth="120">
+                    <ComboBoxItem Content="全部" />
+                    <ComboBoxItem Content="错误" />
+                    <ComboBoxItem Content="警告" />
+                    <ComboBoxItem Content="信息" />
+                </ComboBox>
+                <TextBox x:Name="TxtSearch" Grid.Column="2" PlaceholderText="搜索事件、设备或结果"
+                         loc:Localize.Tip="Tip.Log.Search|按事件内容、设备名、规则名或结果关键字筛选"
+                         TextChanged="Search_Changed" Style="{StaticResource HlTextBox}" />
+                <Button x:Name="BtnExport" Grid.Column="3" Content="导出日志"
+                        loc:Localize.Tip="Tip.Log.Export|把当前日志导出为文本文件"
+                        Click="BtnExport_Click" Style="{StaticResource HlButton}" />
+            </Grid>
+        </Border>
+
+        <!-- 日志流 -->
+        <Grid Grid.Row="2" Margin="0,24,0,0">
+            <ListView x:Name="LogList" SelectionMode="None"
+                      ScrollViewer.VerticalScrollBarVisibility="Visible"
+                      ScrollViewer.VerticalScrollMode="Enabled"
+                      ScrollViewer.IsVerticalRailEnabled="True"
+                      ScrollViewer.HorizontalScrollMode="Disabled"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="MinHeight" Value="0" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="helpers:LogRowViewModel">
+                        <Border Style="{StaticResource HlCardCompact}" Padding="14,8" Margin="0,0,0,6">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- 等级色点 -->
+                                <Ellipse Grid.Column="0" Fill="{x:Bind LevelBrush}" Width="9" Height="9"
+                                         VerticalAlignment="Center" />
+
+                                <!-- 时间 -->
+                                <TextBlock Grid.Column="1" Text="{x:Bind TimeText}" Style="{StaticResource HlCaption}"
+                                           VerticalAlignment="Center" />
+
+                                <!-- 内容 -->
+                                <Grid Grid.Column="2" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock Text="{x:Bind ActionText}" Style="{StaticResource HlTableText}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Style="{StaticResource HlCaption}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Visibility="{x:Bind DetailVisible}">
+                                            <Run Text="{x:Bind DeviceText}" /><Run Text="{x:Bind RuleText}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind ResultText}"
+                                               Style="{StaticResource HlCaption}"
+                                               Foreground="{x:Bind LevelBrush}" VerticalAlignment="Center" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <TextBlock x:Name="TxtNoLog" Text="没有符合条件的日志记录"
+                       Style="{StaticResource HlCaption}" HorizontalAlignment="Center"
+                       VerticalAlignment="Center" Visibility="Collapsed" />
+        </Grid>
+    </Grid>
+</Page>

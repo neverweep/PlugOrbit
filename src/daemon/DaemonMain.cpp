@@ -1,0 +1,494 @@
+// PlugOrbit - Daemon 入口
+// 后台托盘服务：承载硬件监控 / 规则引擎 / 进程管理 / 配置，不创建任何用户界面。
+// 通过 IPC 命名管道（见 src/ipc/IpcProtocol.h v1）向 UI 主程序提供数据；
+// 托盘菜单「打开主界面」可唤起同目录下的 WinUI 3 主程序（PlugOrbit.exe）。
+#include "TrayIcon.h"
+#include "ipc/IpcServer.h"
+#include "IpcDataHandlers.h"
+
+#include "ConfigManager.h"
+#include "Logger.h"
+#include "StartupManager.h"
+#include "DeviceMonitor.h"
+#include "EventDispatcher.h"
+#include "RuleEngine.h"
+#include "Debouncer.h"
+#include "StateManager.h"
+#include "DeviceRegistry.h"
+
+#include <windows.h>
+#include <shellapi.h>
+#include <string>
+#include <fstream>
+#include <filesystem>
+#include <unordered_map>
+#include <vector>
+
+namespace {
+
+// 托盘菜单命令 ID（与 TrayIcon.cpp 内部枚举一致）
+enum { IDM_SHOW = 1, IDM_PAUSE, IDM_DEVICE_STATUS, IDM_EXIT };
+
+// 蓝牙状态周期校验定时器：WM_DEVICECHANGE 对蓝牙设备经常漏报/不报，
+// 低频用 BluetoothGetDeviceInfo 主动确认真实连接状态（开销极低）。
+// 存储设备校验搭同一班车（广播漏报/睡眠唤醒后的状态重新同步）。
+constexpr UINT_PTR kBluetoothVerifyTimerId = 0x484C;   // 'HL'
+constexpr UINT kBluetoothVerifyIntervalMs = 15000;
+
+// 网络状态轮询定时器：网卡插拔 / Wi-Fi 关联切换大多不发设备广播，
+// 3 秒一轮差分（含 SSID 防抖确认窗口，见 NetworkMonitor）。
+constexpr UINT_PTR kNetworkPollTimerId = 0x484E;       // 'HL'+1
+constexpr UINT kNetworkPollIntervalMs = 3000;
+
+// USB/PnP 状态兜底轮询：WM_DEVICECHANGE 是到达/移除的主通道，但部分
+// 场景（集线器、快速插拔、休眠唤醒）会漏报。10 秒一轮差分枚举，
+// 枚举结果与注册表快照不一致时补发到达/移除事件，保证最终一致。
+constexpr UINT_PTR kUsbPnpVerifyTimerId = 0x484F;      // 'HL'+2
+constexpr UINT kUsbPnpVerifyIntervalMs = 10000;
+
+HWND g_msgWnd = nullptr;      // 仅消息窗口：承载设备通知与托盘回调
+hl::TrayIcon g_tray;
+bool g_exiting = false;
+
+// 把监控暂停状态同步到托盘图标：IPC 会话线程上调用，需 PostMessage 回主线程
+// 由 daemonWndProc 在 WM_APP+2 里真正执行 g_tray.setState（NOTIFYICON 必须主线程）。
+constexpr UINT kMsgTrayPaused = WM_APP + 2;
+void postTrayPaused(bool paused) {
+    if (!g_msgWnd) return;
+    PostMessageW(g_msgWnd, kMsgTrayPaused, paused ? 1 : 0, 0);
+}
+
+// ---------------------------------------------------------------- 唤起主程序
+
+// 托盘链路的诊断痕迹：无论日志开关如何，都写一份到 %LOCALAPPDATA%\PlugOrbit\tray-trace.log。
+// 理由：托盘点击失败对用户完全静默（没有提示、没有异常），
+// 若诊断也依赖可能被关闭的日志开关，就永远查不出原因。
+static void writeLaunchTrace(const std::wstring& text) {
+    wchar_t buf[MAX_PATH]{};
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return;
+    std::wstring dir(buf, n);
+    dir += L"\\PlugOrbit";
+    std::filesystem::create_directories(std::filesystem::path(dir));
+    std::wstring path = dir + L"\\tray-trace.log";
+    std::ofstream ofs(path, std::ios::binary | std::ios::app);
+    if (!ofs) return;
+    // 时间戳便于对照用户操作时刻
+    SYSTEMTIME st{};
+    GetLocalTime(&st);
+    char ts[64]{};
+    snprintf(ts, sizeof(ts), "%04d-%02d-%02d %02d:%02d:%02d.%03d ",
+             st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+    ofs << ts;
+    // 转 UTF-8 落盘，避免宽字符在文本编辑器里显示为乱码
+    std::string utf8;
+    {
+        const int len = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
+        if (len > 1) {
+            utf8.resize(static_cast<size_t>(len - 1));
+            WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, utf8.data(), len, nullptr, nullptr);
+        }
+    }
+    ofs << utf8 << "\n";
+}
+
+// 启动同目录下的 WinUI 3 主程序。返回是否成功发起。
+//
+// 为什么不用裸 CreateProcess：实测 CreateProcess 在本机某些上下文下子进程拿到
+// 0x00000005 (ERROR_ACCESS_DENIED) 立刻退出——WinUI 3 初始化需要桌面交互权限，
+// 若父进程处在受限上下文（服务/Job Object/无桌面访问），CreateProcess 直启会被拒。
+// 走 explorer.exe 中转是绕开该限制的标准做法：由桌面 shell 亲自创建窗口进程，
+// 权限与用户正常双击完全一致（这也是很多托盘应用唤起主界面的通用手段）。
+bool launchUi() {
+    wchar_t exe[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring dir(exe);
+    size_t slash = dir.find_last_of(L"\\/");
+    if (slash != std::wstring::npos) dir.resize(slash + 1);
+    const std::wstring uiPath = dir + L"PlugOrbit.exe";
+    writeLaunchTrace(L"launchUi enter, uiPath=" + uiPath);
+
+    if (!std::filesystem::exists(uiPath)) {
+        writeLaunchTrace(L"launchUi FAIL: exe not found");
+        hl::Logger::instance().log(0, hl::EventType::Error, L"", L"",
+                                   L"Main UI executable not found: " + uiPath, L"");
+        return false;
+    }
+
+    // 方案 A：ShellExecuteW（最通用；父窗口传 nullptr，不能用 HWND_MESSAGE 窗口）
+    SHELLEXECUTEINFOW sei{};
+    sei.cbSize = sizeof(sei);
+    sei.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI | SEE_MASK_NOCLOSEPROCESS;
+    sei.lpVerb = L"open";
+    sei.lpFile = uiPath.c_str();
+    sei.lpDirectory = dir.c_str();
+    sei.nShow = SW_SHOWNORMAL;
+    const BOOL shellOk = ShellExecuteExW(&sei);
+    const DWORD shellErr = shellOk ? 0 : GetLastError();
+    writeLaunchTrace(std::wstring(L"launchUi ShellExecuteEx ") + (shellOk ? L"OK" : L"FAILED")
+                     + L" err=" + std::to_wstring(shellErr));
+
+    HANDLE hProc = shellOk ? sei.hProcess : nullptr;
+
+    // ShellExecuteEx 返回 TRUE 只表示“shell 接受了请求”，并不保证进程真的起来了。
+    // 实测见过返回 OK err=0 却从头到尾没有任何 PlugOrbit.exe 出现的情况：
+    // 没有进程、没有崩溃记录、没有日志。所以必须把 hProcess 对应的 PID 记下来，
+    // 否则「shell 没起进程」和「进程起来立刻死了」在证据上完全无法区分。
+    if (hProc) {
+        DWORD childPid = GetProcessId(hProc);
+        writeLaunchTrace(L"launchUi shell returned hProcess pid=" + std::to_wstring(childPid));
+    } else {
+        writeLaunchTrace(L"launchUi shell returned NULL hProcess");
+    }
+
+    // 方案 B（回退）：ShellExecute 失败时经 explorer.exe 中转，绕开父进程受限上下文
+    if (!hProc) {
+        const std::wstring cmd = L"explorer.exe \"" + uiPath + L"\"";
+        STARTUPINFOW si{};
+        si.cb = sizeof(si);
+        PROCESS_INFORMATION pi{};
+        if (CreateProcessW(nullptr, const_cast<LPWSTR>(cmd.c_str()), nullptr, nullptr,
+                           FALSE, 0, nullptr, dir.c_str(), &si, &pi)) {
+            writeLaunchTrace(L"launchUi explorer-relay spawned pid=" + std::to_wstring(pi.dwProcessId));
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            return true;
+        }
+        const DWORD e2 = GetLastError();
+        writeLaunchTrace(L"launchUi explorer-relay FAILED err=" + std::to_wstring(e2));
+        hl::Logger::instance().log(0, hl::EventType::Error, L"", L"",
+                                   L"Failed to launch main UI, shell=" + std::to_wstring(shellErr)
+                                   + L" relay=" + std::to_wstring(e2), L"");
+        return false;
+    }
+
+    // 注意：这里绝不能再 WaitForSingleObject 等待子进程退出。
+    // UI 正常运行时该等待会占满整整 3 秒，把 daemon 的消息循环一起堵住，
+    // 结果就是「点一次托盘要等好几秒才有反应」、连点更是排队堆积。
+    // 启动是否成功已由 ShellExecuteEx 的返回值 + 排队本身判定；
+    // 若需要观察子进程死因（0xC0000135 缺 DLL / 0xC0000142 初始化失败 /
+    // 0x5 访问被拒），用独立的诊断脚本按需取样，不要写进消息处理路径。
+    CloseHandle(hProc);
+    writeLaunchTrace(L"launchUi dispatched OK");
+    return true;
+}
+
+// ---------------------------------------------------------------- 托盘退出标记
+
+// 托盘「退出程序」是用户主动行为；写入标记，避免 UI 看门狗将其误判为崩溃并重启。
+// 下次 daemon 正常启动时清除，UI 主动打开主界面时也会清除（见 DaemonLauncher.cs）。
+static std::wstring stopMarkerPath() {
+    wchar_t buf[MAX_PATH]{};
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return {};
+    std::wstring dir(buf, n);
+    dir += L"\\PlugOrbit";
+    std::filesystem::create_directories(std::filesystem::path(dir));
+    return dir + L"\\daemon.stop-requested";
+}
+
+static void markStopRequested() {
+    const std::wstring path = stopMarkerPath();
+    if (path.empty()) return;
+    std::ofstream ofs(path, std::ios::binary | std::ios::trunc);
+    if (ofs) ofs << "1";
+}
+
+static void clearStopMarker() {
+    const std::wstring path = stopMarkerPath();
+    if (!path.empty()) std::filesystem::remove(path);
+}
+
+// ---------------------------------------------------------------- IPC 请求处理
+
+// 请求总入口：任务 7 的存活探测 + 任务 8 的数据面
+bool handleIpcRequest(const hl::ipc::Message& req, hl::ipc::Message& resp) {
+    using namespace hl;
+    using namespace hl::ipc;
+    if (req.type == msg::kPing) {
+        resp.type = msg::kPong;
+        resp.payload["echo"] = req.payload["echo"].asString();
+        return true;
+    }
+    if (req.type == msg::kGetStatus) {
+        resp.type = msg::kStatus;
+        resp.payload["running"] = true;
+        resp.payload["clients"] = IpcServer::instance().clientCount();
+        resp.payload["monitoring_paused"] =
+            StateManager::instance().monitoringPaused() != false;
+        resp.payload["rule_count"] = static_cast<int>(
+            ConfigManager::instance().snapshot().rules.size());
+        return true;
+    }
+    if (hl::daemonipc::handleDataRequest(req, resp)) return true;
+    resp = makeError(msg::kErrorUnknown, "not implemented in daemon", req.messageId);
+    return true;
+}
+
+// ---------------------------------------------------------------- 窗口过程
+
+LRESULT CALLBACK daemonWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+    case hl::TrayIcon::WM_TRAY:
+        g_tray.handleMessage(msg, wParam, lParam);
+        return 0;
+    case WM_MEASUREITEM:
+    case WM_DRAWITEM:
+        // 托盘右键菜单为 owner-draw（颜色跟随主题），由 TrayIcon 绘制
+        return g_tray.handleMenuDraw(msg, wParam, lParam) ? TRUE
+                                                          : DefWindowProcW(hwnd, msg, wParam, lParam);
+    case WM_COMMAND:
+        // 托盘菜单项（TrackPopupMenu 以本窗口为目标投递 WM_COMMAND）
+        switch (LOWORD(wParam)) {
+        case IDM_SHOW:
+        case IDM_DEVICE_STATUS:
+            if (!launchUi()) {
+                // 失败只写日志，不再弹气泡通知（用户要求：daemon 不发通知）
+                hl::Logger::instance().log(0, hl::EventType::Error, L"", L"",
+                                           L"Failed to launch main UI", L"");
+            }
+            break;
+        case IDM_PAUSE: {
+            bool paused = !hl::StateManager::instance().monitoringPaused();
+            hl::StateManager::instance().setMonitoringPaused(paused);
+            hl::EventDispatcher::instance().setPaused(paused);
+            hl::DeviceMonitor::instance().setPaused(paused);
+            hl::RuleEngine::instance().setPaused(paused);
+            g_tray.setState(paused ? hl::TrayIcon::IconState::Paused
+                                   : hl::TrayIcon::IconState::Normal);
+            break;
+        }
+        case IDM_EXIT:
+            PostMessageW(hwnd, WM_APP + 1, 0, 0);   // 走主线程统一退出流程
+            break;
+        }
+        return 0;
+    case kMsgTrayPaused:   // IPC 暂停/恢复 → 同步托盘图标（主线程）
+        g_tray.setState(wParam ? hl::TrayIcon::IconState::Paused
+                               : hl::TrayIcon::IconState::Normal);
+        return 0;
+    case WM_APP + 1:   // 退出请求（托盘主动退出，不是崩溃）
+        markStopRequested();
+        g_exiting = true;
+        {
+            // 通知已连接的 UI 主程序一起退出：先广播退出事件，再让消息循环结束。
+            // 必须在 IpcServer::stop()（shutdownDaemon 内）之前发出，否则管道已关。
+            hl::ipc::Message ev;
+            ev.type = hl::ipc::msg::kDaemonExiting;
+            hl::ipc::IpcServer::instance().broadcast(ev);
+        }
+        PostQuitMessage(0);
+        return 0;
+    case WM_DEVICECHANGE:
+    case WM_DISPLAYCHANGE:
+        // 关键：设备到达/移除广播必须转发给 DeviceMonitor。此前 WndProc 里没有
+        // 这个分支，handleWindowMessage 零调用方 —— USB/PnP 设备的插入与拔出
+        // 广播被整体丢弃，规则永远不触发（只有蓝牙/网络/存储有轮询兜底）。
+        return hl::DeviceMonitor::instance().handleWindowMessage(hwnd, msg, wParam, lParam)
+            ? 0 : DefWindowProcW(hwnd, msg, wParam, lParam);
+    case WM_TIMER:
+        if (wParam == kBluetoothVerifyTimerId) {
+            hl::DeviceMonitor::instance().verifyBluetoothStates();
+            // 存储校验搭蓝牙定时器的便车：15 秒一轮足够（广播是主通道）
+            hl::DeviceMonitor::instance().verifyStorageStates();
+            return 0;
+        }
+        if (wParam == kUsbPnpVerifyTimerId) {
+            // USB/PnP 轮询兜底：WM_DEVICECHANGE 在部分集线器/休眠唤醒场景漏报，
+            // 差分枚举保证到达/移除最终一致（与蓝牙 15s 校验同一思路）。
+            hl::DeviceMonitor::instance().verifyUsbPnpStates();
+            return 0;
+        }
+        if (wParam == kNetworkPollTimerId) {
+            hl::DeviceMonitor::instance().verifyNetworkStates();
+            return 0;
+        }
+        break;
+    default:
+        break;
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+// ---------------------------------------------------------------- 装配
+
+bool initDaemon(HINSTANCE hInst) {
+    // 改名迁移：旧版注册表 Run 值（HardwareLauncher）一次性搬到新值名（PlugOrbit），
+    // 保证改名后开机自启不失效。放在最前，与设置页读写的值保持一致。
+    hl::StartupManager::migrateLegacyAutostart();
+
+    // 配置与日志（与老 Application::loadSettings 相同，但不含主题——daemon 无界面）
+    std::wstring err;
+    hl::ConfigManager::instance().load(err);
+    // 值拷贝（快照）：后续 IPC 启动后会并发修改 config_，不能长期持有
+    // 指向其内部字段的引用（settings 是 std::wstring/数值成员，改一次就悬垂）。
+    const auto settings = hl::ConfigManager::instance().snapshot().settings;
+    hl::Logger::instance().initialize(settings.logDirectory, settings.logLevel,
+                                      settings.enableLogging, settings.logRetentionDays,
+                                      settings.logMaxFileSizeKb);
+
+    // 仅消息窗口（不显示）：设备通知与托盘回调的宿主
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = daemonWndProc;
+    wc.hInstance = hInst;
+    wc.lpszClassName = L"PlugOrbitDaemonWnd";
+    if (!RegisterClassExW(&wc)) return false;
+    g_msgWnd = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE,
+                               nullptr, hInst, nullptr);
+    if (!g_msgWnd) return false;
+
+    // 托盘
+    if (!g_tray.create(g_msgWnd, hInst, hl::TrayIcon::WM_TRAY)) return false;
+    // 单击/双击托盘图标不走右键菜单，而是直接回调 menuHandler_。
+    // 不注册这个回调的话，TrayIcon::handleMessage 里 `if (menuHandler_)` 恒为空，
+    // 单击/双击会被静默忽略（用户现象：点托盘图标没反应）。
+    g_tray.setMenuHandler([](UINT cmd) {
+        // 诊断：确认回调真的进来了（否则说明消息未被路由到 handler）
+        writeLaunchTrace(L"menuHandler entered, cmd=" + std::to_wstring(cmd));
+        if (cmd == IDM_SHOW || cmd == IDM_DEVICE_STATUS) {
+            if (!launchUi()) {
+                hl::Logger::instance().log(0, hl::EventType::Error, L"", L"",
+                                           L"Failed to launch main UI", L"");
+            }
+        }
+    });
+
+    // 延迟任务线程
+    hl::Debouncer::instance().start();
+
+    // 规则引擎：配置变化时重建
+    hl::ConfigManager::instance().setOnChanged([](const hl::Config& cfg) {
+        // 日志开关/等级/目录/保留天数/大小上限统一热更新（设置保存或导入后立即生效，
+        // 无需重启 daemon）。此前只更新了等级与大小上限，关掉「启用日志」后仍在写盘。
+        hl::Logger::instance().applySettings(cfg.settings);
+        hl::RuleEngine::instance().initialize(cfg);
+    });
+    hl::RuleEngine::instance().initialize(hl::ConfigManager::instance().config());
+
+    // 硬件监控：回调 -> 事件分发 -> 规则引擎（与老 Application 一致的装配）
+    hl::EventDispatcher::instance().setHandler([](const hl::DeviceEvent& e) {
+        hl::RuleEngine::instance().onDeviceEvent(e);
+    });
+    hl::DeviceMonitor::instance().initialize(g_msgWnd, settings,
+        [](const hl::DeviceEvent& e) {
+            hl::EventDispatcher::instance().dispatch(e);
+        });
+
+    // 启动时对「已插入/已连接」设备的处理策略（开机自启时设备先于本进程存在，
+    // 不会产生任何插入事件）。启动阶段始终扫描一次并建立基线（已取消「启动时立即
+    // 检查设备」开关）。策略绑定在自动化规则的具体设备 / 设备组条件上
+    // （ConditionNode::startupPolicy，不是设备全局属性）：
+    //   Trigger  ：建立快照后，对已满足条件的规则补触发一次（未设置时的默认）
+    //   Snapshot ：该规则只建立快照不触发，等后续真实插拔/状态变化再判断
+    //   Normal   ：把该设备按到达事件重放，经防抖/复测/去重走完整规则链路
+    // 同一设备在不同规则里可以各有策略：初轮 evaluateAll(true) 按每条规则的条件策略
+    // 剔除 Snapshot/Normal 设备；Normal 的到达重放只对把它设为 Normal 的规则求值。
+    hl::DeviceMonitor::instance().scanInitialDevices();
+
+    {
+        const auto cfgSnap = hl::ConfigManager::instance().snapshot();
+        std::vector<std::wstring> replayIds;   // 任一启用规则把它设为 Normal 的已连接设备
+        bool anyEnabled = false;
+        for (const auto& r : cfgSnap.rules) {
+            if (r.enabled) { anyEnabled = true; break; }
+        }
+        const auto devices = hl::DeviceRegistry::instance().list();
+        // 对每台已连接设备：只要任一启用规则把它（或它所在分组的 group: 条件）
+        // 设为 Normal，就把它加入重放列表；Snapshot/Trigger 不重放。
+        for (const auto& d : devices) {
+            if (d.state != hl::DeviceState::Connected) continue;
+            for (const auto& r : cfgSnap.rules) {
+                if (!r.enabled) continue;
+                if (hl::ResolveStartupPolicyForRule(r, d.identity.id, cfgSnap.deviceMetas) ==
+                    hl::StartupDevicePolicy::Normal) {
+                    replayIds.push_back(d.identity.id);
+                    break;
+                }
+            }
+        }
+        // Normal：按普通到达事件重放（合成事件 synthetic=true，经防抖/复测/去重后
+        // 只对设为 Normal 的规则求值）；Trigger：初轮全量求值（按条件策略逐规则剔除
+        // Snapshot/Normal 设备，等价于只对 Trigger 规则补触发一次）。
+        if (!replayIds.empty()) hl::DeviceMonitor::instance().replayStartupArrivals(replayIds);
+        if (anyEnabled) hl::RuleEngine::instance().evaluateAll(true);
+    }
+
+    // 蓝牙状态周期校验（含启动前已连接的设备，重新同步蓝牙设备状态）
+    SetTimer(g_msgWnd, kBluetoothVerifyTimerId, kBluetoothVerifyIntervalMs, nullptr);
+
+    // 网络状态轮询（网卡插拔 / Wi-Fi SSID 切换 / 睡眠唤醒后的重新同步）
+    SetTimer(g_msgWnd, kNetworkPollTimerId, kNetworkPollIntervalMs, nullptr);
+
+    // USB/PnP 兜底轮询：广播漏报时的最终一致性保证（首轮在启动扫描基线上差分，
+    // 不会把启动前已存在设备误报为插入）
+    SetTimer(g_msgWnd, kUsbPnpVerifyTimerId, kUsbPnpVerifyIntervalMs, nullptr);
+
+    // IPC 服务端
+    auto& ipc = hl::ipc::IpcServer::instance();
+    ipc.setRequestHandler(handleIpcRequest);
+    if (!ipc.start()) {
+        hl::Logger::instance().log(0, hl::EventType::Error, L"", L"",
+                                   L"IPC server failed to start", L"");
+        return false;
+    }
+    // 事件推送桥（设备/规则状态/日志 -> UI）；必须在装配完成后调用（单槽回调）
+    hl::daemonipc::installEventBridges();
+
+    // IPC 暂停/恢复 → 同步托盘图标（封送到主线程执行）
+    hl::daemonipc::setMonitoringPausedCallback(postTrayPaused);
+
+    return true;
+}
+
+void shutdownDaemon() {
+    if (g_msgWnd) {
+        KillTimer(g_msgWnd, kBluetoothVerifyTimerId);
+        KillTimer(g_msgWnd, kNetworkPollTimerId);
+        KillTimer(g_msgWnd, kUsbPnpVerifyTimerId);
+    }
+    // 若本次退出不是走 WM_APP+1（例如系统关机），补发一次退出事件，确保 UI 不留孤儿进程。
+    // WM_APP+1 路径已广播过，这里再发一次对已断开客户端是幂等的（写失败即跳过）。
+    {
+        hl::ipc::Message ev;
+        ev.type = hl::ipc::msg::kDaemonExiting;
+        hl::ipc::IpcServer::instance().broadcast(ev);
+    }
+    hl::ipc::IpcServer::instance().stop();
+    std::wstring err;
+    hl::ConfigManager::instance().save(err);
+    hl::DeviceMonitor::instance().shutdown();
+    hl::EventDispatcher::instance().setHandler(nullptr);
+    hl::RuleEngine::instance().shutdown();
+    hl::Debouncer::instance().stop();
+    g_tray.destroy();
+    hl::Logger::instance().shutdown();
+}
+
+} // namespace
+
+int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
+    // daemon 单实例（与 UI 主程序的互斥相互独立；HL_IPC_PIPE 隔离时互斥名带后缀）
+    HANDLE mutex = CreateMutexW(nullptr, TRUE, hl::ipc::IpcMutexName().c_str());
+    if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
+        if (mutex) CloseHandle(mutex);
+        return 0;   // 已有 daemon 在跑，静默退出
+    }
+
+    clearStopMarker();   // 正常启动即撤销上一次的主动退出标记
+    if (!initDaemon(hInst)) {
+        shutdownDaemon();
+        if (mutex) CloseHandle(mutex);
+        return 1;
+    }
+
+    MSG msg{};
+    while (!g_exiting && GetMessageW(&msg, nullptr, 0, 0)) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+
+    shutdownDaemon();
+    if (mutex) CloseHandle(mutex);
+    return 0;
+}

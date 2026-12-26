@@ -1,0 +1,2979 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" id="root">
+    <xsd:element name="root" msdata:IsDataSet="true" />
+  </xsd:schema>
+
+  <data name=" | 规则: " xml:space="preserve">
+    <value> | Rule: </value>
+  </data>
+  <data name=" | 设备: " xml:space="preserve">
+    <value> | Device: </value>
+  </data>
+  <data name=" · 启动类型：" xml:space="preserve">
+    <value> · Start type: </value>
+  </data>
+  <data name=" · 拔出:" xml:space="preserve">
+    <value> · Disconnect: </value>
+  </data>
+  <data name=" · 插入:" xml:space="preserve">
+    <value> · Connect: </value>
+  </data>
+  <data name=" · 显示 " xml:space="preserve">
+    <value> · Showing </value>
+  </data>
+  <data name=" 且 " xml:space="preserve">
+    <value> and </value>
+  </data>
+  <data name=" 个" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name=" 个 Win32 服务，输入即可按包含过滤。" xml:space="preserve">
+    <value> Win32 services on this system; type to filter by containment.</value>
+  </data>
+  <data name=" 个关联程序" xml:space="preserve">
+    <value> linked app(s)</value>
+  </data>
+  <data name=" 个原 Windows 启动项（原名称不变，可由「恢复自启动」还原）。" xml:space="preserve">
+    <value> original Windows startup entries (names unchanged; restorable via "Restore autostart").</value>
+  </data>
+  <data name=" 个原本已禁用。" xml:space="preserve">
+    <value> were already disabled.</value>
+  </data>
+  <data name=" 个启动项，原 Windows 启动项保持不变。" xml:space="preserve">
+    <value> startup entries; original Windows startup entries unchanged.</value>
+  </data>
+  <data name=" 个启动项，并禁用 " xml:space="preserve">
+    <value> startup entries and disabled </value>
+  </data>
+  <data name=" 个）" xml:space="preserve">
+    <value>)</value>
+  </data>
+  <data name=" 为标准权限，重启以继承管理员令牌" xml:space="preserve">
+    <value> runs as standard; restart to inherit admin token</value>
+  </data>
+  <data name=" 仅条件组可用：直接在本组内新增一条设备条件" xml:space="preserve">
+    <value> Condition groups only: add a device condition directly inside this group</value>
+  </data>
+  <data name=" 修改　-" xml:space="preserve">
+    <value> changed　-</value>
+  </data>
+  <data name=" 分组" xml:space="preserve">
+    <value> Group</value>
+  </data>
+  <data name=" 删除" xml:space="preserve">
+    <value> removed</value>
+  </data>
+  <data name=" 副本" xml:space="preserve">
+    <value> copy</value>
+  </data>
+  <data name=" 台失败：" xml:space="preserve">
+    <value> failed: </value>
+  </data>
+  <data name=" 台成功，" xml:space="preserve">
+    <value> succeeded, </value>
+  </data>
+  <data name=" 台满足状态，" xml:space="preserve">
+    <value> device(s) matching state, </value>
+  </data>
+  <data name=" 台设备" xml:space="preserve">
+    <value> device(s)</value>
+  </data>
+  <data name=" 台设备。" xml:space="preserve">
+    <value> device(s).</value>
+  </data>
+  <data name=" 台设备移到分组" xml:space="preserve">
+    <value> device(s) to group</value>
+  </data>
+  <data name=" 台设备，" xml:space="preserve">
+    <value> device(s), </value>
+  </data>
+  <data name=" 台，" xml:space="preserve">
+    <value> device(s), </value>
+  </data>
+  <data name=" 含 " xml:space="preserve">
+    <value> contains </value>
+  </data>
+  <data name=" 启动 Everything" xml:space="preserve">
+    <value> Launch Everything</value>
+  </data>
+  <data name=" 启动 Terminal" xml:space="preserve">
+    <value> Launch Terminal</value>
+  </data>
+  <data name=" 命中 " xml:space="preserve">
+    <value> matched </value>
+  </data>
+  <data name=" 填写匹配方式与设备状态后点右上角保存" xml:space="preserve">
+    <value> Fill in match mode and device state, then click Save in the upper right</value>
+  </data>
+  <data name=" 多选工具条" xml:space="preserve">
+    <value> Multi-select toolbar</value>
+  </data>
+  <data name=" 将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。&#10;未保存的设置修改将丢失。" xml:space="preserve">
+    <value> The app will restart as administrator: one UAC confirmation is required now, and no UAC prompt will appear on future launches.
+Unsaved setting changes will be lost.</value>
+  </data>
+  <data name=" 将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。\n未保存的设置修改将丢失。" xml:space="preserve">
+    <value> The app will restart as administrator: one UAC confirmation is required now, and no UAC prompt will appear on future launches.
+Unsaved setting changes will be lost.</value>
+  </data>
+  <data name=" 将删除提权计划任务，并以标准权限重启应用。&#10;未保存的设置修改将丢失。" xml:space="preserve">
+    <value> The elevated scheduled task will be removed and the app will restart with standard privileges.
+Unsaved setting changes will be lost.</value>
+  </data>
+  <data name=" 将删除提权计划任务，并以标准权限重启应用。\n未保存的设置修改将丢失。" xml:space="preserve">
+    <value> The elevated scheduled task will be removed and the app will restart with standard privileges.
+Unsaved setting changes will be lost.</value>
+  </data>
+  <data name=" 已删除该条目。" xml:space="preserve">
+    <value> Deleted the entry.</value>
+  </data>
+  <data name=" 已在列表中，请选中它编辑已有条目。" xml:space="preserve">
+    <value> is already in the list; select it to edit the existing entry.</value>
+  </data>
+  <data name=" 或 " xml:space="preserve">
+    <value> or </value>
+  </data>
+  <data name=" 把本条移动到指定的条件组，或移回根组；也可直接按住把手拖到组行下方" xml:space="preserve">
+    <value> Move this row to a specified condition group or back to the root; you can also drag the handle below a group row</value>
+  </data>
+  <data name=" 拖动排序" xml:space="preserve">
+    <value> Drag to reorder</value>
+  </data>
+  <data name=" 新增　~" xml:space="preserve">
+    <value> added　~</value>
+  </data>
+  <data name=" 更多操作" xml:space="preserve">
+    <value> More actions</value>
+  </data>
+  <data name=" 条" xml:space="preserve">
+    <value> entries</value>
+  </data>
+  <data name=" 条已启用" xml:space="preserve">
+    <value> enabled</value>
+  </data>
+  <data name=" 条规则 / " xml:space="preserve">
+    <value> rule(s) / </value>
+  </data>
+  <data name=" 条规则 · " xml:space="preserve">
+    <value> rules · </value>
+  </data>
+  <data name=" 条设备元数据" xml:space="preserve">
+    <value> device meta entries</value>
+  </data>
+  <data name=" 条设备元数据（v" xml:space="preserve">
+    <value> device meta entries (v</value>
+  </data>
+  <data name=" 正则 " xml:space="preserve">
+    <value> regex </value>
+  </data>
+  <data name=" 毫秒" xml:space="preserve">
+    <value> ms</value>
+  </data>
+  <data name=" 毫秒　·　断开策略：" xml:space="preserve">
+    <value> ms　·　Disconnect policy: </value>
+  </data>
+  <data name=" 毫秒后）" xml:space="preserve">
+    <value> ms later)</value>
+  </data>
+  <data name=" 的整数。" xml:space="preserve">
+    <value>.</value>
+  </data>
+  <data name=" 禁用失败：" xml:space="preserve">
+    <value> disable failed: </value>
+  </data>
+  <data name=" 秒宽限）" xml:space="preserve">
+    <value> s grace)</value>
+  </data>
+  <data name=" 等" xml:space="preserve">
+    <value> and</value>
+  </data>
+  <data name=" 自动规则" xml:space="preserve">
+    <value> auto rules</value>
+  </data>
+  <data name=" 请先完善程序表单再导入：" xml:space="preserve">
+    <value> Complete the app form before importing:</value>
+  </data>
+  <data name=" 跳过（单实例）" xml:space="preserve">
+    <value> Skipped (single instance)</value>
+  </data>
+  <data name=" 跳过（已运行）" xml:space="preserve">
+    <value> Skipped (already running)</value>
+  </data>
+  <data name=" 选择本行" xml:space="preserve">
+    <value> Select this row</value>
+  </data>
+  <data name=" 通配 " xml:space="preserve">
+    <value> wildcard </value>
+  </data>
+  <data name=" 项" xml:space="preserve">
+    <value> item(s)</value>
+  </data>
+  <data name=" 项 MSIX 应用自启动需在「设置 → 应用 → 启动」中手动关闭。" xml:space="preserve">
+    <value> MSIX app autostart entries must be turned off manually in Settings → Apps → Startup.</value>
+  </data>
+  <data name=" 项省略" xml:space="preserve">
+    <value> more omitted</value>
+  </data>
+  <data name=" 项移入" xml:space="preserve">
+    <value> item(s) into </value>
+  </data>
+  <data name=" 项（按首个勾选定位）；新条件将加入：" xml:space="preserve">
+    <value> item(s) (positioned by first selection); new condition will be added to: </value>
+  </data>
+  <data name="... 其余 " xml:space="preserve">
+    <value>... and </value>
+  </data>
+  <data name="Daemon 连接" xml:space="preserve">
+    <value>Daemon connection</value>
+  </data>
+  <data name="DevicePage_FilterAll.Content" xml:space="preserve">
+    <value>All types</value>
+  </data>
+  <data name="DevicePage_MenuCreateRule.Text" xml:space="preserve">
+    <value>Create rule from this device</value>
+  </data>
+  <data name="DevicePage_MenuIgnore.Text" xml:space="preserve">
+    <value>Ignore this device</value>
+  </data>
+  <data name="DevicePage_ScanButton.Content" xml:space="preserve">
+    <value>Rescan devices</value>
+  </data>
+  <data name="DevicePage_ShowIgnored.Content" xml:space="preserve">
+    <value>Show ignored</value>
+  </data>
+  <data name="DevicePage_Title.Text" xml:space="preserve">
+    <value>Devices</value>
+  </data>
+  <data name="EditorTitleEdit" xml:space="preserve">
+    <value>Edit Rule: </value>
+  </data>
+  <data name="EditorTitleNew" xml:space="preserve">
+    <value>New Rule</value>
+  </data>
+  <data name="HID 键盘" xml:space="preserve">
+    <value>HID keyboard</value>
+  </data>
+  <data name="IP 地址" xml:space="preserve">
+    <value>IP address</value>
+  </data>
+  <data name="IPC 请求失败（已重试）" xml:space="preserve">
+    <value>IPC request failed (retried)</value>
+  </data>
+  <data name="JSON 配置" xml:space="preserve">
+    <value>JSON config</value>
+  </data>
+  <data name="Keychron K2 键盘" xml:space="preserve">
+    <value>Keychron K2 Keyboard</value>
+  </data>
+  <data name="Log.CountFmt" xml:space="preserve">
+    <value>{0} entries (retained {1} days)</value>
+  </data>
+  <data name="Log.DevicePrefix" xml:space="preserve">
+    <value>Device: </value>
+  </data>
+  <data name="Log.ExportDevice" xml:space="preserve">
+    <value> | Device: </value>
+  </data>
+  <data name="Log.ExportDone" xml:space="preserve">
+    <value>Exported {0} entries to {1}</value>
+  </data>
+  <data name="Log.ExportEmpty" xml:space="preserve">
+    <value>No log entries to export</value>
+  </data>
+  <data name="Log.ExportFail" xml:space="preserve">
+    <value>Export failed: </value>
+  </data>
+  <data name="Log.ExportHeader" xml:space="preserve">
+    <value>PlugOrbit log export　{0}　{1} entries</value>
+  </data>
+  <data name="Log.ExportRule" xml:space="preserve">
+    <value> | Rule: </value>
+  </data>
+  <data name="Log.Level.Debug" xml:space="preserve">
+    <value>Debug</value>
+  </data>
+  <data name="Log.Level.Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Log.Level.Info" xml:space="preserve">
+    <value>Info</value>
+  </data>
+  <data name="Log.Level.Warning" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="Log.MessageSuffix" xml:space="preserve">
+    <value> message</value>
+  </data>
+  <data name="Log.NoMatch" xml:space="preserve">
+    <value>No matching log entries</value>
+  </data>
+  <data name="Log.ReadFail" xml:space="preserve">
+    <value>Failed to read logs: </value>
+  </data>
+  <data name="Log.RulePrefix" xml:space="preserve">
+    <value>Rule: </value>
+  </data>
+  <data name="Log.TextFile" xml:space="preserve">
+    <value>Text file</value>
+  </data>
+  <data name="MAC 地址" xml:space="preserve">
+    <value>MAC address</value>
+  </data>
+  <data name="MSIX 应用自启动请在「设置 → 应用 → 启动」中重新开启" xml:space="preserve">
+    <value>Re-enable MSIX app startup in Settings &gt; Apps &gt; Startup</value>
+  </data>
+  <data name="MSIX 应用自启动需到「设置 → 应用 → 启动」手动关闭（Win32 程序无法代管）" xml:space="preserve">
+    <value>MSIX app startup must be disabled manually in Settings &gt; Apps &gt; Startup (Win32 cannot manage it)</value>
+  </data>
+  <data name="MSIX 应用自启动（设置 → 应用 → 启动）" xml:space="preserve">
+    <value>MSIX app startup (Settings &gt; Apps &gt; Startup)</value>
+  </data>
+  <data name="NavAbout.Content" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="NavApplications.Content" xml:space="preserve">
+    <value>Apps</value>
+  </data>
+  <data name="NavDevices.Content" xml:space="preserve">
+    <value>Devices</value>
+  </data>
+  <data name="NavLogs.Content" xml:space="preserve">
+    <value>Logs</value>
+  </data>
+  <data name="NavOverview.Content" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="NavRules.Content" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="NavSettings.Content" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="PlugOrbit 日志导出　{0}　共 {1} 条" xml:space="preserve">
+    <value>PlugOrbit log export　{0}　{1} entries</value>
+  </data>
+  <data name="PlugOrbit.Daemon.exe — 独立进程，设备监控与规则引擎，常驻托盘" xml:space="preserve">
+    <value>PlugOrbit.Daemon.exe — standalone process for device monitoring and rule engine, stays in tray</value>
+  </data>
+  <data name="PlugOrbit.Prompt.exe — 独立确认弹窗进程，执行需确认动作前调用" xml:space="preserve">
+    <value>PlugOrbit.Prompt.exe — standalone confirmation dialog launched before actions requiring approval</value>
+  </data>
+  <data name="PnP 防抖" xml:space="preserve">
+    <value>PnP debounce</value>
+  </data>
+  <data name="RowMenuButton_Click 显示菜单失败: " xml:space="preserve">
+    <value>Failed to show row menu: </value>
+  </data>
+  <data name="RowMenu_Edit_Click 失败: " xml:space="preserve">
+    <value>RowMenu_Edit_Click failed: </value>
+  </data>
+  <data name="SD卡" xml:space="preserve">
+    <value>SD card</value>
+  </data>
+  <data name="SSID 名称（留空按任意 SSID 处理）" xml:space="preserve">
+    <value>SSID name (leave blank for any SSID)</value>
+  </data>
+  <data name="Steam 游戏" xml:space="preserve">
+    <value>Steam game</value>
+  </data>
+  <data name="ThinkPad 扩展坞" xml:space="preserve">
+    <value>ThinkPad docking station</value>
+  </data>
+  <data name="Tip.App.FilterRule" xml:space="preserve">
+    <value>Only show apps belonging to one rule</value>
+  </data>
+  <data name="Tip.App.Search" xml:space="preserve">
+    <value>Filter by app name or executable path</value>
+  </data>
+  <data name="Tip.Common.More" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="Tip.Device.BatchClear" xml:space="preserve">
+    <value>Clear the selection and hide the batch bar</value>
+  </data>
+  <data name="Tip.Device.BatchCreateRule" xml:space="preserve">
+    <value>Create a new automation rule from the selected devices</value>
+  </data>
+  <data name="Tip.Device.BatchGroup" xml:space="preserve">
+    <value>Move selected devices into one group (leave empty to ungroup)</value>
+  </data>
+  <data name="Tip.Device.BatchGroupDialog" xml:space="preserve">
+    <value>Selected devices are all moved into this group; leave empty to ungroup</value>
+  </data>
+  <data name="Tip.Device.BatchIgnore" xml:space="preserve">
+    <value>Ignore selected devices: still recorded but never trigger rules</value>
+  </data>
+  <data name="Tip.Device.BatchUnignore" xml:space="preserve">
+    <value>Make selected devices trigger rules again</value>
+  </data>
+  <data name="Tip.Device.EditAlias" xml:space="preserve">
+    <value>Name shown in the list; leave empty to use the device's original name</value>
+  </data>
+  <data name="Tip.Device.EditGroup" xml:space="preserve">
+    <value>Put the device into a group for filtering and group:&lt;name&gt; rule conditions; empty means ungrouped</value>
+  </data>
+  <data name="Tip.Device.FilterGroup" xml:space="preserve">
+    <value>Filter by device group</value>
+  </data>
+  <data name="Tip.Device.FilterState" xml:space="preserve">
+    <value>Filter by connection state</value>
+  </data>
+  <data name="Tip.Device.FilterType" xml:space="preserve">
+    <value>Filter by device type</value>
+  </data>
+  <data name="Tip.Device.MenuAutoCreateRule" xml:space="preserve">
+    <value>Quickly generate a rule draft based on the device type</value>
+  </data>
+  <data name="Tip.Device.MenuCreateRule" xml:space="preserve">
+    <value>Open the rule editor with this device pre-filled as the condition</value>
+  </data>
+  <data name="Tip.Device.MenuEditMeta" xml:space="preserve">
+    <value>Set the display alias and group for this device</value>
+  </data>
+  <data name="Tip.Device.MenuIgnore" xml:space="preserve">
+    <value>Ignored devices are still recorded but never trigger rules; click again to undo</value>
+  </data>
+  <data name="Tip.Device.RowSelect" xml:space="preserve">
+    <value>Check this device for batch actions (create rule / ignore / group)</value>
+  </data>
+  <data name="Tip.Device.Scan" xml:space="preserve">
+    <value>Enumerate and refresh all currently connected devices</value>
+  </data>
+  <data name="Tip.Device.Search" xml:space="preserve">
+    <value>Filter the device list by name, ID, alias or type</value>
+  </data>
+  <data name="Tip.Device.ShowIgnored" xml:space="preserve">
+    <value>Also show ignored devices in the list</value>
+  </data>
+  <data name="Tip.Device.SortBy" xml:space="preserve">
+    <value>Choose the sort column</value>
+  </data>
+  <data name="Tip.Device.SortName" xml:space="preserve">
+    <value>Sort by name (click again to toggle ascending / descending)</value>
+  </data>
+  <data name="Tip.Device.SortState" xml:space="preserve">
+    <value>Sort by connection state (click again to toggle ascending / descending)</value>
+  </data>
+  <data name="Tip.Editor.AddApp" xml:space="preserve">
+    <value>Add an app to launch / manage when the rule fires</value>
+  </data>
+  <data name="Tip.Editor.AddCondition" xml:space="preserve">
+    <value>Add a device condition; select a condition group first, or use the group row menu "Add condition in group"</value>
+  </data>
+  <data name="Tip.Editor.AddGroup" xml:space="preserve">
+    <value>Add a nested condition group (all / any / not); the new group is auto-selected so you can add devices into it</value>
+  </data>
+  <data name="Tip.Editor.AddService" xml:space="preserve">
+    <value>Add a Windows service to start / stop with the device</value>
+  </data>
+  <data name="Tip.Editor.AppAdmin" xml:space="preserve">
+    <value>Launch the app elevated (may trigger UAC)</value>
+  </data>
+  <data name="Tip.Editor.AppAskUser" xml:space="preserve">
+    <value>When checked, ask for confirmation in a dialog before launching this app</value>
+  </data>
+  <data name="Tip.Editor.AppDelay" xml:space="preserve">
+    <value>Milliseconds to wait after the trigger before launching (lets the device settle)</value>
+  </data>
+  <data name="Tip.Editor.AppHidden" xml:space="preserve">
+    <value>Launch the app with no visible window (some apps may ignore it)</value>
+  </data>
+  <data name="Tip.Editor.AppMin" xml:space="preserve">
+    <value>Launch the app minimized</value>
+  </data>
+  <data name="Tip.Editor.AppPolicy" xml:space="preserve">
+    <value>What to do when the app is already running: skip / activate / new instance / single instance / ask</value>
+  </data>
+  <data name="Tip.Editor.AppWait" xml:space="preserve">
+    <value>Wait for this app to exit before running the next apps / services</value>
+  </data>
+  <data name="Tip.Editor.AsExclusion" xml:space="preserve">
+    <value>Adds this condition to the exclusion list: matching it prevents the rule from firing</value>
+  </data>
+  <data name="Tip.Editor.BatchMoveToGroup" xml:space="preserve">
+    <value>Move all selected conditions into a condition group or back to the root</value>
+  </data>
+  <data name="Tip.Editor.BrowseExe" xml:space="preserve">
+    <value>Choose the executable to launch</value>
+  </data>
+  <data name="Tip.Editor.BrowseWorkDir" xml:space="preserve">
+    <value>Choose the app's working directory</value>
+  </data>
+  <data name="Tip.Editor.Cancel" xml:space="preserve">
+    <value>Discard this edit and return to the rule list</value>
+  </data>
+  <data name="Tip.Editor.Category" xml:space="preserve">
+    <value>Match a broad device category (USB / Bluetooth / network / storage / peripherals…)</value>
+  </data>
+  <data name="Tip.Editor.ClearExclusions" xml:space="preserve">
+    <value>Remove all exclusion conditions</value>
+  </data>
+  <data name="Tip.Editor.CountOp" xml:space="preserve">
+    <value>Compare the number of currently connected devices matching the category/name filters against the threshold</value>
+  </data>
+  <data name="Tip.Editor.CountValue" xml:space="preserve">
+    <value>Connected-device count threshold (integer 0~64)</value>
+  </data>
+  <data name="Tip.Editor.Description" xml:space="preserve">
+    <value>Optional notes describing what this rule is for</value>
+  </data>
+  <data name="Tip.Editor.DeviceInput" xml:space="preserve">
+    <value>Type to filter known devices; you can also enter an unseen device ID or group:&lt;name&gt;</value>
+  </data>
+  <data name="Tip.Editor.DeviceStartupPolicy" xml:space="preserve">
+    <value>When the device or device group in this condition is already plugged in at startup (no arrival event): Trigger once = evaluate with the current state and run immediately if satisfied; Snapshot only = record state, do not trigger, wait for later plug events; Simulate arrival = treat it as newly plugged in and run the full debounce/verify/dedup chain. Applies only to this rule and is saved with the condition</value>
+  </data>
+  <data name="Tip.Editor.DiscAction" xml:space="preserve">
+    <value>What happens to this app when the device disconnects: close / keep running / no action / custom</value>
+  </data>
+  <data name="Tip.Editor.DiscCustomApp" xml:space="preserve">
+    <value>Used only when the disconnect action is Custom: the app to launch after disconnect</value>
+  </data>
+  <data name="Tip.Editor.DiscForce" xml:space="preserve">
+    <value>Force-terminate after the grace period; when unchecked, send a close request and wait (only for the Close app action)</value>
+  </data>
+  <data name="Tip.Editor.Drag" xml:space="preserve">
+    <value>Drag to reorder; drop a condition below a condition group row to move it into that group, or outside to move it back to the root</value>
+  </data>
+  <data name="Tip.Editor.DryRunDraft" xml:space="preserve">
+    <value>Preview what the unsaved draft would match without saving it</value>
+  </data>
+  <data name="Tip.Editor.EditSelected" xml:space="preserve">
+    <value>Edit the selected condition or condition group</value>
+  </data>
+  <data name="Tip.Editor.EditSelectedApp" xml:space="preserve">
+    <value>Edit the selected app entry</value>
+  </data>
+  <data name="Tip.Editor.EditSelectedService" xml:space="preserve">
+    <value>Edit the selected service entry</value>
+  </data>
+  <data name="Tip.Editor.Enabled" xml:space="preserve">
+    <value>When unchecked, the rule is kept but never triggers</value>
+  </data>
+  <data name="Tip.Editor.ExecCooldown" xml:space="preserve">
+    <value>Minimum interval between two triggers (ms), preventing repeated start/stop on device jitter</value>
+  </data>
+  <data name="Tip.Editor.ExecDays" xml:space="preserve">
+    <value>Days of the week when the time window applies</value>
+  </data>
+  <data name="Tip.Editor.ExecDelay" xml:space="preserve">
+    <value>Wait this many milliseconds after conditions are met before running; cancelled if conditions drop during the delay</value>
+  </data>
+  <data name="Tip.Editor.ExecMaxTriggers" xml:space="preserve">
+    <value>Maximum triggers per daemon session; 0 = unlimited, 1 = first trigger only</value>
+  </data>
+  <data name="Tip.Editor.ExecReconnectGrace" xml:space="preserve">
+    <value>Reconnect within this many milliseconds of disconnect to cancel the disconnect action; 0 runs it immediately</value>
+  </data>
+  <data name="Tip.Editor.ExecTimeEnd" xml:space="preserve">
+    <value>End time HH:MM; equal to start means all day</value>
+  </data>
+  <data name="Tip.Editor.ExecTimeStart" xml:space="preserve">
+    <value>Start time HH:MM; an end time earlier than start means crossing midnight</value>
+  </data>
+  <data name="Tip.Editor.ExecTimeWindow" xml:space="preserve">
+    <value>Only restricts when the rule triggers; never closes programs already started outside the window</value>
+  </data>
+  <data name="Tip.Editor.FormCancel" xml:space="preserve">
+    <value>Discard this edit and return to the list</value>
+  </data>
+  <data name="Tip.Editor.FormSave" xml:space="preserve">
+    <value>Save this item and return to the list</value>
+  </data>
+  <data name="Tip.Editor.ImportStartup" xml:space="preserve">
+    <value>Pick apps from system startup entries / installed programs and add them</value>
+  </data>
+  <data name="Tip.Editor.KnownSsid" xml:space="preserve">
+    <value>Pick the currently associated SSID or type any SSID; only the active connection is used, nearby networks are never scanned</value>
+  </data>
+  <data name="Tip.Editor.LinkState" xml:space="preserve">
+    <value>Wired NIC physical link: connected = cable plugged in and link up; disconnected = cable unplugged or link down (disabled NICs are excluded)</value>
+  </data>
+  <data name="Tip.Editor.Logic" xml:space="preserve">
+    <value>How child conditions combine: all / any / not (not = at least one child is false)</value>
+  </data>
+  <data name="Tip.Editor.MatchKind" xml:space="preserve">
+    <value>By device matches an ID or group; by property matches category plus name / label and other attributes, covering devices not yet seen</value>
+  </data>
+  <data name="Tip.Editor.Name" xml:space="preserve">
+    <value>Rule name shown in the rule list and logs</value>
+  </data>
+  <data name="Tip.Editor.NameMode" xml:space="preserve">
+    <value>How the name is matched: contains / exact / wildcard / regex (case-insensitive by default)</value>
+  </data>
+  <data name="Tip.Editor.Priority" xml:space="preserve">
+    <value>Execution order when several rules match; smaller runs first</value>
+  </data>
+  <data name="Tip.Editor.PropertyKey" xml:space="preserve">
+    <value>Device attribute to compare (label / SSID / drive letter / capacity / model / IP…)</value>
+  </data>
+  <data name="Tip.Editor.PropertyMode" xml:space="preserve">
+    <value>How the attribute value is matched: contains / exact / wildcard / regex</value>
+  </data>
+  <data name="Tip.Editor.RefreshServices" xml:space="preserve">
+    <value>Re-enumerate local Windows services for the suggestion list</value>
+  </data>
+  <data name="Tip.Editor.RestoreStartup" xml:space="preserve">
+    <value>Restore startup entries taken over or disabled by this rule back to the Windows default</value>
+  </data>
+  <data name="Tip.Editor.RootLogic" xml:space="preserve">
+    <value>How top-level conditions combine; condition groups are nested containers inside the root</value>
+  </data>
+  <data name="Tip.Editor.RowAddChild" xml:space="preserve">
+    <value>Condition groups only: add a device condition directly inside this group</value>
+  </data>
+  <data name="Tip.Editor.RowDelete" xml:space="preserve">
+    <value>Delete this entry</value>
+  </data>
+  <data name="Tip.Editor.RowDisable" xml:space="preserve">
+    <value>Disable this entry (kept but inactive)</value>
+  </data>
+  <data name="Tip.Editor.RowEdit" xml:space="preserve">
+    <value>Edit this entry</value>
+  </data>
+  <data name="Tip.Editor.RowEnable" xml:space="preserve">
+    <value>Enable this entry again</value>
+  </data>
+  <data name="Tip.Editor.RowMoveToGroup" xml:space="preserve">
+    <value>Move this item into a condition group or back to the root; you can also drag it below a group row</value>
+  </data>
+  <data name="Tip.Editor.Save" xml:space="preserve">
+    <value>Save the rule and return to the list (conditions, apps, services)</value>
+  </data>
+  <data name="Tip.Editor.ServiceAskUser" xml:space="preserve">
+    <value>When checked, ask for confirmation before starting / stopping this service</value>
+  </data>
+  <data name="Tip.Editor.ServiceInput" xml:space="preserve">
+    <value>Type part of a service name or display name to filter local services</value>
+  </data>
+  <data name="Tip.Editor.SpecificKind" xml:space="preserve">
+    <value>Device-type specific condition: wired link up/down, Wi-Fi connected to/disconnected from an SSID, or count of connected devices of the same category</value>
+  </data>
+  <data name="Tip.Editor.SsidMode" xml:space="preserve">
+    <value>SSID match mode: exact / contains / wildcard / regex (case-insensitive by default)</value>
+  </data>
+  <data name="Tip.Editor.SsidPattern" xml:space="preserve">
+    <value>SSID text to match; if empty, connected-to behaves as any SSID and disconnected-from as none</value>
+  </data>
+  <data name="Tip.Editor.State" xml:space="preserve">
+    <value>Device state required by this condition (connected / disconnected / all…)</value>
+  </data>
+  <data name="Tip.Editor.SubType" xml:space="preserve">
+    <value>Narrow down the type within the chosen category; Any means every type in it</value>
+  </data>
+  <data name="Tip.Editor.SvcConnect" xml:space="preserve">
+    <value>Service action on device connect: none / start / stop</value>
+  </data>
+  <data name="Tip.Editor.SvcDisconnect" xml:space="preserve">
+    <value>Service action on device disconnect: keep running / stop / start</value>
+  </data>
+  <data name="Tip.Editor.WifiMode" xml:space="preserve">
+    <value>Check the currently associated SSID: connected to / disconnected from a specific SSID requires a name; any / no SSID does not</value>
+  </data>
+  <data name="Tip.Log.Export" xml:space="preserve">
+    <value>Export the current log to a text file</value>
+  </data>
+  <data name="Tip.Log.FilterLevel" xml:space="preserve">
+    <value>Filter by log level (all / error / warning / info)</value>
+  </data>
+  <data name="Tip.Log.Search" xml:space="preserve">
+    <value>Filter by event text, device name, rule name or result</value>
+  </data>
+  <data name="Tip.Overview.ToggleMonitor" xml:space="preserve">
+    <value>Pause or resume background device monitoring</value>
+  </data>
+  <data name="Tip.Rule.Copy" xml:space="preserve">
+    <value>Duplicate this rule (name gets a "copy" suffix)</value>
+  </data>
+  <data name="Tip.Rule.Delete" xml:space="preserve">
+    <value>Delete this rule (asks for confirmation, cannot be undone)</value>
+  </data>
+  <data name="Tip.Rule.Diagnose" xml:space="preserve">
+    <value>Show each rule's condition evaluation, runtime state and last trigger/failure reason (read-only)</value>
+  </data>
+  <data name="Tip.Rule.DryRun" xml:space="preserve">
+    <value>Preview what each rule would match without launching anything</value>
+  </data>
+  <data name="Tip.Rule.Edit" xml:space="preserve">
+    <value>Open the rule editor to change its conditions and actions</value>
+  </data>
+  <data name="Tip.Rule.FilterState" xml:space="preserve">
+    <value>Filter rules by enabled state</value>
+  </data>
+  <data name="Tip.Rule.New" xml:space="preserve">
+    <value>Create an automation rule (device trigger → app / service actions)</value>
+  </data>
+  <data name="Tip.Rule.RowEnable" xml:space="preserve">
+    <value>Enable or disable this rule (takes effect immediately)</value>
+  </data>
+  <data name="Tip.Rule.Search" xml:space="preserve">
+    <value>Filter rules by name or description</value>
+  </data>
+  <data name="Tip.Rule.Test" xml:space="preserve">
+    <value>Run this rule once right now (really launches apps / services)</value>
+  </data>
+  <data name="Tip.Settings.AutoStart" xml:space="preserve">
+    <value>Start the app and background service when signing in to Windows</value>
+  </data>
+  <data name="Tip.Settings.BrowseLogDir" xml:space="preserve">
+    <value>Choose the folder where log files are stored</value>
+  </data>
+  <data name="Tip.Settings.Debounce" xml:space="preserve">
+    <value>How many milliseconds to wait after a state change to filter out brief flapping</value>
+  </data>
+  <data name="Tip.Settings.DupSuppress" xml:space="preserve">
+    <value>Drop repeated events from the same device within this window</value>
+  </data>
+  <data name="Tip.Settings.EnableLogging" xml:space="preserve">
+    <value>Write device events and rule executions to the log file</value>
+  </data>
+  <data name="Tip.Settings.Export" xml:space="preserve">
+    <value>Export the full configuration (rules, settings, device metadata) as a JSON file for later import</value>
+  </data>
+  <data name="Tip.Settings.Import" xml:space="preserve">
+    <value>Pick a JSON config file, preview the differences, then confirm to overwrite and save</value>
+  </data>
+  <data name="Tip.Settings.Language" xml:space="preserve">
+    <value>UI language (system / Simplified Chinese / English), fully applied after restart</value>
+  </data>
+  <data name="Tip.Settings.LogLevel" xml:space="preserve">
+    <value>Minimum level recorded: error / warning / info / debug (more detail as you go)</value>
+  </data>
+  <data name="Tip.Settings.LogMaxSize" xml:space="preserve">
+    <value>Maximum size of a single log file; when exceeded it rolls to -001/-002; 0 means unlimited</value>
+  </data>
+  <data name="Tip.Settings.LogRetention" xml:space="preserve">
+    <value>Automatically delete logs older than this many days</value>
+  </data>
+  <data name="Tip.Settings.MinTrayClose" xml:space="preserve">
+    <value>Closing the window hides it to the tray; monitoring keeps running</value>
+  </data>
+  <data name="Tip.Settings.MinTrayStart" xml:space="preserve">
+    <value>Start minimized to the system tray without showing the window</value>
+  </data>
+  <data name="Tip.Settings.OpenDir" xml:space="preserve">
+    <value>Open the configuration directory in File Explorer</value>
+  </data>
+  <data name="Tip.Settings.Reset" xml:space="preserve">
+    <value>Reset all settings on this page to defaults (then click Save settings)</value>
+  </data>
+  <data name="Tip.Settings.RestoreBackup" xml:space="preserve">
+    <value>Pick a backup file, preview the differences, then confirm to restore the whole config</value>
+  </data>
+  <data name="Tip.Settings.Revert" xml:space="preserve">
+    <value>Discard unsaved changes and reload the saved settings</value>
+  </data>
+  <data name="Tip.Settings.RunAsAdmin" xml:space="preserve">
+    <value>Run the app and daemon elevated so service actions skip UAC (asks once on first enable)</value>
+  </data>
+  <data name="Tip.Settings.Save" xml:space="preserve">
+    <value>Write this page's changes to the config and apply them in the daemon</value>
+  </data>
+  <data name="Tip.Settings.StableCount" xml:space="preserve">
+    <value>Accept a state only after N consecutive identical checks; larger is steadier but slower</value>
+  </data>
+  <data name="Tip.Settings.Theme" xml:space="preserve">
+    <value>UI color theme (system / light / dark), previewed immediately</value>
+  </data>
+  <data name="USB 打印机" xml:space="preserve">
+    <value>USB printer</value>
+  </data>
+  <data name="USB 防抖" xml:space="preserve">
+    <value>USB debounce</value>
+  </data>
+  <data name="USB 集线器" xml:space="preserve">
+    <value>USB hub</value>
+  </data>
+  <data name="UiRefresh[{where}] 失败: {ex.GetType().Name}: {ex.Message}" xml:space="preserve">
+    <value>UiRefresh[{where}] failed: {ex.GetType().Name}: {ex.Message}</value>
+  </data>
+  <data name="U盘" xml:space="preserve">
+    <value>USB flash drive</value>
+  </data>
+  <data name="WScript.Shell ProgID 不可用" xml:space="preserve">
+    <value>WScript.Shell ProgID unavailable</value>
+  </data>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>PlugOrbit</value>
+  </data>
+  <data name="Windows Named Pipe（带版本号的 JSON 消息）" xml:space="preserve">
+    <value>Windows Named Pipe (versioned JSON messages)</value>
+  </data>
+  <data name="daemon 协议版本不兼容（期望 " xml:space="preserve">
+    <value>Daemon protocol version mismatch (expected </value>
+  </data>
+  <data name="daemon 已在运行，直接接入。" xml:space="preserve">
+    <value>Daemon already running; attached directly.</value>
+  </data>
+  <data name="daemon 提权同步失败：" xml:space="preserve">
+    <value>Failed to sync daemon elevation: </value>
+  </data>
+  <data name="daemon 未在 " xml:space="preserve">
+    <value>Daemon did not respond within </value>
+  </data>
+  <data name="daemon 未运行，尝试唤起… " xml:space="preserve">
+    <value>Daemon not running; launching… </value>
+  </data>
+  <data name="daemon 管道未连接" xml:space="preserve">
+    <value>Daemon pipe not connected</value>
+  </data>
+  <data name="daemon 返回错误: " xml:space="preserve">
+    <value>Daemon returned error: </value>
+  </data>
+  <data name="ms 内响应 " xml:space="preserve">
+    <value> ms to </value>
+  </data>
+  <data name="　·　最近执行：" xml:space="preserve">
+    <value>　·　Last run: </value>
+  </data>
+  <data name="　原名:" xml:space="preserve">
+    <value>　Original name: </value>
+  </data>
+  <data name="　延迟：" xml:space="preserve">
+    <value>　Delay: </value>
+  </data>
+  <data name="　最后可见 " xml:space="preserve">
+    <value>　Last seen </value>
+  </data>
+  <data name="、" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="。" xml:space="preserve">
+    <value>.</value>
+  </data>
+  <data name="「" xml:space="preserve">
+    <value>"</value>
+  </data>
+  <data name="「状态稳定次数」：连续 N 次一致才采信。" xml:space="preserve">
+    <value>"Stable state count": accept a state only after N consecutive matching checks.</value>
+  </data>
+  <data name="「试运行」用于预览触发后的计划动作，本面板用于排查为什么触发或未触发。" xml:space="preserve">
+    <value>"Dry run" previews the planned actions after a trigger; this panel explains why a rule did or did not trigger.</value>
+  </data>
+  <data name="」" xml:space="preserve">
+    <value>"</value>
+  </data>
+  <data name="」吗？" xml:space="preserve">
+    <value>"?</value>
+  </data>
+  <data name="」未设置名称。" xml:space="preserve">
+    <value>" has no name.</value>
+  </data>
+  <data name="」请输入不小于 " xml:space="preserve">
+    <value>" must be an integer not less than </value>
+  </data>
+  <data name="一级分类" xml:space="preserve">
+    <value>Primary category</value>
+  </data>
+  <data name="下次启动将以管理员权限运行（免 UAC）" xml:space="preserve">
+    <value>Next start will run as administrator (no UAC prompt)</value>
+  </data>
+  <data name="不动作（保持现状）" xml:space="preserve">
+    <value>Do nothing (keep current state)</value>
+  </data>
+  <data name="不执行" xml:space="preserve">
+    <value>No action</value>
+  </data>
+  <data name="不执行动作" xml:space="preserve">
+    <value>Do nothing</value>
+  </data>
+  <data name="不满足" xml:space="preserve">
+    <value>not met</value>
+  </data>
+  <data name="与后台服务的连接已断开，等待重连。" xml:space="preserve">
+    <value>Connection to the background service lost; waiting to reconnect.</value>
+  </data>
+  <data name="专有设置会取代上方的「设备状态」逐台判断，直接对整个设备类别求值。" xml:space="preserve">
+    <value>Dedicated settings override the per-device "Device state" check above and evaluate the whole device category.</value>
+  </data>
+  <data name="主界面" xml:space="preserve">
+    <value>Main UI</value>
+  </data>
+  <data name="主题" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="事件" xml:space="preserve">
+    <value>Event</value>
+  </data>
+  <data name="二级分类" xml:space="preserve">
+    <value>Secondary category</value>
+  </data>
+  <data name="仅在指定时间窗内触发" xml:space="preserve">
+    <value>Trigger only within the specified time window</value>
+  </data>
+  <data name="仅对本规则生效，随条件一起保存；同一设备在不同规则里可设不同策略。未设置时按「开机补触发一次」处理。" xml:space="preserve">
+    <value>Applies only to this rule and is saved with its conditions; the same device can use different policies in different rules. When unset, "Trigger once at startup" is used.</value>
+  </data>
+  <data name="仅快照（不触发，等后续插拔）" xml:space="preserve">
+    <value>Snapshot only (no trigger; wait for the next plug/unplug)</value>
+  </data>
+  <data name="仅按当前已连接的 SSID 判断，不扫描附近网络；没有无线网卡时本条件不成立。" xml:space="preserve">
+    <value>Checks only the currently connected SSID without scanning nearby networks; this condition does not hold if no Wi-Fi adapter is present.</value>
+  </data>
+  <data name="仅条件组可用：直接在本组内新增一条设备条件" xml:space="preserve">
+    <value> Condition groups only: add a device condition directly inside this group</value>
+  </data>
+  <data name="介质" xml:space="preserve">
+    <value>Media</value>
+  </data>
+  <data name="从 Windows 启动项导入" xml:space="preserve">
+    <value>Import from Windows startup entries</value>
+  </data>
+  <data name="从启动项导入" xml:space="preserve">
+    <value>Import from startup</value>
+  </data>
+  <data name="从备份还原" xml:space="preserve">
+    <value>Restore from backup</value>
+  </data>
+  <data name="从备份还原预览" xml:space="preserve">
+    <value>Restore-from-backup preview</value>
+  </data>
+  <data name="从未执行" xml:space="preserve">
+    <value>Never executed</value>
+  </data>
+  <data name="以管理员权限启动" xml:space="preserve">
+    <value>Launch as administrator</value>
+  </data>
+  <data name="以管理员身份运行" xml:space="preserve">
+    <value>Run as administrator</value>
+  </data>
+  <data name="任一" xml:space="preserve">
+    <value>Any of</value>
+  </data>
+  <data name="任一已连接" xml:space="preserve">
+    <value>Any connected</value>
+  </data>
+  <data name="任一满足" xml:space="preserve">
+    <value>Any met</value>
+  </data>
+  <data name="任务计划 COM 不可用" xml:space="preserve">
+    <value>Task Scheduler COM unavailable</value>
+  </data>
+  <data name="任意" xml:space="preserve">
+    <value>Any</value>
+  </data>
+  <data name="任意分类" xml:space="preserve">
+    <value>Any category</value>
+  </data>
+  <data name="任意设备" xml:space="preserve">
+    <value>Any device</value>
+  </data>
+  <data name="优先级" xml:space="preserve">
+    <value>Priority</value>
+  </data>
+  <data name="例如「显示器 大于 1」= 外接屏接入时成立。" xml:space="preserve">
+    <value>For example, "Displays &gt; 1" holds when an external monitor is connected.</value>
+  </data>
+  <data name="例如：Spooler / Windows Audio / W32Time" xml:space="preserve">
+    <value>For example: Spooler / Windows Audio / W32Time</value>
+  </data>
+  <data name="例如：VS Code" xml:space="preserve">
+    <value>For example: VS Code</value>
+  </data>
+  <data name="例如：接上键盘开工作区" xml:space="preserve">
+    <value>For example: launch workspace when a keyboard is connected</value>
+  </data>
+  <data name="保存" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="保存失败" xml:space="preserve">
+    <value>Save failed</value>
+  </data>
+  <data name="保存失败：" xml:space="preserve">
+    <value>Save failed: </value>
+  </data>
+  <data name="保存规则失败" xml:space="preserve">
+    <value>Failed to save rule</value>
+  </data>
+  <data name="保存规则失败：" xml:space="preserve">
+    <value>Failed to save rule: </value>
+  </data>
+  <data name="保存设置" xml:space="preserve">
+    <value>Save settings</value>
+  </data>
+  <data name="保持" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="保持运行" xml:space="preserve">
+    <value>Keep running</value>
+  </data>
+  <data name="保持运行（不处理）" xml:space="preserve">
+    <value>Keep running (do nothing)</value>
+  </data>
+  <data name="保留天数" xml:space="preserve">
+    <value>Retention days</value>
+  </data>
+  <data name="保证" xml:space="preserve">
+    <value>Single instance</value>
+  </data>
+  <data name="保证单实例" xml:space="preserve">
+    <value>Single instance</value>
+  </data>
+  <data name="信息" xml:space="preserve">
+    <value>Info</value>
+  </data>
+  <data name="修改后点右上角保存，或点「取消编辑」放弃本次改动" xml:space="preserve">
+    <value>Click Save at the top right after editing, or Cancel to discard changes</value>
+  </data>
+  <data name="停止" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="停止中" xml:space="preserve">
+    <value>Stopping</value>
+  </data>
+  <data name="停止服务" xml:space="preserve">
+    <value>Stop service</value>
+  </data>
+  <data name="停止服务 " xml:space="preserve">
+    <value>Stop service </value>
+  </data>
+  <data name="全选" xml:space="preserve">
+    <value>Select all</value>
+  </data>
+  <data name="全部" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="全部分组" xml:space="preserve">
+    <value>All groups</value>
+  </data>
+  <data name="全部已断开" xml:space="preserve">
+    <value>All disconnected</value>
+  </data>
+  <data name="全部已连接" xml:space="preserve">
+    <value>All connected</value>
+  </data>
+  <data name="全部满足" xml:space="preserve">
+    <value>All met</value>
+  </data>
+  <data name="全部状态" xml:space="preserve">
+    <value>All states</value>
+  </data>
+  <data name="全部类型" xml:space="preserve">
+    <value>All types</value>
+  </data>
+  <data name="全部规则" xml:space="preserve">
+    <value>All rules</value>
+  </data>
+  <data name="共 " xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="共 {0} 条记录（保留 {1} 天）" xml:space="preserve">
+    <value>{0} entries (retained {1} days)</value>
+  </data>
+  <data name="关于" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="关闭" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="关闭程序" xml:space="preserve">
+    <value>Close program</value>
+  </data>
+  <data name="关闭程序（" xml:space="preserve">
+    <value>Close app after </value>
+  </data>
+  <data name="关闭窗口时最小化到托盘（不退出）" xml:space="preserve">
+    <value>Minimize to tray when closing the window (do not exit)</value>
+  </data>
+  <data name="其中 " xml:space="preserve">
+    <value>Of these, </value>
+  </data>
+  <data name="内还没有条件，请往组内添加设备条件或删除该组。" xml:space="preserve">
+    <value> contains no conditions; add device conditions to it or delete the group.</value>
+  </data>
+  <data name="决定组内多个子条件的组合方式；取反 = 至少一个子条件不满足" xml:space="preserve">
+    <value>Determines how child conditions in the group are combined; Negate = at least one child condition is not met</value>
+  </data>
+  <data name="决定组内子条件的组合方式；取反 = 至少一个子条件不满足（建议只放一个子条件）" xml:space="preserve">
+    <value>How child conditions in this group combine; None of = at least one child not met (keep one child recommended)</value>
+  </data>
+  <data name="冷却时间" xml:space="preserve">
+    <value>Cooldown</value>
+  </data>
+  <data name="分组" xml:space="preserve">
+    <value> Group</value>
+  </data>
+  <data name="分组「" xml:space="preserve">
+    <value>Group "</value>
+  </data>
+  <data name="分组：" xml:space="preserve">
+    <value>Group: </value>
+  </data>
+  <data name="切换后需重启应用生效" xml:space="preserve">
+    <value>Restart the app for this change to take effect</value>
+  </data>
+  <data name="切换监控状态失败：" xml:space="preserve">
+    <value>Failed to toggle monitoring: </value>
+  </data>
+  <data name="列表里显示的名称；留空则使用设备原始名称" xml:space="preserve">
+    <value>Name shown in the list; leave empty to use the device original name</value>
+  </data>
+  <data name="删除" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="删除规则" xml:space="preserve">
+    <value>Delete rule</value>
+  </data>
+  <data name="删除规则失败" xml:space="preserve">
+    <value>Failed to delete rule</value>
+  </data>
+  <data name="删除这一条" xml:space="preserve">
+    <value>Delete this entry</value>
+  </data>
+  <data name="别名" xml:space="preserve">
+    <value>Alias</value>
+  </data>
+  <data name="刷新服务列表" xml:space="preserve">
+    <value>Refresh service list</value>
+  </data>
+  <data name="前三项单位为毫秒，均填 0 表示不限制；次数上限在 daemon 重启后重置。" xml:space="preserve">
+    <value>The first three values are in milliseconds; 0 means unlimited. The trigger cap resets when the daemon restarts.</value>
+  </data>
+  <data name="勾选的设备已不在列表中，请重新勾选。" xml:space="preserve">
+    <value>A selected device is no longer in the list; please select again.</value>
+  </data>
+  <data name="包含" xml:space="preserve">
+    <value>Contains</value>
+  </data>
+  <data name="匹配属性" xml:space="preserve">
+    <value>Match property</value>
+  </data>
+  <data name="匹配方式" xml:space="preserve">
+    <value>Match mode</value>
+  </data>
+  <data name="单实例" xml:space="preserve">
+    <value>Single instance</value>
+  </data>
+  <data name="单文件上限 (KB)" xml:space="preserve">
+    <value>Max file size (KB)</value>
+  </data>
+  <data name="卷标" xml:space="preserve">
+    <value>Volume label</value>
+  </data>
+  <data name="卷标 " xml:space="preserve">
+    <value>Volume label </value>
+  </data>
+  <data name="原启动项已处于启用状态" xml:space="preserve">
+    <value>Original startup entry is already enabled</value>
+  </data>
+  <data name="取反" xml:space="preserve">
+    <value>Negate</value>
+  </data>
+  <data name="取反（" xml:space="preserve">
+    <value>None of (</value>
+  </data>
+  <data name="取消" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="取消忽略" xml:space="preserve">
+    <value>Unignore</value>
+  </data>
+  <data name="取消忽略 " xml:space="preserve">
+    <value>Unignore </value>
+  </data>
+  <data name="取消忽略此设备" xml:space="preserve">
+    <value>Unignore this device</value>
+  </data>
+  <data name="取消编辑" xml:space="preserve">
+    <value>Cancel editing</value>
+  </data>
+  <data name="取消选择" xml:space="preserve">
+    <value>Clear selection</value>
+  </data>
+  <data name="另有 " xml:space="preserve">
+    <value>Additionally, </value>
+  </data>
+  <data name="台满足状态，" xml:space="preserve">
+    <value> device(s) matching state, </value>
+  </data>
+  <data name="台设备。" xml:space="preserve">
+    <value> device(s).</value>
+  </data>
+  <data name="台，" xml:space="preserve">
+    <value> device(s), </value>
+  </data>
+  <data name="同时禁用所选 Windows 启动项（保留原名称，之后可点「恢复自启动」还原）" xml:space="preserve">
+    <value>Also disable the selected Windows startup entries (original name kept; restorable later via "Restore autostart")</value>
+  </data>
+  <data name="同类设备接入数量" xml:space="preserve">
+    <value>Number of connected devices of this type</value>
+  </data>
+  <data name="名称" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="名称匹配（设备名/网卡名/别名，留空不限）" xml:space="preserve">
+    <value>Name match (device name / adapter name / alias; blank = any)</value>
+  </data>
+  <data name="名称模式" xml:space="preserve">
+    <value>Name pattern</value>
+  </data>
+  <data name="后台服务" xml:space="preserve">
+    <value>Background service</value>
+  </data>
+  <data name="后台服务已连接" xml:space="preserve">
+    <value>Daemon connected</value>
+  </data>
+  <data name="后台服务未连接" xml:space="preserve">
+    <value>Daemon not connected</value>
+  </data>
+  <data name="否" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="含 " xml:space="preserve">
+    <value>contains </value>
+  </data>
+  <data name="启动" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="启动 Everything" xml:space="preserve">
+    <value> Launch Everything</value>
+  </data>
+  <data name="启动 Terminal" xml:space="preserve">
+    <value> Launch Terminal</value>
+  </data>
+  <data name="启动中" xml:space="preserve">
+    <value>Starting</value>
+  </data>
+  <data name="启动延迟（毫秒）" xml:space="preserve">
+    <value>Startup delay (ms)</value>
+  </data>
+  <data name="启动文件夹（公共）" xml:space="preserve">
+    <value>Startup folder (all users)</value>
+  </data>
+  <data name="启动文件夹（当前用户）" xml:space="preserve">
+    <value>Startup folder (current user)</value>
+  </data>
+  <data name="启动时最小化到托盘" xml:space="preserve">
+    <value>Minimize to tray on startup</value>
+  </data>
+  <data name="启动服务" xml:space="preserve">
+    <value>Start service</value>
+  </data>
+  <data name="启动服务 " xml:space="preserve">
+    <value>Start service </value>
+  </data>
+  <data name="启动程序" xml:space="preserve">
+    <value>Launch program</value>
+  </data>
+  <data name="启动项名称为空，无法禁用" xml:space="preserve">
+    <value>Startup entry name is empty; cannot disable</value>
+  </data>
+  <data name="启用" xml:space="preserve">
+    <value>Enable</value>
+  </data>
+  <data name="启用日志记录" xml:space="preserve">
+    <value>Enable logging</value>
+  </data>
+  <data name="启用此规则" xml:space="preserve">
+    <value>Enable this rule</value>
+  </data>
+  <data name="启用规则" xml:space="preserve">
+    <value>Enabled rules</value>
+  </data>
+  <data name="周末" xml:space="preserve">
+    <value>Weekends</value>
+  </data>
+  <data name="命中 " xml:space="preserve">
+    <value> matched </value>
+  </data>
+  <data name="命令行参数" xml:space="preserve">
+    <value>Command-line arguments</value>
+  </data>
+  <data name="唤起后管道仍未就绪。" xml:space="preserve">
+    <value>Pipe still not ready after launching daemon.</value>
+  </data>
+  <data name="唤起失败（找不到 daemon 或启动被拦截）。" xml:space="preserve">
+    <value>Failed to launch daemon (not found or blocked).</value>
+  </data>
+  <data name="唤起成功，已接入。" xml:space="preserve">
+    <value>Daemon launched and attached.</value>
+  </data>
+  <data name="回退演示数据源。" xml:space="preserve">
+    <value>Falling back to demo data source.</value>
+  </data>
+  <data name="在组内新建条件" xml:space="preserve">
+    <value>New condition in group</value>
+  </data>
+  <data name="型号" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="型号 " xml:space="preserve">
+    <value>Model </value>
+  </data>
+  <data name="基于此设备自动生成规则" xml:space="preserve">
+    <value>Create rule from this device</value>
+  </data>
+  <data name="填写匹配方式与设备状态后点右上角保存" xml:space="preserve">
+    <value> Fill in match mode and device state, then click Save in the upper right</value>
+  </data>
+  <data name="填写名称与程序路径后点右上角保存" xml:space="preserve">
+    <value>Enter a name and program path, then click Save in the top right</value>
+  </data>
+  <data name="复制" xml:space="preserve">
+    <value>Duplicate</value>
+  </data>
+  <data name="复制规则失败" xml:space="preserve">
+    <value>Failed to duplicate rule</value>
+  </data>
+  <data name="外接显示器断开时关闭全屏游戏" xml:space="preserve">
+    <value>Close fullscreen game when external display disconnects</value>
+  </data>
+  <data name="外观" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="外设" xml:space="preserve">
+    <value>Peripheral</value>
+  </data>
+  <data name="多实例策略" xml:space="preserve">
+    <value>Instance policy</value>
+  </data>
+  <data name="多实例：" xml:space="preserve">
+    <value>Instances: </value>
+  </data>
+  <data name="多选工具条" xml:space="preserve">
+    <value> Multi-select toolbar</value>
+  </data>
+  <data name="大于" xml:space="preserve">
+    <value>Greater than</value>
+  </data>
+  <data name="大于等于" xml:space="preserve">
+    <value>Greater than or equal to</value>
+  </data>
+  <data name="失败" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="存储" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="存在未指定设备的条件，请补全或删除。" xml:space="preserve">
+    <value>Some conditions have no device set; complete or remove them.</value>
+  </data>
+  <data name="存在未选择服务名的服务动作，请补全或删除。" xml:space="preserve">
+    <value>Some service actions have no service name set; complete or remove them.</value>
+  </data>
+  <data name="完成" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="完整配置（规则 / 设置 / 设备元数据）已导出到 " xml:space="preserve">
+    <value>Full config (rules / settings / device meta) exported to </value>
+  </data>
+  <data name="实时设备状态与识别信息" xml:space="preserve">
+    <value>Live device status and identification</value>
+  </data>
+  <data name="容量" xml:space="preserve">
+    <value>Capacity</value>
+  </data>
+  <data name="容量 " xml:space="preserve">
+    <value>Capacity </value>
+  </data>
+  <data name="容量文本" xml:space="preserve">
+    <value>Capacity text</value>
+  </data>
+  <data name="宽限期（毫秒）" xml:space="preserve">
+    <value>Grace period (ms)</value>
+  </data>
+  <data name="导入失败：" xml:space="preserve">
+    <value>Import failed: </value>
+  </data>
+  <data name="导入失败：所选启动项均无法解析出目标程序。" xml:space="preserve">
+    <value>Import failed: none of the selected startup entries could be resolved to a target program.</value>
+  </data>
+  <data name="导入成功，已覆盖并写盘" xml:space="preserve">
+    <value>Import succeeded; config overwritten and saved</value>
+  </data>
+  <data name="导入所选" xml:space="preserve">
+    <value>Import selected</value>
+  </data>
+  <data name="导入配置" xml:space="preserve">
+    <value>Import config</value>
+  </data>
+  <data name="导入配置预览" xml:space="preserve">
+    <value>Import config preview</value>
+  </data>
+  <data name="导入：" xml:space="preserve">
+    <value>Import: </value>
+  </data>
+  <data name="导出失败：" xml:space="preserve">
+    <value>Export failed: </value>
+  </data>
+  <data name="导出日志" xml:space="preserve">
+    <value>Export logs</value>
+  </data>
+  <data name="导出配置" xml:space="preserve">
+    <value>Export config</value>
+  </data>
+  <data name="将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。&#10;未保存的设置修改将丢失。" xml:space="preserve">
+    <value> The app will restart as administrator: one UAC confirmation is required now, and no UAC prompt will appear on future launches.
+Unsaved setting changes will be lost.</value>
+  </data>
+  <data name="将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。\n未保存的设置修改将丢失。" xml:space="preserve">
+    <value> The app will restart as administrator: one UAC confirmation is required now, and no UAC prompt will appear on future launches.
+Unsaved setting changes will be lost.</value>
+  </data>
+  <data name="将删除提权计划任务，并以标准权限重启应用。&#10;未保存的设置修改将丢失。" xml:space="preserve">
+    <value> The elevated scheduled task will be removed and the app will restart with standard privileges.
+Unsaved setting changes will be lost.</value>
+  </data>
+  <data name="将删除提权计划任务，并以标准权限重启应用。\n未保存的设置修改将丢失。" xml:space="preserve">
+    <value> The elevated scheduled task will be removed and the app will restart with standard privileges.
+Unsaved setting changes will be lost.</value>
+  </data>
+  <data name="将启动" xml:space="preserve">
+    <value>Will launch</value>
+  </data>
+  <data name="将所有设置恢复为默认值？需点击「保存设置」后写入。" xml:space="preserve">
+    <value>Reset all settings to defaults? Click "Save settings" to write them.</value>
+  </data>
+  <data name="小于" xml:space="preserve">
+    <value>Less than</value>
+  </data>
+  <data name="小于等于" xml:space="preserve">
+    <value>Less than or equal to</value>
+  </data>
+  <data name="尚无排除条件。新建条件时勾选「添加为排除条件」即可加入。" xml:space="preserve">
+    <value>No exclusion conditions yet. Check "Add as exclusion" when creating a condition to add one.</value>
+  </data>
+  <data name="尚无触发条件。点上方「新建条件」添加第一个条件。" xml:space="preserve">
+    <value>No trigger conditions yet. Click "New condition" above to add the first one.</value>
+  </data>
+  <data name="尚未检测到设备，可到「设备」页扫描。" xml:space="preserve">
+    <value>No devices detected yet. Open the Devices page to scan.</value>
+  </data>
+  <data name="尚未绑定服务。点上方「新建服务」添加动作。" xml:space="preserve">
+    <value>No services bound yet. Click "New service" above to add an action.</value>
+  </data>
+  <data name="尚未绑定程序。点上方「新建程序」添加，或用「从启动项导入」批量添加。" xml:space="preserve">
+    <value>No programs bound yet. Click "New program" above, or use "Import from startup" to add in bulk.</value>
+  </data>
+  <data name="属性" xml:space="preserve">
+    <value>Property</value>
+  </data>
+  <data name="属性值（留空不限）" xml:space="preserve">
+    <value>Property value (blank = any)</value>
+  </data>
+  <data name="属性模式" xml:space="preserve">
+    <value>Property pattern</value>
+  </data>
+  <data name="工作日" xml:space="preserve">
+    <value>Weekdays</value>
+  </data>
+  <data name="工作目录" xml:space="preserve">
+    <value>Working directory</value>
+  </data>
+  <data name="已" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="已保存条件。" xml:space="preserve">
+    <value>Condition saved.</value>
+  </data>
+  <data name="已保存条件组。" xml:space="preserve">
+    <value>Condition group saved.</value>
+  </data>
+  <data name="已停止" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="已关闭管理员运行，之后启动回到标准权限。" xml:space="preserve">
+    <value>Admin run disabled; future starts use standard rights.</value>
+  </data>
+  <data name="已删除 " xml:space="preserve">
+    <value>Deleted </value>
+  </data>
+  <data name="已删除该条目。" xml:space="preserve">
+    <value> Deleted the entry.</value>
+  </data>
+  <data name="已勾选 " xml:space="preserve">
+    <value>Selected </value>
+  </data>
+  <data name="已匹配" xml:space="preserve">
+    <value>Matched</value>
+  </data>
+  <data name="已取消导入，配置未改动" xml:space="preserve">
+    <value>Import cancelled; config unchanged</value>
+  </data>
+  <data name="已取消管理员授权" xml:space="preserve">
+    <value>Admin consent cancelled</value>
+  </data>
+  <data name="已取消管理员授权，保持以标准权限运行。" xml:space="preserve">
+    <value>Admin consent cancelled; running with standard rights.</value>
+  </data>
+  <data name="已取消编辑。" xml:space="preserve">
+    <value>Editing cancelled.</value>
+  </data>
+  <data name="已启用" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="已在运行，将激活已有窗口" xml:space="preserve">
+    <value>Already running; will activate existing window</value>
+  </data>
+  <data name="已在运行，按策略询问用户" xml:space="preserve">
+    <value>Already running; policy says ask user</value>
+  </data>
+  <data name="已在运行，按策略跳过" xml:space="preserve">
+    <value>Already running; skipped by policy</value>
+  </data>
+  <data name="已处理" xml:space="preserve">
+    <value>Processed</value>
+  </data>
+  <data name="已完成" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="已导入 " xml:space="preserve">
+    <value>Imported </value>
+  </data>
+  <data name="已导出 {0} 条日志到 {1}" xml:space="preserve">
+    <value>Exported {0} entries to {1}</value>
+  </data>
+  <data name="已将 " xml:space="preserve">
+    <value>Moved </value>
+  </data>
+  <data name="已忽略" xml:space="preserve">
+    <value>Ignored</value>
+  </data>
+  <data name="已恢复 Windows 启动项：" xml:space="preserve">
+    <value>Restored Windows startup entry: </value>
+  </data>
+  <data name="已把 " xml:space="preserve">
+    <value>Moved </value>
+  </data>
+  <data name="已挂载" xml:space="preserve">
+    <value>Mounted</value>
+  </data>
+  <data name="已提交，但回读值不一致（daemon 可能未接续配置）。" xml:space="preserve">
+    <value>Submitted, but read-back differs (daemon may not have kept the config).</value>
+  </data>
+  <data name="已提交，回读失败：" xml:space="preserve">
+    <value>Submitted; read-back failed: </value>
+  </data>
+  <data name="已插入时的启动策略" xml:space="preserve">
+    <value>Launch policy when plugged in</value>
+  </data>
+  <data name="已断开" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="已新增" xml:space="preserve">
+    <value>Added </value>
+  </data>
+  <data name="已暂停" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="已更新" xml:space="preserve">
+    <value>Updated </value>
+  </data>
+  <data name="已有运行实例，按策略跳过" xml:space="preserve">
+    <value>Running instance exists; skipped by policy</value>
+  </data>
+  <data name="已注册免 UAC 提权任务，之后启动均以管理员运行。" xml:space="preserve">
+    <value>Elevation task registered; future starts run as administrator without UAC.</value>
+  </data>
+  <data name="已禁用" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="已运行则跳过" xml:space="preserve">
+    <value>Skip if running</value>
+  </data>
+  <data name="已连接" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="已连接设备" xml:space="preserve">
+    <value>Connected devices</value>
+  </data>
+  <data name="已退出编辑并放弃未保存的更改。" xml:space="preserve">
+    <value>Exited editing and discarded unsaved changes.</value>
+  </data>
+  <data name="已选 " xml:space="preserve">
+    <value>Selected </value>
+  </data>
+  <data name="已选 {0} 台设备" xml:space="preserve">
+    <value>Selected {0} device(s)</value>
+  </data>
+  <data name="已重试" xml:space="preserve">
+    <value>Retried</value>
+  </data>
+  <data name="常规" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="常规行为、外观、监控与数据维护" xml:space="preserve">
+    <value>General behavior, appearance, monitoring and data maintenance</value>
+  </data>
+  <data name="应用" xml:space="preserve">
+    <value>Applications</value>
+  </data>
+  <data name="延迟中" xml:space="preserve">
+    <value>Delaying</value>
+  </data>
+  <data name="延迟（毫秒）" xml:space="preserve">
+    <value>Delay (ms)</value>
+  </data>
+  <data name="建规则" xml:space="preserve">
+    <value>Create rule</value>
+  </data>
+  <data name="开启后应用与监控 daemon 以管理员运行，规则触发的服务启停不再弹 UAC；首次开启需一次 UAC 确认（注册提权计划任务）并重启应用。" xml:space="preserve">
+    <value>When enabled, the UI and monitoring daemon run as administrator and service actions no longer trigger UAC prompts. First-time setup requires one UAC confirmation (registers an elevated scheduled task) and an app restart.</value>
+  </data>
+  <data name="开始" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="开机自动启动（随 Windows 登录）" xml:space="preserve">
+    <value>Start automatically with Windows</value>
+  </data>
+  <data name="开机补触发一次（满足即执行）" xml:space="preserve">
+    <value>Trigger once at startup (execute if satisfied)</value>
+  </data>
+  <data name="异常" xml:space="preserve">
+    <value>Exception</value>
+  </data>
+  <data name="引用: " xml:space="preserve">
+    <value>Referenced by: </value>
+  </data>
+  <data name="当前以标准权限运行，服务控制等提权操作将按需弹 UAC" xml:space="preserve">
+    <value>Running with standard rights; elevated actions like service control will prompt UAC as needed</value>
+  </data>
+  <data name="当前以管理员权限运行（本次为手动提权，尚未注册免 UAC 任务）" xml:space="preserve">
+    <value>Running as administrator (manually elevated this session; no-UAC task not registered)</value>
+  </data>
+  <data name="当前以管理员权限运行；此后所有启动均免 UAC" xml:space="preserve">
+    <value>Running as administrator; all future starts skip UAC</value>
+  </data>
+  <data name="当前在线" xml:space="preserve">
+    <value>Currently online</value>
+  </data>
+  <data name="当前条件求值" xml:space="preserve">
+    <value>Current condition evaluation</value>
+  </data>
+  <data name="当前条件组" xml:space="preserve">
+    <value>Current condition group</value>
+  </data>
+  <data name="当前没有可导出的日志记录" xml:space="preserve">
+    <value>No log entries to export</value>
+  </data>
+  <data name="当前设备状态" xml:space="preserve">
+    <value>Current device status</value>
+  </data>
+  <data name="当前：" xml:space="preserve">
+    <value>Current: </value>
+  </data>
+  <data name="快捷方式无目标路径" xml:space="preserve">
+    <value>Shortcut has no target path</value>
+  </data>
+  <data name="忽略" xml:space="preserve">
+    <value>Ignore</value>
+  </data>
+  <data name="忽略 " xml:space="preserve">
+    <value>Ignore </value>
+  </data>
+  <data name="忽略此设备" xml:space="preserve">
+    <value>Ignore this device</value>
+  </data>
+  <data name="忽略设备" xml:space="preserve">
+    <value>Ignore device</value>
+  </data>
+  <data name="总线" xml:space="preserve">
+    <value>Bus</value>
+  </data>
+  <data name="恢复" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="恢复中" xml:space="preserve">
+    <value>Resuming</value>
+  </data>
+  <data name="恢复失败：" xml:space="preserve">
+    <value>Restore failed: </value>
+  </data>
+  <data name="恢复标准权限" xml:space="preserve">
+    <value>Restore standard rights</value>
+  </data>
+  <data name="恢复监控" xml:space="preserve">
+    <value>Resume monitoring</value>
+  </data>
+  <data name="恢复自启动" xml:space="preserve">
+    <value>Restore startup entry</value>
+  </data>
+  <data name="恢复默认" xml:space="preserve">
+    <value>Restore defaults</value>
+  </data>
+  <data name="恢复默认设置" xml:space="preserve">
+    <value>Reset to defaults</value>
+  </data>
+  <data name="成功" xml:space="preserve">
+    <value>Succeeded</value>
+  </data>
+  <data name="戴尔 U2723QE" xml:space="preserve">
+    <value>Dell U2723QE</value>
+  </data>
+  <data name="所在组逻辑" xml:space="preserve">
+    <value>Group logic</value>
+  </data>
+  <data name="手动" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="手动扫描设备" xml:space="preserve">
+    <value>Scan devices manually</value>
+  </data>
+  <data name="打印队列" xml:space="preserve">
+    <value>Print queue</value>
+  </data>
+  <data name="打开目录失败：" xml:space="preserve">
+    <value>Failed to open folder: </value>
+  </data>
+  <data name="打开配置目录" xml:space="preserve">
+    <value>Open config folder</value>
+  </data>
+  <data name="执行中" xml:space="preserve">
+    <value>Executing</value>
+  </data>
+  <data name="执行前向用户询问" xml:space="preserve">
+    <value>Ask user before executing</value>
+  </data>
+  <data name="执行次数：" xml:space="preserve">
+    <value>Executions: </value>
+  </data>
+  <data name="执行策略" xml:space="preserve">
+    <value>Execution policy</value>
+  </data>
+  <data name="执行策略：" xml:space="preserve">
+    <value>Execution policy: </value>
+  </data>
+  <data name="批量删除" xml:space="preserve">
+    <value>Delete selected</value>
+  </data>
+  <data name="批量启用" xml:space="preserve">
+    <value>Enable selected</value>
+  </data>
+  <data name="批量禁用" xml:space="preserve">
+    <value>Disable selected</value>
+  </data>
+  <data name="把已选 " xml:space="preserve">
+    <value>Move selected </value>
+  </data>
+  <data name="把本条移动到指定的条件组，或移回根组；也可直接按住把手拖到组行下方" xml:space="preserve">
+    <value> Move this row to a specified condition group or back to the root; you can also drag the handle below a group row</value>
+  </data>
+  <data name="把设备归入某个分组，便于筛选和用 group:分组名 作为规则条件；留空表示不分组" xml:space="preserve">
+    <value>Put the device into a group for filtering and for group:&lt;name&gt; rule conditions; leave empty for no group</value>
+  </data>
+  <data name="拔掉显示器关闭游戏" xml:space="preserve">
+    <value>Close game when display unplugged</value>
+  </data>
+  <data name="拖动排序" xml:space="preserve">
+    <value> Drag to reorder</value>
+  </data>
+  <data name="指定设备" xml:space="preserve">
+    <value>Specific device</value>
+  </data>
+  <data name="按分组" xml:space="preserve">
+    <value>By group</value>
+  </data>
+  <data name="按名称" xml:space="preserve">
+    <value>By name</value>
+  </data>
+  <data name="按属性匹配" xml:space="preserve">
+    <value>Match by property</value>
+  </data>
+  <data name="按无线网卡当前连接的 SSID 判断，不扫描附近网络；没有无线网卡时本条件不成立。" xml:space="preserve">
+    <value>Based on the Wi-Fi adapter current SSID; nearby networks are not scanned. Not met when no Wi-Fi adapter is present.</value>
+  </data>
+  <data name="按有线网卡物理链路判断，取代上方设备状态；禁用的网卡不计入「未连接」。" xml:space="preserve">
+    <value>Based on the wired adapter physical link, replacing the device state above; disabled adapters do not count as disconnected.</value>
+  </data>
+  <data name="按类型" xml:space="preserve">
+    <value>By type</value>
+  </data>
+  <data name="按连接状态" xml:space="preserve">
+    <value>By connection state</value>
+  </data>
+  <data name="按键" xml:space="preserve">
+    <value>Key</value>
+  </data>
+  <data name="排除条件" xml:space="preserve">
+    <value>Exclusion conditions</value>
+  </data>
+  <data name="排除条件 —— 命中，本规则被否决：" xml:space="preserve">
+    <value>Exclusions — matched, rule vetoed: </value>
+  </data>
+  <data name="排除条件 —— 未命中，不拦截触发：" xml:space="preserve">
+    <value>Exclusions — not matched, trigger not blocked: </value>
+  </data>
+  <data name="排除条件仅用于命中时否决规则，不参与开机启动策略。" xml:space="preserve">
+    <value>Exclusions only veto the rule when matched; they do not participate in boot-start policy.</value>
+  </data>
+  <data name="排除条件（任一命中即否决）—— 命中，本规则被否决：" xml:space="preserve">
+    <value>Exclusions (any match vetoes) — matched, rule vetoed: </value>
+  </data>
+  <data name="排除条件（任一命中即否决）—— 未命中，不拦截触发：" xml:space="preserve">
+    <value>Exclusions (any match vetoes) — not matched, trigger not blocked: </value>
+  </data>
+  <data name="接上键盘开工作区" xml:space="preserve">
+    <value>Open work apps when keyboard connects</value>
+  </data>
+  <data name="接入数量" xml:space="preserve">
+    <value>Connected count</value>
+  </data>
+  <data name="接入数量 " xml:space="preserve">
+    <value>Connected count </value>
+  </data>
+  <data name="接入数量阈值请输入 0~64 的整数。" xml:space="preserve">
+    <value>Connected-count threshold must be an integer from 0 to 64.</value>
+  </data>
+  <data name="描述（可选）" xml:space="preserve">
+    <value>Description (optional)</value>
+  </data>
+  <data name="提权任务删除失败，可尝试以管理员运行后再关闭此开关。" xml:space="preserve">
+    <value>Failed to delete elevation task; try running as administrator, then toggle this off again.</value>
+  </data>
+  <data name="提权操作失败：" xml:space="preserve">
+    <value>Elevation failed: </value>
+  </data>
+  <data name="提示窗口" xml:space="preserve">
+    <value>Prompt window</value>
+  </data>
+  <data name="提示：" xml:space="preserve">
+    <value>Tip: </value>
+  </data>
+  <data name="提示：U盘/移动硬盘/SD 卡以卷标、盘符、容量匹配；卷实体继承物理盘分类，插入后等待挂载完成再匹配卷标。下方「接入数量」可限定插入台数。" xml:space="preserve">
+    <value>Tip: USB drives / portable disks / SD cards match by volume label, drive letter and capacity; volume items inherit the disk category and match the label after mounting completes. "Connected count" below limits how many are inserted.</value>
+  </data>
+  <data name="提示：「全部满足」= 组内每个子条件都成立；「任一满足」= 至少一个成立；「取反」= 至少一个子条件不成立（等价于「非全部满足」，建议只放一个子条件）。根组逻辑在返回列表后直接修改。点右上角「保存」写回列表，「取消编辑」放弃本次改动。" xml:space="preserve">
+    <value>Tip: "All met" = every child condition holds; "Any met" = at least one holds; "Negate" = at least one child condition is not met (equivalent to "not all met"; use a single child condition). The root group logic can be edited directly after returning to the list. Click Save to commit or Cancel editing to discard.</value>
+  </data>
+  <data name="提示：一条规则可绑定多个服务，按列表顺序依次执行。勾选多项可批量禁用/启用/删除；按住行尾把手拖动可调整执行顺序；行尾「⋯」提供单条操作；设备拔出时选择「保持运行」可让服务继续在后台工作。" xml:space="preserve">
+    <value>Tip: a rule can bind multiple services, executed in list order. Select multiple rows for batch disable/enable/delete; drag the handle at the end of a row to reorder; "..." offers per-row actions; choose "Keep running" on device disconnect to let a service continue in the background.</value>
+  </data>
+  <data name="提示：一条规则可绑定多个程序，按列表顺序依次启动。勾选多项可批量禁用/启用/删除；按住行尾把手拖动可调整启动顺序；行尾「⋯」提供单条操作；点「编辑所选」进入编辑页。" xml:space="preserve">
+    <value>Tip: a rule can bind multiple programs, launched in list order. Select multiple rows for batch disable/enable/delete; drag the handle at the end of a row to reorder; "..." offers per-row actions; click "Edit selected" to open the editor.</value>
+  </data>
+  <data name="提示：新增的设备（扫描到的 U盘/网络/外设）以属性匹配，无需具体设备 Id；卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。" xml:space="preserve">
+    <value>Tip: newly detected devices (USB drives, networks, peripherals) are matched by property rather than a specific device ID; volume labels and SSIDs support Contains, Exact, Wildcard and Regex modes (case-insensitive by default).</value>
+  </data>
+  <data name="提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入）。" xml:space="preserve">
+    <value>Tip: displays match by model or device ID; "same-type connected count" below can be set e.g. "greater than 1" (external display attached).</value>
+  </data>
+  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。名称/SSID 支持包含、精确、通配符、正则四种模式。" xml:space="preserve">
+    <value>Tip: wired adapters offer a connected/disconnected link condition; Wi-Fi adapters offer connect to / disconnect from a specific or any SSID. Name/SSID support contains, exact, wildcard and regex modes.</value>
+  </data>
+  <data name="提示：点右上角「保存」写入列表，「取消编辑」放弃本次改动并返回列表。" xml:space="preserve">
+    <value>Tip: click Save in the top right to commit to the list, or Cancel editing to discard and return.</value>
+  </data>
+  <data name="提示：选择一级分类后可选属性与专有设置随之变化；卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。" xml:space="preserve">
+    <value>Tip: available properties and specific settings change with the top-level category; volume label/SSID support contains, exact, wildcard and regex modes (case-insensitive by default).</value>
+  </data>
+  <data name="提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数。" xml:space="preserve">
+    <value>Tip: mouse/keyboard/camera/microphone match by device name or device ID; "connected count" below limits how many such peripherals are attached.</value>
+  </data>
+  <data name="插入与拔出动作均为「不动作」，该条目没有意义；请至少设置一个时机。" xml:space="preserve">
+    <value>Both connect and disconnect actions are "no action"; this entry is meaningless. Set at least one timing.</value>
+  </data>
+  <data name="搜索事件、设备或结果" xml:space="preserve">
+    <value>Search events, devices or results</value>
+  </data>
+  <data name="搜索程序名称或路径" xml:space="preserve">
+    <value>Search program name or path</value>
+  </data>
+  <data name="搜索规则名称" xml:space="preserve">
+    <value>Search rule name</value>
+  </data>
+  <data name="搜索设备名称或标识" xml:space="preserve">
+    <value>Search device name or ID</value>
+  </data>
+  <data name="摄像头" xml:space="preserve">
+    <value>Camera</value>
+  </data>
+  <data name="操作说明：「条件组」是逻辑判断容器（全部满足 / 任一满足 / 取反），与设备页的「设备组」不是一回事。已有条件入组有三种方式：① 行尾「⋯ → 移入条件组」；② 勾选多项后点「移入条件组」批量转移；③ 按住行尾把手拖到组行下方自动入组（拖到组外即移回根组）。也可勾选条件组后点「新建条件」，或点组行「⋯ → 在组内新建条件」。「取反」= 组内至少有一个子条件不满足（建议只放一个子条件）。" xml:space="preserve">
+    <value>How to use: a "condition group" is a logical container (All met / Any met / Negate) and is different from a "device group" on the Devices page. Three ways to move existing conditions into a group: (1) row "... -&gt; Move into condition group"; (2) select multiple rows and click "Move into condition group"; (3) drag the row handle below the group row (drag out to return to root). You can also select a group and click "New condition", or use the group's "... -&gt; New condition in group". "Negate" = at least one child condition is not met (use one child condition).</value>
+  </data>
+  <data name="放弃更改" xml:space="preserve">
+    <value>Discard changes</value>
+  </data>
+  <data name="数据与维护" xml:space="preserve">
+    <value>Data &amp; maintenance</value>
+  </data>
+  <data name="整条规则的条件判断（根组）" xml:space="preserve">
+    <value>Condition evaluation for the whole rule (root group)</value>
+  </data>
+  <data name="文本文件" xml:space="preserve">
+    <value>Text file</value>
+  </data>
+  <data name="断开" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="断开 SSID " xml:space="preserve">
+    <value>Disconnected from SSID </value>
+  </data>
+  <data name="断开: " xml:space="preserve">
+    <value>Disconnect: </value>
+  </data>
+  <data name="断开不动作" xml:space="preserve">
+    <value>Disconnect: no action</value>
+  </data>
+  <data name="断开后执行自定义程序（延迟 " xml:space="preserve">
+    <value>Run custom program after disconnect (delay </value>
+  </data>
+  <data name="断开指定 SSID（当前未连接）" xml:space="preserve">
+    <value>Disconnected from specified SSID (not currently connected)</value>
+  </data>
+  <data name="断开时动作" xml:space="preserve">
+    <value>On-disconnect action</value>
+  </data>
+  <data name="断开时启动的程序（自定义动作）" xml:space="preserve">
+    <value>Program to launch on disconnect (custom action)</value>
+  </data>
+  <data name="新实例" xml:space="preserve">
+    <value>New instance</value>
+  </data>
+  <data name="新建" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="新建实例" xml:space="preserve">
+    <value>New instance</value>
+  </data>
+  <data name="新建服务" xml:space="preserve">
+    <value>New service</value>
+  </data>
+  <data name="新建服务动作" xml:space="preserve">
+    <value>New service action</value>
+  </data>
+  <data name="新建条件" xml:space="preserve">
+    <value>New condition</value>
+  </data>
+  <data name="新建条件组" xml:space="preserve">
+    <value>New condition group</value>
+  </data>
+  <data name="新建程序" xml:space="preserve">
+    <value>New program</value>
+  </data>
+  <data name="新建规则" xml:space="preserve">
+    <value>New rule</value>
+  </data>
+  <data name="新条件将加入：" xml:space="preserve">
+    <value>New condition will be added to: </value>
+  </data>
+  <data name="新条件将加入：根组" xml:space="preserve">
+    <value>New conditions will be added to: Root group</value>
+  </data>
+  <data name="新组保存后为空组（永不成立），请再往组内添加设备条件；取反 = 至少一个子条件不满足" xml:space="preserve">
+    <value>A new group is saved empty (never met); add device conditions to it. None of = at least one child not met</value>
+  </data>
+  <data name="新规则" xml:space="preserve">
+    <value>New rule</value>
+  </data>
+  <data name="无法" xml:space="preserve">
+    <value>Cannot </value>
+  </data>
+  <data name="无法打开 HKLM 启动项审批键，请以管理员身份运行后重试" xml:space="preserve">
+    <value>Cannot open the HKLM startup approval key; run as administrator and retry</value>
+  </data>
+  <data name="无法打开启动项审批键" xml:space="preserve">
+    <value>Cannot open the startup approval key</value>
+  </data>
+  <data name="无法打开启动项注册表键（HKLM 需要管理员权限）" xml:space="preserve">
+    <value>Cannot open the startup registry key (HKLM requires administrator rights)</value>
+  </data>
+  <data name="无法打开操作菜单：" xml:space="preserve">
+    <value>Failed to open row menu: </value>
+  </data>
+  <data name="无法确定程序路径" xml:space="preserve">
+    <value>Cannot determine app path</value>
+  </data>
+  <data name="无线网络" xml:space="preserve">
+    <value>Wi-Fi</value>
+  </data>
+  <data name="无线网络 " xml:space="preserve">
+    <value>Wi-Fi </value>
+  </data>
+  <data name="无线网络：SSID 连接 / 断开" xml:space="preserve">
+    <value>Wi-Fi: SSID connected / disconnected</value>
+  </data>
+  <data name="无（按上方设备状态）" xml:space="preserve">
+    <value>None (use device state above)</value>
+  </data>
+  <data name="日志" xml:space="preserve">
+    <value>Logs</value>
+  </data>
+  <data name="日志保留天数" xml:space="preserve">
+    <value>Log retention days</value>
+  </data>
+  <data name="日志单文件上限" xml:space="preserve">
+    <value>Max log file size</value>
+  </data>
+  <data name="日志暂时无法读取：" xml:space="preserve">
+    <value>Logs temporarily unreadable: </value>
+  </data>
+  <data name="日志目录" xml:space="preserve">
+    <value>Log directory</value>
+  </data>
+  <data name="日志等级" xml:space="preserve">
+    <value>Log level</value>
+  </data>
+  <data name="时间" xml:space="preserve">
+    <value>Time</value>
+  </data>
+  <data name="是" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="显示器" xml:space="preserve">
+    <value>Display</value>
+  </data>
+  <data name="显示器布局变更" xml:space="preserve">
+    <value>Display layout change</value>
+  </data>
+  <data name="显示器防抖" xml:space="preserve">
+    <value>Display debounce</value>
+  </data>
+  <data name="显示已忽略" xml:space="preserve">
+    <value>Show ignored</value>
+  </data>
+  <data name="暂停中" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="暂停监控" xml:space="preserve">
+    <value>Pause monitoring</value>
+  </data>
+  <data name="暂无事件记录" xml:space="preserve">
+    <value>No events recorded yet</value>
+  </data>
+  <data name="暂无匹配的日志记录" xml:space="preserve">
+    <value>No matching log entries</value>
+  </data>
+  <data name="暂无可诊断的规则。" xml:space="preserve">
+    <value>No rule to diagnose.</value>
+  </data>
+  <data name="暂无规则，点击「新建规则」开始创建" xml:space="preserve">
+    <value>No rules yet; click "New rule" to create one</value>
+  </data>
+  <data name="更多" xml:space="preserve">
+    <value> More</value>
+  </data>
+  <data name="更多操作" xml:space="preserve">
+    <value> More actions</value>
+  </data>
+  <data name="更新规则" xml:space="preserve">
+    <value>Update rule</value>
+  </data>
+  <data name="最小化启动" xml:space="preserve">
+    <value>Start minimized</value>
+  </data>
+  <data name="最近事件" xml:space="preserve">
+    <value>Recent events</value>
+  </data>
+  <data name="最近相关日志" xml:space="preserve">
+    <value>Recent related logs</value>
+  </data>
+  <data name="最近结果：" xml:space="preserve">
+    <value>Last result: </value>
+  </data>
+  <data name="最近结果：尚无执行记录" xml:space="preserve">
+    <value>Last result: never executed</value>
+  </data>
+  <data name="有未保存的修改" xml:space="preserve">
+    <value>Unsaved changes</value>
+  </data>
+  <data name="有未保存的更改，点右上角保存" xml:space="preserve">
+    <value>Unsaved changes; click Save at the top right</value>
+  </data>
+  <data name="有线网卡" xml:space="preserve">
+    <value>Ethernet adapter</value>
+  </data>
+  <data name="有线网卡：连接 / 未连接" xml:space="preserve">
+    <value>Ethernet adapter: connected / disconnected</value>
+  </data>
+  <data name="有线网络" xml:space="preserve">
+    <value>Wired network</value>
+  </data>
+  <data name="服务 " xml:space="preserve">
+    <value>Service </value>
+  </data>
+  <data name="服务列表加载失败：" xml:space="preserve">
+    <value>Failed to load service list: </value>
+  </data>
+  <data name="服务动作" xml:space="preserve">
+    <value>Service action</value>
+  </data>
+  <data name="服务控制" xml:space="preserve">
+    <value>Service control</value>
+  </data>
+  <data name="服务目录中未找到该服务（可仍保存，规则触发时按名称尝试控制）。" xml:space="preserve">
+    <value>Service not found in the system catalog (you can still save; the rule will try to control it by name when triggered).</value>
+  </data>
+  <data name="服务（输入即按包含过滤服务名与显示名）" xml:space="preserve">
+    <value>Services (type to filter service names and display names)</value>
+  </data>
+  <data name="未分组" xml:space="preserve">
+    <value>Ungrouped</value>
+  </data>
+  <data name="未处理异常已拦截（外部依赖不可用）：" xml:space="preserve">
+    <value>Unhandled exception caught (external dependency unavailable): </value>
+  </data>
+  <data name="未扫描到 Windows 启动项。" xml:space="preserve">
+    <value>No Windows startup entries found.</value>
+  </data>
+  <data name="未检测到运行实例，将启动" xml:space="preserve">
+    <value>No running instance; will launch</value>
+  </data>
+  <data name="未知" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="未知错误" xml:space="preserve">
+    <value>Unknown error</value>
+  </data>
+  <data name="未绑定程序" xml:space="preserve">
+    <value>No app bound</value>
+  </data>
+  <data name="未设置程序路径，无法启动" xml:space="preserve">
+    <value>No app path set; cannot launch</value>
+  </data>
+  <data name="未设置（默认开机补触发一次）" xml:space="preserve">
+    <value>Not set (default: trigger once at startup)</value>
+  </data>
+  <data name="未运行" xml:space="preserve">
+    <value>Not running</value>
+  </data>
+  <data name="未连接" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="未连接任何 SSID" xml:space="preserve">
+    <value>Not connected to any SSID</value>
+  </data>
+  <data name="未选择任何启动项。" xml:space="preserve">
+    <value>No startup entries selected.</value>
+  </data>
+  <data name="本条件将加入的组" xml:space="preserve">
+    <value>Group this condition joins</value>
+  </data>
+  <data name="本组逻辑" xml:space="preserve">
+    <value>Group logic</value>
+  </data>
+  <data name="本页尚未保存的修改也会丢失。" xml:space="preserve">
+    <value>Unsaved changes on this page will also be lost.</value>
+  </data>
+  <data name="权限说明：启动或停止 Windows 服务通常需要管理员授权。规则触发时若权限不足，会弹出一次系统确认框（UAC）合并执行本条规则的全部服务动作；部分服务被禁用或不接受停止指令时会在日志中说明原因。" xml:space="preserve">
+    <value>Permissions: starting or stopping Windows services usually requires administrator rights. When a rule triggers without sufficient privileges, a single UAC prompt is shown to authorize all service actions of that rule together; if a service is disabled or refuses a stop command, the reason is written to the log.</value>
+  </data>
+  <data name="条件「" xml:space="preserve">
+    <value>Condition "</value>
+  </data>
+  <data name="条件提示-存储" xml:space="preserve">
+    <value>Tip: USB drives / portable disks / SD cards match by volume label, drive letter and capacity; volume items inherit the disk category and match the label after mounting completes. "Connected count" below limits how many are inserted.</value>
+  </data>
+  <data name="条件未满足" xml:space="preserve">
+    <value>Conditions not met</value>
+  </data>
+  <data name="条件满足" xml:space="preserve">
+    <value>Conditions met</value>
+  </data>
+  <data name="条件组 " xml:space="preserve">
+    <value>Condition group </value>
+  </data>
+  <data name="条件组「" xml:space="preserve">
+    <value>Condition group "</value>
+  </data>
+  <data name="条件组：" xml:space="preserve">
+    <value>Condition group: </value>
+  </data>
+  <data name="条件解释" xml:space="preserve">
+    <value>Condition explanation</value>
+  </data>
+  <data name="架构" xml:space="preserve">
+    <value>Architecture</value>
+  </data>
+  <data name="标准" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="根组" xml:space="preserve">
+    <value>Root group</value>
+  </data>
+  <data name="根组逻辑" xml:space="preserve">
+    <value>Root group logic</value>
+  </data>
+  <data name="根组（" xml:space="preserve">
+    <value>Root group (</value>
+  </data>
+  <data name="根组（移出条件组）" xml:space="preserve">
+    <value>Root group (move out of condition group)</value>
+  </data>
+  <data name="概览" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="模拟刚插入（走完整插入链路）" xml:space="preserve">
+    <value>Simulate just plugged in (full plug-in flow)</value>
+  </data>
+  <data name="次数上限" xml:space="preserve">
+    <value>Trigger cap</value>
+  </data>
+  <data name="正则" xml:space="preserve">
+    <value>Regex</value>
+  </data>
+  <data name="正则 " xml:space="preserve">
+    <value>regex </value>
+  </data>
+  <data name="正则表达式无效：" xml:space="preserve">
+    <value> regex is invalid: </value>
+  </data>
+  <data name="正在加载系统服务列表…" xml:space="preserve">
+    <value>Loading system service list…</value>
+  </data>
+  <data name="正在生效" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="正常" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="此处只读展示所在组逻辑；若要修改，返回列表后点该组行「⋯ → 编辑条件组」" xml:space="preserve">
+    <value>Group logic is read-only here; to change it, go back to the list and use the group row menu "⋯ → Edit condition group"</value>
+  </data>
+  <data name="此操作不可撤销。" xml:space="preserve">
+    <value>This cannot be undone.</value>
+  </data>
+  <data name="此操作不可撤销（系统会自动保留最近 3 份备份）。" xml:space="preserve">
+    <value>This cannot be undone (the system keeps the last 3 backups automatically).</value>
+  </data>
+  <data name="每个程序有独立的停止策略：「关闭程序」先尝试友好关闭，超过宽限期且勾选强制时结束进程；「保持运行」断开后继续运行；「不执行动作」仅记录断开事件；「自定义动作」改为启动下方指定程序。" xml:space="preserve">
+    <value>Each program has its own stop policy: "Close program" attempts a graceful close first and force-terminates after the grace period if enabled; "Keep running" continues after disconnect; "Do nothing" only logs the disconnect event; "Custom action" launches the specified program instead.</value>
+  </data>
+  <data name="每天" xml:space="preserve">
+    <value>Every day</value>
+  </data>
+  <data name="没有匹配当前筛选条件的设备。" xml:space="preserve">
+    <value>No devices match the current filters.</value>
+  </data>
+  <data name="没有可移动的条件（可能已经在目标组中）。" xml:space="preserve">
+    <value>No condition to move (it may already be in the target group).</value>
+  </data>
+  <data name="没有可试运行的规则。" xml:space="preserve">
+    <value>No rule to dry-run.</value>
+  </data>
+  <data name="没有权限修改启动项，请检查文件或注册表权限。" xml:space="preserve">
+    <value>No permission to modify the startup entry; check file or registry permissions.</value>
+  </data>
+  <data name="没有权限写入系统级启动项（HKLM）。请以管理员身份运行主界面后再恢复。" xml:space="preserve">
+    <value>No permission to write the system-level startup entry (HKLM). Run the main UI as administrator and restore again.</value>
+  </data>
+  <data name="没有符合条件的日志记录" xml:space="preserve">
+    <value>No log entries match the current filters</value>
+  </data>
+  <data name="没有符合条件的程序" xml:space="preserve">
+    <value>No programs match the current filters</value>
+  </data>
+  <data name="浅色" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="测试" xml:space="preserve">
+    <value>Test</value>
+  </data>
+  <data name="测试规则失败" xml:space="preserve">
+    <value>Failed to test rule</value>
+  </data>
+  <data name="测试规则：" xml:space="preserve">
+    <value>Test rule: </value>
+  </data>
+  <data name="浏览…" xml:space="preserve">
+    <value>Browse...</value>
+  </data>
+  <data name="消息" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="深色" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="添加为排除条件（满足包含条件但命中排除时不触发）" xml:space="preserve">
+    <value>Add as exclusion (do not trigger if inclusion matches and an exclusion also matches)</value>
+  </data>
+  <data name="清空排除" xml:space="preserve">
+    <value>Clear exclusions</value>
+  </data>
+  <data name="清除选择" xml:space="preserve">
+    <value>Clear selection</value>
+  </data>
+  <data name="满足" xml:space="preserve">
+    <value>met</value>
+  </data>
+  <data name="满足包含条件且未命中任何排除条件时才触发；多条排除之间为「任一命中即排除」" xml:space="preserve">
+    <value>Triggers only when inclusion conditions match and no exclusion condition matches; any single exclusion prevents the trigger</value>
+  </data>
+  <data name="演示数据源不支持导入配置" xml:space="preserve">
+    <value>Demo data source does not support config import</value>
+  </data>
+  <data name="演示数据源不支持导出配置" xml:space="preserve">
+    <value>Demo data source does not support config export</value>
+  </data>
+  <data name="演示源：不执行真实操作" xml:space="preserve">
+    <value>Demo source: no real actions are performed</value>
+  </data>
+  <data name="演示源：已模拟" xml:space="preserve">
+    <value>Demo source: simulated</value>
+  </data>
+  <data name="激活" xml:space="preserve">
+    <value>Activate</value>
+  </data>
+  <data name="激活已有窗口" xml:space="preserve">
+    <value>Activate existing window</value>
+  </data>
+  <data name="版本 " xml:space="preserve">
+    <value>Version </value>
+  </data>
+  <data name="版本 1.0.0" xml:space="preserve">
+    <value>Version 1.0.0</value>
+  </data>
+  <data name="版本与架构信息" xml:space="preserve">
+    <value>Version and architecture</value>
+  </data>
+  <data name="状态" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="状态未知" xml:space="preserve">
+    <value>State unknown</value>
+  </data>
+  <data name="状态稳定次数" xml:space="preserve">
+    <value>Stable state count</value>
+  </data>
+  <data name="生效说明：触发延迟期内条件若失效则取消本次执行；冷却时间按两次实际执行之间的间隔计算；重连宽限内设备重新连接会撤销断开动作，不关闭程序也不停止服务；次数上限仅统计当前 daemon 运行期间；时间窗只拦截触发，不会主动结束窗外已启动的程序。" xml:space="preserve">
+    <value>Execution notes: if conditions stop holding during the trigger delay, the pending execution is cancelled; cooldown is measured between actual executions; a reconnect within the grace period cancels the disconnect action so programs and services are not stopped; the trigger cap only counts within the current daemon session; the time window blocks triggers but does not terminate programs already started outside the window.</value>
+  </data>
+  <data name="用此设备新建规则" xml:space="preserve">
+    <value>Create rule with this device</value>
+  </data>
+  <data name="界面语言" xml:space="preserve">
+    <value>UI language</value>
+  </data>
+  <data name="界面语言已保存，重启应用后完全生效。" xml:space="preserve">
+    <value>UI language saved; fully effective after restarting the app.</value>
+  </data>
+  <data name="留空则使用设备原名称" xml:space="preserve">
+    <value>Leave empty to use the device original name</value>
+  </data>
+  <data name="留空表示未分组" xml:space="preserve">
+    <value>Leave empty for no group</value>
+  </data>
+  <data name="监控" xml:space="preserve">
+    <value>Monitoring</value>
+  </data>
+  <data name="监控状态" xml:space="preserve">
+    <value>Monitoring status</value>
+  </data>
+  <data name="盘符" xml:space="preserve">
+    <value>Drive letter</value>
+  </data>
+  <data name="盘符 " xml:space="preserve">
+    <value>Drive letter </value>
+  </data>
+  <data name="看门狗已恢复 daemon 连接。" xml:space="preserve">
+    <value>Watchdog restored the daemon connection.</value>
+  </data>
+  <data name="硬件事件与规则执行记录" xml:space="preserve">
+    <value>Hardware events and rule execution history</value>
+  </data>
+  <data name="硬件事件驱动的应用程序启动管理器" xml:space="preserve">
+    <value>Hardware-event-driven application launcher</value>
+  </data>
+  <data name="硬件事件驱动的应用自动化总览" xml:space="preserve">
+    <value>Overview of hardware-event-driven automation</value>
+  </data>
+  <data name="确定删除规则" xml:space="preserve">
+    <value>Delete rule </value>
+  </data>
+  <data name="确认删除" xml:space="preserve">
+    <value>Confirm delete</value>
+  </data>
+  <data name="确认导入" xml:space="preserve">
+    <value>Confirm import</value>
+  </data>
+  <data name="确认将覆盖当前全部规则、设置与设备元数据？" xml:space="preserve">
+    <value>This will overwrite all current rules, settings and device metadata. Continue?</value>
+  </data>
+  <data name="示例规则" xml:space="preserve">
+    <value>Example rules</value>
+  </data>
+  <data name="禁用" xml:space="preserve">
+    <value>Disable</value>
+  </data>
+  <data name="禁用这一条（保留但不再生效）" xml:space="preserve">
+    <value>Disable this entry (kept but no longer effective)</value>
+  </data>
+  <data name="移入条件组" xml:space="preserve">
+    <value>Move into condition group</value>
+  </data>
+  <data name="移到分组" xml:space="preserve">
+    <value>Move to group</value>
+  </data>
+  <data name="移动" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="移动 " xml:space="preserve">
+    <value>Moved </value>
+  </data>
+  <data name="移动分组失败：" xml:space="preserve">
+    <value>Failed to move to group: </value>
+  </data>
+  <data name="移动硬盘" xml:space="preserve">
+    <value>External hard drive</value>
+  </data>
+  <data name="程序: " xml:space="preserve">
+    <value>Apps: </value>
+  </data>
+  <data name="程序「" xml:space="preserve">
+    <value>App "</value>
+  </data>
+  <data name="程序控制" xml:space="preserve">
+    <value>Program control</value>
+  </data>
+  <data name="程序路径" xml:space="preserve">
+    <value>Program path</value>
+  </data>
+  <data name="等于" xml:space="preserve">
+    <value>Equals</value>
+  </data>
+  <data name="等待 IPC 通道繁忙超时（另一请求未返回）" xml:space="preserve">
+    <value>Timed out waiting for busy IPC channel (another request outstanding)</value>
+  </data>
+  <data name="等待中" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="等待进程" xml:space="preserve">
+    <value>Wait for process</value>
+  </data>
+  <data name="简体中文" xml:space="preserve">
+    <value>Simplified Chinese</value>
+  </data>
+  <data name="管理员" xml:space="preserve">
+    <value>Administrator</value>
+  </data>
+  <data name="管道已断开" xml:space="preserve">
+    <value>Pipe disconnected</value>
+  </data>
+  <data name="类型" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="精确" xml:space="preserve">
+    <value>Exact</value>
+  </data>
+  <data name="系统内共有 " xml:space="preserve">
+    <value>There are </value>
+  </data>
+  <data name="结束" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="结果" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="统计满足上方分类/名称/属性筛选且已接入的设备台数，再与阈值比较。" xml:space="preserve">
+    <value>Counts devices matching the category/name/property filters above that are connected, then compares with the threshold.</value>
+  </data>
+  <data name="编辑" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="编辑所选" xml:space="preserve">
+    <value>Edit selected</value>
+  </data>
+  <data name="编辑服务动作" xml:space="preserve">
+    <value>Edit service action</value>
+  </data>
+  <data name="编辑条件" xml:space="preserve">
+    <value>Edit condition</value>
+  </data>
+  <data name="编辑条件组" xml:space="preserve">
+    <value>Edit condition group</value>
+  </data>
+  <data name="编辑程序" xml:space="preserve">
+    <value>Edit app</value>
+  </data>
+  <data name="编辑规则" xml:space="preserve">
+    <value>Edit rule</value>
+  </data>
+  <data name="编辑这一条" xml:space="preserve">
+    <value>Edit this entry</value>
+  </data>
+  <data name="缺少来源信息，无法恢复" xml:space="preserve">
+    <value>Missing source info; cannot restore</value>
+  </data>
+  <data name="网卡" xml:space="preserve">
+    <value>Network adapter</value>
+  </data>
+  <data name="网卡名" xml:space="preserve">
+    <value>Adapter name</value>
+  </data>
+  <data name="网络" xml:space="preserve">
+    <value>Network</value>
+  </data>
+  <data name="罗技 M720 鼠标" xml:space="preserve">
+    <value>Logitech M720 Mouse</value>
+  </data>
+  <data name="罗技 USB 接收器" xml:space="preserve">
+    <value>Logitech USB Receiver</value>
+  </data>
+  <data name="耳机连接触发专注模式" xml:space="preserve">
+    <value>Focus mode when headset connects</value>
+  </data>
+  <data name="自动" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="自动化规则" xml:space="preserve">
+    <value>Automation rules</value>
+  </data>
+  <data name="自定义" xml:space="preserve">
+    <value>Custom</value>
+  </data>
+  <data name="自定义动作" xml:space="preserve">
+    <value>Custom action</value>
+  </data>
+  <data name="蓝牙" xml:space="preserve">
+    <value>Bluetooth</value>
+  </data>
+  <data name="蓝牙扫描超时" xml:space="preserve">
+    <value>Bluetooth scan timeout</value>
+  </data>
+  <data name="蓝牙耳机连接后静音提醒（示例，未启用）" xml:space="preserve">
+    <value>Mute notifications when Bluetooth headset connects (example, disabled)</value>
+  </data>
+  <data name="蓝牙防抖" xml:space="preserve">
+    <value>Bluetooth debounce</value>
+  </data>
+  <data name="蓝牙音频" xml:space="preserve">
+    <value>Bluetooth audio</value>
+  </data>
+  <data name="蓝牙鼠标" xml:space="preserve">
+    <value>Bluetooth mouse</value>
+  </data>
+  <data name="规则: " xml:space="preserve">
+    <value>Rule: </value>
+  </data>
+  <data name="规则关联的程序与运行状态" xml:space="preserve">
+    <value>Programs bound to rules and their run status</value>
+  </data>
+  <data name="规则变化：+" xml:space="preserve">
+    <value>Rule changes: +</value>
+  </data>
+  <data name="规则名称" xml:space="preserve">
+    <value>Rule name</value>
+  </data>
+  <data name="规则已拉起且仍在运行" xml:space="preserve">
+    <value>Launched by rules and still running</value>
+  </data>
+  <data name="规则暂时无法读取：" xml:space="preserve">
+    <value>Rules temporarily unreadable: </value>
+  </data>
+  <data name="规则级执行策略" xml:space="preserve">
+    <value>Rule-level execution policy</value>
+  </data>
+  <data name="规则触发" xml:space="preserve">
+    <value>Rule trigger</value>
+  </data>
+  <data name="规则诊断" xml:space="preserve">
+    <value>Rule diagnosis</value>
+  </data>
+  <data name="触发: " xml:space="preserve">
+    <value>Trigger: </value>
+  </data>
+  <data name="触发延迟" xml:space="preserve">
+    <value>Trigger delay</value>
+  </data>
+  <data name="警告" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="计划动作" xml:space="preserve">
+    <value>Planned actions</value>
+  </data>
+  <data name="设备" xml:space="preserve">
+    <value>Devices</value>
+  </data>
+  <data name="设备ID" xml:space="preserve">
+    <value>Device ID</value>
+  </data>
+  <data name="设备专有设置" xml:space="preserve">
+    <value>Device-specific settings</value>
+  </data>
+  <data name="设备列表暂时无法读取：" xml:space="preserve">
+    <value>Device list temporarily unreadable: </value>
+  </data>
+  <data name="设备拔出时" xml:space="preserve">
+    <value>On device unplug</value>
+  </data>
+  <data name="设备接入" xml:space="preserve">
+    <value>Device connected</value>
+  </data>
+  <data name="设备插入时" xml:space="preserve">
+    <value>On device plug-in</value>
+  </data>
+  <data name="设备断开" xml:space="preserve">
+    <value>Device disconnected</value>
+  </data>
+  <data name="设备断开时 · 本程序的停止策略" xml:space="preserve">
+    <value>On device disconnect - stop policy for this program</value>
+  </data>
+  <data name="设备标识（输入即按包含过滤，可手输未连接设备）" xml:space="preserve">
+    <value>Device ID (type to filter by substring; disconnected devices can be entered manually)</value>
+  </data>
+  <data name="设备状态" xml:space="preserve">
+    <value>Device state</value>
+  </data>
+  <data name="设备监控防抖（毫秒）：状态抖动过滤窗口" xml:space="preserve">
+    <value>Device debounce (ms): filters state flapping</value>
+  </data>
+  <data name="设备移除" xml:space="preserve">
+    <value>Device removal</value>
+  </data>
+  <data name="设备：" xml:space="preserve">
+    <value>Device: </value>
+  </data>
+  <data name="设置" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="设置别名与分组" xml:space="preserve">
+    <value>Set alias and group</value>
+  </data>
+  <data name="设置别名与分组 · " xml:space="preserve">
+    <value>Alias &amp; group · </value>
+  </data>
+  <data name="设置变化：" xml:space="preserve">
+    <value>Setting changes: </value>
+  </data>
+  <data name="设置已与配置文件同步" xml:space="preserve">
+    <value>Settings synced with config file</value>
+  </data>
+  <data name="设置已保存" xml:space="preserve">
+    <value>Settings saved</value>
+  </data>
+  <data name="诊断" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="诊断只读反映当前设备状态与引擎运行情况，不会启动或关闭任何程序。" xml:space="preserve">
+    <value>Diagnosis read-only reflects current device state and engine status; no apps are launched or closed.</value>
+  </data>
+  <data name="诊断失败" xml:space="preserve">
+    <value>Diagnosis failed</value>
+  </data>
+  <data name="诊断：" xml:space="preserve">
+    <value>Diagnosis: </value>
+  </data>
+  <data name="诊断：—" xml:space="preserve">
+    <value>Diagnostics: —</value>
+  </data>
+  <data name="试运行" xml:space="preserve">
+    <value>Dry run</value>
+  </data>
+  <data name="试运行全部规则" xml:space="preserve">
+    <value>Dry-run all rules</value>
+  </data>
+  <data name="试运行只求值设备条件与程序状态，不会启动或关闭任何程序。" xml:space="preserve">
+    <value>Dry run only evaluates device conditions and app states; no apps are launched or closed.</value>
+  </data>
+  <data name="试运行失败" xml:space="preserve">
+    <value>Dry run failed</value>
+  </data>
+  <data name="试运行草稿" xml:space="preserve">
+    <value>Dry run draft</value>
+  </data>
+  <data name="试运行草稿：" xml:space="preserve">
+    <value>Dry-run draft: </value>
+  </data>
+  <data name="询问" xml:space="preserve">
+    <value>Ask</value>
+  </data>
+  <data name="询问用户" xml:space="preserve">
+    <value>Ask user</value>
+  </data>
+  <data name="该程序不是 Windows 启动项导入，暂不支持恢复自启动" xml:space="preserve">
+    <value>This app was not imported from a Windows startup entry; restore autostart is not supported</value>
+  </data>
+  <data name="该类别暂不支持自动禁用" xml:space="preserve">
+    <value>This category does not support auto-disable yet</value>
+  </data>
+  <data name="该设备已插入时的启动策略" xml:space="preserve">
+    <value>Launch policy when this device is plugged in</value>
+  </data>
+  <data name="该设备组已插入时的启动策略" xml:space="preserve">
+    <value>Launch policy when this device group is plugged in</value>
+  </data>
+  <data name="请先勾选要编辑的条件或条件组（行首复选框）。" xml:space="preserve">
+    <value>First tick the condition or condition group to edit (checkbox at row start).</value>
+  </data>
+  <data name="请先在列表选中一个程序。" xml:space="preserve">
+    <value>First select an app in the list.</value>
+  </data>
+  <data name="请先完善程序表单再导入：" xml:space="preserve">
+    <value> Complete the app form before importing:</value>
+  </data>
+  <data name="请先选中要编辑的服务动作。" xml:space="preserve">
+    <value>First select a service action to edit.</value>
+  </data>
+  <data name="请先选中要编辑的程序。" xml:space="preserve">
+    <value>First select an app to edit.</value>
+  </data>
+  <data name="请先选择或输入设备，再保存条件。" xml:space="preserve">
+    <value>Select or enter a device before saving the condition.</value>
+  </data>
+  <data name="请填写程序名称（选择 exe 后会自动填充）。" xml:space="preserve">
+    <value>Enter the app name (auto-filled after choosing an exe).</value>
+  </data>
+  <data name="请填写程序路径。" xml:space="preserve">
+    <value>Enter the app path.</value>
+  </data>
+  <data name="请至少关联一个启用的程序或有效的服务动作。" xml:space="preserve">
+    <value>Associate at least one enabled app or a valid service action.</value>
+  </data>
+  <data name="请至少添加一个触发条件；仅有排除条件不会触发规则。" xml:space="preserve">
+    <value>Add at least one trigger condition; exclusions alone never trigger the rule.</value>
+  </data>
+  <data name="请输入规则名称。" xml:space="preserve">
+    <value>Enter a rule name.</value>
+  </data>
+  <data name="请选择分类、专有设置，或填写名称/属性匹配内容，再保存条件。" xml:space="preserve">
+    <value>Choose a category or specific setting, or fill in name/property match text, before saving the condition.</value>
+  </data>
+  <data name="请选择或输入服务名。" xml:space="preserve">
+    <value>Select or enter a service name.</value>
+  </data>
+  <data name="调试" xml:space="preserve">
+    <value>Debug</value>
+  </data>
+  <data name="超时强制结束" xml:space="preserve">
+    <value>Force terminate on timeout</value>
+  </data>
+  <data name="跟随系统" xml:space="preserve">
+    <value>Follow system</value>
+  </data>
+  <data name="路径缺失" xml:space="preserve">
+    <value>Missing path</value>
+  </data>
+  <data name="跳过" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="跳过（单实例）" xml:space="preserve">
+    <value> Skipped (single instance)</value>
+  </data>
+  <data name="跳过（已运行）" xml:space="preserve">
+    <value> Skipped (already running)</value>
+  </data>
+  <data name="输入名称、分组、类型或设备 Id" xml:space="preserve">
+    <value>Enter name, group, type or device ID</value>
+  </data>
+  <data name="运行中" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="运行中的程序" xml:space="preserve">
+    <value>Running programs</value>
+  </data>
+  <data name="运行状态" xml:space="preserve">
+    <value>Run status</value>
+  </data>
+  <data name="这些策略作用于整条规则的触发与断开时机，与每个程序的启动延迟、停止策略相互独立；所有数值填 0 表示不限制。" xml:space="preserve">
+    <value>These policies govern when the whole rule triggers and disconnects, independent of each program's startup delay and stop policy; 0 means unlimited for every value.</value>
+  </data>
+  <data name="这条规则做什么" xml:space="preserve">
+    <value>What this rule does</value>
+  </data>
+  <data name="进入编辑失败：" xml:space="preserve">
+    <value>Failed to enter edit mode: </value>
+  </data>
+  <data name="进程退出" xml:space="preserve">
+    <value>Process exited</value>
+  </data>
+  <data name="连接到 SSID " xml:space="preserve">
+    <value>Connected to SSID </value>
+  </data>
+  <data name="连接到任意 SSID" xml:space="preserve">
+    <value>Connected to any SSID</value>
+  </data>
+  <data name="连接到指定 SSID" xml:space="preserve">
+    <value>Connected to specified SSID</value>
+  </data>
+  <data name="连接异常" xml:space="preserve">
+    <value>Connection error</value>
+  </data>
+  <data name="连接异常：" xml:space="preserve">
+    <value>Connection error: </value>
+  </data>
+  <data name="连接状态" xml:space="preserve">
+    <value>Connection state</value>
+  </data>
+  <data name="适用日" xml:space="preserve">
+    <value>Applicable days</value>
+  </data>
+  <data name="选中的设备会统一移到这个分组；留空表示取消分组" xml:space="preserve">
+    <value>Selected devices will be moved to this group; leave empty to ungroup</value>
+  </data>
+  <data name="选择当前 SSID 或直接输入" xml:space="preserve">
+    <value>Select the current SSID or type it directly</value>
+  </data>
+  <data name="选择服务与动作后点右上角保存" xml:space="preserve">
+    <value>Select a service and action, then click Save in the top right</value>
+  </data>
+  <data name="选择本组逻辑后点右上角保存" xml:space="preserve">
+    <value>Choose the group logic, then click Save at the top right</value>
+  </data>
+  <data name="选择本行" xml:space="preserve">
+    <value> Select this row</value>
+  </data>
+  <data name="选择设备与状态后点右上角保存" xml:space="preserve">
+    <value>Select a device and state, then click Save in the top right</value>
+  </data>
+  <data name="通信" xml:space="preserve">
+    <value>Communication</value>
+  </data>
+  <data name="通用串行总线" xml:space="preserve">
+    <value>Universal Serial Bus</value>
+  </data>
+  <data name="通配 " xml:space="preserve">
+    <value>wildcard </value>
+  </data>
+  <data name="通配符" xml:space="preserve">
+    <value>Wildcard</value>
+  </data>
+  <data name="逻辑" xml:space="preserve">
+    <value>Logic</value>
+  </data>
+  <data name="逻辑卷" xml:space="preserve">
+    <value>Logical volume</value>
+  </data>
+  <data name="配置备份自动轮转，保留最近 3 份；可从备份还原完整配置。" xml:space="preserve">
+    <value>Config backups rotate automatically, keeping the latest 3 copies; you can restore the full configuration from any backup.</value>
+  </data>
+  <data name="配置预览失败" xml:space="preserve">
+    <value>Failed to preview config</value>
+  </data>
+  <data name="重启" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="重启并提权" xml:space="preserve">
+    <value>Restart elevated</value>
+  </data>
+  <data name="重复事件抑制" xml:space="preserve">
+    <value>Duplicate event suppression</value>
+  </data>
+  <data name="重复事件抑制（毫秒）" xml:space="preserve">
+    <value>Duplicate event suppression (ms)</value>
+  </data>
+  <data name="重扫设备失败: " xml:space="preserve">
+    <value>Device rescan failed: </value>
+  </data>
+  <data name="重新同步后台服务状态失败：" xml:space="preserve">
+    <value>Failed to re-sync background service state: </value>
+  </data>
+  <data name="重新启用这一条" xml:space="preserve">
+    <value>Re-enable this entry</value>
+  </data>
+  <data name="重新扫描" xml:space="preserve">
+    <value>Rescan</value>
+  </data>
+  <data name="重新扫描失败：" xml:space="preserve">
+    <value>Rescan failed: </value>
+  </data>
+  <data name="重连后等待 IPC 通道超时" xml:space="preserve">
+    <value>Timed out waiting for IPC channel after reconnect</value>
+  </data>
+  <data name="重连后管道仍不可用" xml:space="preserve">
+    <value>Pipe still unavailable after reconnect</value>
+  </data>
+  <data name="重连宽限" xml:space="preserve">
+    <value>Reconnect grace</value>
+  </data>
+  <data name="链路" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="链路状态" xml:space="preserve">
+    <value>Link state</value>
+  </data>
+  <data name="错误" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="键盘" xml:space="preserve">
+    <value>Keyboard</value>
+  </data>
+  <data name="键盘连接时启动常用办公软件" xml:space="preserve">
+    <value>Launch office apps when keyboard connects</value>
+  </data>
+  <data name="隐藏启动" xml:space="preserve">
+    <value>Hidden startup</value>
+  </data>
+  <data name="项目地址" xml:space="preserve">
+    <value>Project home</value>
+  </data>
+  <data name="预计延迟 " xml:space="preserve">
+    <value>Estimated delay </value>
+  </data>
+  <data name="麦克风" xml:space="preserve">
+    <value>Microphone</value>
+  </data>
+  <data name="鼠标" xml:space="preserve">
+    <value>Mouse</value>
+  </data>
+  <data name="！" xml:space="preserve">
+    <value>!</value>
+  </data>
+  <data name="（" xml:space="preserve">
+    <value> (</value>
+  </data>
+  <data name="（不限属性）" xml:space="preserve">
+    <value>(any property)</value>
+  </data>
+  <data name="（不限属性） " xml:space="preserve">
+    <value>(any property) </value>
+  </data>
+  <data name="（仍可手输服务名）" xml:space="preserve">
+    <value>(service name can still be typed manually)</value>
+  </data>
+  <data name="（可在组行「⋯ → 编辑条件组」改本组逻辑）" xml:space="preserve">
+    <value> (change group logic via row menu "⋯ → Edit condition group")</value>
+  </data>
+  <data name="（已禁用的服务无法启动）" xml:space="preserve">
+    <value>(a disabled service cannot be started)</value>
+  </data>
+  <data name="（总计 " xml:space="preserve">
+    <value> (total </value>
+  </data>
+  <data name="（无条件）" xml:space="preserve">
+    <value>(no conditions)</value>
+  </data>
+  <data name="（未绑定程序）" xml:space="preserve">
+    <value>(no app bound)</value>
+  </data>
+  <data name="（未设置路径）" xml:space="preserve">
+    <value>(no path set)</value>
+  </data>
+  <data name="（空组，永不成立）" xml:space="preserve">
+    <value>(empty group, never met)</value>
+  </data>
+  <data name="（规则已禁用）" xml:space="preserve">
+    <value>(rule disabled)</value>
+  </data>
+  <data name="）" xml:space="preserve">
+    <value>)</value>
+  </data>
+  <data name="，" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="，实际 " xml:space="preserve">
+    <value>, got </value>
+  </data>
+  <data name="，整条规则顶层）" xml:space="preserve">
+    <value>, rule top level)</value>
+  </data>
+  <data name="：" xml:space="preserve">
+    <value>: </value>
+  </data>
+  <data name="：不满足" xml:space="preserve">
+    <value>: not met</value>
+  </data>
+  <data name="：命中 " xml:space="preserve">
+    <value>: matched </value>
+  </data>
+  <data name="：当前 " xml:space="preserve">
+    <value>: current </value>
+  </data>
+  <data name="：满足" xml:space="preserve">
+    <value>: met</value>
+  </data>
+  <data name="；" xml:space="preserve">
+    <value>; </value>
+  </data>
+  <data name="？" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="版本" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="主题保存失败：" xml:space="preserve">
+    <value>Failed to save theme: </value>
+  </data>
+  <data name="读取主题设置失败，使用系统默认：" xml:space="preserve">
+    <value>Failed to read theme setting, using system default: </value>
+  </data>
+</root>

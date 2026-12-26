@@ -1,0 +1,567 @@
+#include "ConditionEval.h"
+#include "MatchPattern.h"
+#include "Utils.h"
+#include <algorithm>
+#include <memory>
+#include <unordered_map>
+
+namespace hl {
+namespace {
+
+const wchar_t* kGroupPrefix = L"group:";
+
+const wchar_t* LogicText(LogicOp op) {
+    switch (op) {
+    case LogicOp::And: return L"All of";
+    case LogicOp::Or: return L"Any of";
+    case LogicOp::Not: return L"None of";
+    }
+    return L"All of";
+}
+
+const wchar_t* StateText(ConditionState s) {
+    switch (s) {
+    case ConditionState::Connected: return L"Connected";
+    case ConditionState::Disconnected: return L"Disconnected";
+    case ConditionState::AllConnected: return L"All connected";
+    case ConditionState::AnyConnected: return L"Any connected";
+    case ConditionState::AllDisconnected: return L"All disconnected";
+    case ConditionState::Disabled: return L"Disabled";
+    }
+    return L"Connected";
+}
+
+// 求值索引：一次性建立「设备 Id → 下标」「设备 Id → 别名」「分组名 → 成员下标」，
+// 替代原先每个分组叶子/属性叶子里的线性扫描（O(设备数 × 元数据数)）。
+// 结构信息在构建时固化；设备当前状态仍在访问时从 devices 实时读取，
+// 与旧实现（每次调用现查 devices/metas）的语义保持一致。
+struct EvalIndex {
+    std::unordered_map<std::wstring, size_t> deviceIndex;               // id → devices 下标（首个匹配）
+    std::unordered_map<std::wstring, std::wstring> aliasByDevice;       // id → 首个非空别名
+    std::unordered_map<std::wstring, std::vector<size_t>> groupMembers; // 组名 → 成员下标（metas 顺序）
+};
+
+// 构建索引。devices/metas 在索引生命周期内必须保持有效（由调用方保证）。
+std::shared_ptr<const EvalIndex> BuildIndex(const std::vector<DeviceInfo>& devices,
+                                            const std::vector<DeviceMeta>& metas) {
+    auto idx = std::make_shared<EvalIndex>();
+    idx->deviceIndex.reserve(devices.size() * 2 + 1);
+    for (size_t i = 0; i < devices.size(); ++i) {
+        idx->deviceIndex.emplace(devices[i].identity.id, i);   // emplace 保留首个，与 find_if 一致
+    }
+    for (const auto& m : metas) {
+        if (!m.alias.empty() && idx->aliasByDevice.find(m.deviceId) == idx->aliasByDevice.end()) {
+            idx->aliasByDevice.emplace(m.deviceId, m.alias);
+        }
+        if (!m.group.empty()) {
+            auto it = idx->deviceIndex.find(m.deviceId);
+            if (it != idx->deviceIndex.end()) {
+                idx->groupMembers[m.group].push_back(it->second);
+            }
+        }
+    }
+    return idx;
+}
+
+// 设备显示名：别名（如有）优先，否则友好名。
+std::wstring DisplayNameOf(const DeviceInfo& d, const EvalIndex& idx) {
+    auto it = idx.aliasByDevice.find(d.identity.id);
+    if (it != idx.aliasByDevice.end()) return it->second;
+    return d.identity.friendlyName;
+}
+
+// 状态判定：设备当前状态是否满足条件的期望状态。
+bool StateSatisfied(DeviceState actual, ConditionState want) {
+    const bool connected = actual == DeviceState::Connected;
+    switch (want) {
+    case ConditionState::Connected:
+    case ConditionState::AllConnected:
+    case ConditionState::AnyConnected:
+        return connected;
+    case ConditionState::Disconnected:
+    case ConditionState::AllDisconnected:
+        return !connected;
+    case ConditionState::Disabled:
+        return actual == DeviceState::Disabled;
+    }
+    return false;
+}
+
+// 组内设备聚合：以 meta 中登记的 deviceId 为准，忽略未找到/已忽略的设备；
+// 空组永不成立，避免 AllDisconnected 误触发。
+bool GroupMatches(const std::vector<DeviceInfo>& devices, const EvalIndex& idx,
+                  const std::wstring& group, ConditionState state) {
+    auto it = idx.groupMembers.find(group);
+    if (it == idx.groupMembers.end()) return false;
+
+    size_t connected = 0;
+    size_t total = 0;
+    for (size_t di : it->second) {
+        const DeviceInfo& d = devices[di];
+        if (d.ignored) continue;
+        ++total;
+        if (d.state == DeviceState::Connected) ++connected;
+    }
+    if (total == 0) return false;   // 空组永不成立
+
+    switch (state) {
+    case ConditionState::Connected:
+    case ConditionState::AnyConnected:
+        return connected > 0;
+    case ConditionState::AllConnected:
+        return connected == total;
+    case ConditionState::Disconnected:
+        return connected < total;
+    case ConditionState::AllDisconnected:
+        return connected == 0;
+    case ConditionState::Disabled:
+        return false;   // 分组不支持禁用态聚合
+    }
+    return false;
+}
+
+// 单个叶子判定：target 为设备 Id 或 "group:分组名"。
+bool EvalLeafTarget(const std::vector<DeviceInfo>& devices, const EvalIndex& idx,
+                    const std::wstring& target, ConditionState state) {
+    if (IsGroupTarget(target)) {
+        return GroupMatches(devices, idx, GroupNameOf(target), state);
+    }
+    auto it = idx.deviceIndex.find(target);
+    if (it == idx.deviceIndex.end()) return false;
+    const DeviceInfo& d = devices[it->second];
+    if (d.ignored) return false;
+    return StateSatisfied(d.state, state);
+}
+
+// 安全解析容量属性（字节数）：非法值按 0 处理，绝不从规则求值/动作线程抛异常。
+uint64_t ParseCapacityBytes(const std::wstring& text) {
+    if (text.empty()) return 0;
+    try {
+        size_t pos = 0;
+        const unsigned long long v = std::stoull(text, &pos);
+        return static_cast<uint64_t>(v);
+    } catch (...) {
+        return 0;
+    }
+}
+
+DeviceStateGetter MakeStateGetterFromIndex(const std::vector<DeviceInfo>& devices,
+                                           std::shared_ptr<const EvalIndex> idx) {
+    return [&devices, idx](const std::wstring& target, ConditionState state) -> bool {
+        return EvalLeafTarget(devices, *idx, target, state);
+    };
+}
+
+// ---------------------------------------------------------------- 属性匹配叶子（内部：复用索引）
+
+const wchar_t* MatchModeSymbol(MatchMode m) {
+    switch (m) {
+    case MatchMode::Exact: return L"=";
+    case MatchMode::Wildcard: return L"wildcard ";
+    case MatchMode::Regex: return L"regex ";
+    default: return L"contains ";
+    }
+}
+
+const wchar_t* CountOpSymbol(CountCompare op) {
+    switch (op) {
+    case CountCompare::Equal: return L"=";
+    case CountCompare::GreaterOrEqual: return L">=";
+    case CountCompare::LessThan: return L"<";
+    case CountCompare::LessOrEqual: return L"<=";
+    default: return L">";
+    }
+}
+
+bool CompareCount(int actual, int threshold, CountCompare op) {
+    switch (op) {
+    case CountCompare::Equal: return actual == threshold;
+    case CountCompare::GreaterOrEqual: return actual >= threshold;
+    case CountCompare::LessThan: return actual < threshold;
+    case CountCompare::LessOrEqual: return actual <= threshold;
+    default: return actual > threshold;
+    }
+}
+
+// 设备类型专有条件求值：candidates 已经过分类/类型/名称/属性过滤（未过滤设备状态）。
+// 专有条件接管「状态」语义，因此上方设备状态下拉仅作提示，不再逐台判断。
+bool EvaluateSpecificLeaf(const ConditionNode& node,
+                          const std::vector<const DeviceInfo*>& candidates,
+                          std::wstring* desc) {
+    switch (node.specific) {
+    case SpecificCondition::NetworkLink: {
+        // 有线网卡链路：link=connected 且设备在线 视为已连接；link=disconnected 且未连接 视为未连接。
+        // 禁用的网卡（Disabled）既不算已连接也不算「未连接」，避免把禁用误当拔线。
+        const bool wantConnected = node.linkConnected != 0;
+        for (const auto* d : candidates) {
+            if (d->identity.type != DeviceType::WiredNetwork) continue;
+            auto it = d->attributes.find(L"link");
+            const bool linked = it != d->attributes.end()
+                ? (it->second == L"connected")
+                : (d->state == DeviceState::Connected);
+            const bool hit = wantConnected
+                ? (d->state == DeviceState::Connected && linked)
+                : (d->state == DeviceState::Disconnected && !linked);
+            if (hit) {
+                if (desc) *desc = std::wstring(L"Wired NIC ") + (wantConnected ? L"connected" : L"disconnected") +
+                                  L": met (" + d->identity.friendlyName + L")";
+                return true;
+            }
+        }
+        if (desc) *desc = std::wstring(L"Wired NIC ") + (wantConnected ? L"connected" : L"disconnected") + L": not met";
+        return false;
+    }
+    case SpecificCondition::WifiSsid: {
+        // 无线网卡 SSID：仅使用「当前已连接」的 SSID（由 NetworkMonitor 从 WlanQueryInterface 获取），
+        // 绝不把附近扫描到的网络当作连接。没有无线网卡时不成立，防止无 WiFi 机器误触发。
+        std::vector<std::wstring> connectedSsids;
+        size_t wirelessCount = 0;
+        for (const auto* d : candidates) {
+            if (d->identity.type != DeviceType::WirelessNetwork) continue;
+            ++wirelessCount;
+            auto it = d->attributes.find(L"ssid");
+            if (d->state == DeviceState::Connected && it != d->attributes.end() && !it->second.empty())
+                connectedSsids.push_back(it->second);
+        }
+        const bool hasPattern = !node.ssid.pattern.empty();
+        const auto effectiveMode = !hasPattern && node.wifiMode == WifiSsidCondition::ConnectedTo
+            ? WifiSsidCondition::AnyConnected
+            : (!hasPattern && node.wifiMode == WifiSsidCondition::DisconnectedFrom
+                ? WifiSsidCondition::NoneConnected : node.wifiMode);
+        bool met = false;
+        std::wstring modeText;
+        switch (effectiveMode) {
+        case WifiSsidCondition::ConnectedTo:
+            modeText = std::wstring(L"Connected to SSID ") + MatchModeSymbol(node.ssid.mode) + node.ssid.pattern;
+            for (const auto& s : connectedSsids)
+                if (matcher::MatchText(s, node.ssid)) { met = true; break; }
+            break;
+        case WifiSsidCondition::DisconnectedFrom:
+            modeText = std::wstring(L"Disconnected from SSID ") + MatchModeSymbol(node.ssid.mode) + node.ssid.pattern;
+            met = wirelessCount > 0;
+            for (const auto& s : connectedSsids)
+                if (matcher::MatchText(s, node.ssid)) { met = false; break; }
+            break;
+        case WifiSsidCondition::AnyConnected:
+            modeText = L"Connected to any SSID";
+            met = !connectedSsids.empty();
+            break;
+        case WifiSsidCondition::NoneConnected:
+            modeText = L"No SSID connected";
+            met = wirelessCount > 0 && connectedSsids.empty();
+            break;
+        }
+        if (desc) {
+            *desc = L"Wi-Fi " + modeText + (met ? L": met" : L": not met");
+            if (!connectedSsids.empty()) *desc += L" (current: " + connectedSsids.front() + L")";
+        }
+        return met;
+    }
+    case SpecificCondition::DeviceCount: {
+        int connected = 0;
+        for (const auto* d : candidates)
+            if (d->state == DeviceState::Connected) ++connected;
+        const bool met = CompareCount(connected, node.countValue, node.countOp);
+        if (desc) {
+            *desc = std::wstring(L"Connected count ") + std::to_wstring(connected) + L" " +
+                    CountOpSymbol(node.countOp) + L" " + std::to_wstring(node.countValue) +
+                    (met ? L": met" : L": not met");
+        }
+        return met;
+    }
+    default:
+        return false;
+    }
+}
+
+bool EvaluateAttributeLeafImpl(const ConditionNode& node,
+                               const std::vector<DeviceInfo>& devices,
+                               const EvalIndex& idx,
+                               std::wstring* detail) {
+    int hitCount = 0;
+    std::wstring firstName;
+    std::vector<const DeviceInfo*> candidates;
+
+    for (const auto& d : devices) {
+        if (d.ignored) continue;
+
+        // 1) 二级分类：指定了 type 则必须一致
+        if (node.type != DeviceType::Unknown && d.identity.type != node.type) continue;
+        // 2) 一级分类：未指定 type 但指定了 category，则按派生分类比较
+        if (node.type == DeviceType::Unknown && node.category != DeviceCategory::Unknown &&
+            CategoryOfType(d.identity.type) != node.category) continue;
+
+        // 3) 名称匹配（别名优先于友好名；pattern 为空 = 不限）
+        const std::wstring displayName = DisplayNameOf(d, idx);
+        if (!matcher::MatchText(displayName, node.name)) continue;
+
+        // 4) 属性匹配（propertyKey 为空 = 不匹配属性）
+        if (!node.propertyKey.empty()) {
+            if (node.propertyKey == L"capacity") {
+                // 容量：专用比较器（支持 >=/<=/</>/= 与 GB/MB 单位）
+                uint64_t bytes = 0;
+                auto it = d.attributes.find(L"capacity_bytes");
+                if (it != d.attributes.end()) bytes = ParseCapacityBytes(it->second);
+                if (!matcher::MatchCapacity(bytes, node.property)) continue;
+            } else {
+                std::wstring value;
+                if (node.propertyKey == L"device_id") {
+                    value = d.identity.instanceId.empty() ? d.identity.id
+                                                          : d.identity.instanceId;
+                } else {
+                    auto it = d.attributes.find(node.propertyKey);
+                    if (it == d.attributes.end()) continue;   // 缺失属性不匹配
+                    value = it->second;
+                }
+                if (!matcher::MatchText(value, node.property)) continue;
+            }
+        }
+        candidates.push_back(&d);
+
+        // 5) 状态（仅无专有条件时逐台判断）
+        if (node.specific == SpecificCondition::None && !StateSatisfied(d.state, node.state)) continue;
+
+        // 全部命中
+        ++hitCount;
+        if (firstName.empty()) firstName = displayName;
+    }
+
+    // 专有条件：基于候选集合整体求值，取代 hitCount > 0
+    if (node.specific != SpecificCondition::None) {
+        std::wstring specificDesc;
+        const bool met = EvaluateSpecificLeaf(node, candidates, &specificDesc);
+        if (detail) {
+            *detail = std::wstring(CategoryText(node.category != DeviceCategory::Unknown
+                                                    ? node.category : CategoryOfType(node.type)));
+            if (node.type != DeviceType::Unknown) *detail += std::wstring(L"/") + DeviceTypeText(node.type);
+            if (!node.name.pattern.empty())
+                *detail += std::wstring(L" name") + MatchModeSymbol(node.name.mode) + node.name.pattern;
+            if (!node.propertyKey.empty() && !node.property.pattern.empty())
+                *detail += std::wstring(L" ") + node.propertyKey +
+                           MatchModeSymbol(node.property.mode) + node.property.pattern;
+            *detail += L" " + specificDesc;
+        }
+        return met;
+    }
+
+    if (detail) {
+        *detail = std::wstring(CategoryText(node.category != DeviceCategory::Unknown
+                                                ? node.category : CategoryOfType(node.type)));
+        if (node.type != DeviceType::Unknown) *detail += std::wstring(L"/") + DeviceTypeText(node.type);
+        if (!node.name.pattern.empty())
+            *detail += std::wstring(L" name") + MatchModeSymbol(node.name.mode) + node.name.pattern;
+        if (!node.propertyKey.empty() && !node.property.pattern.empty())
+            *detail += std::wstring(L" ") + node.propertyKey +
+                       MatchModeSymbol(node.property.mode) + node.property.pattern;
+        *detail += std::wstring(L" ") + StateText(node.state);
+        if (hitCount > 0)
+            *detail += L": met (" + std::to_wstring(hitCount) + L" device(s): " + firstName + L")";
+        else
+            *detail += L": not met (no matching device)";
+    }
+    return hitCount > 0;
+}
+
+} // namespace
+
+bool IsGroupTarget(const std::wstring& target) {
+    // "group:" 共 6 个字符；必须还有名称才算分组条件。
+    return target.size() > 6 && target.compare(0, 6, kGroupPrefix) == 0;
+}
+
+std::wstring GroupNameOf(const std::wstring& target) {
+    return IsGroupTarget(target) ? target.substr(6) : std::wstring();
+}
+
+bool IsAttributeLeaf(const ConditionNode& node) {
+    return !node.isGroup && node.deviceId.empty() &&
+           (node.category != DeviceCategory::Unknown || node.type != DeviceType::Unknown);
+}
+
+DeviceStateGetter MakeDeviceStateGetter(const std::vector<DeviceInfo>& devices,
+                                        const std::vector<DeviceMeta>& metas) {
+    auto idx = BuildIndex(devices, metas);
+    return MakeStateGetterFromIndex(devices, std::move(idx));
+}
+
+// ---------------------------------------------------------------- 属性匹配叶子
+
+bool EvaluateAttributeLeaf(const ConditionNode& node,
+                           const std::vector<DeviceInfo>& devices,
+                           const std::vector<DeviceMeta>& metas,
+                           std::wstring* detail) {
+    auto idx = BuildIndex(devices, metas);
+    return EvaluateAttributeLeafImpl(node, devices, *idx, detail);
+}
+
+// ---------------------------------------------------------------- 组求值
+// 两套入口：
+//   1) getter 版（旧 API）：只支持设备 Id / 分组叶子（保留给既有单测与 DryRun 旧路径）；
+//   2) 设备快照版（新 API）：完整支持 属性匹配叶子 + 设备 Id/分组叶子，规则引擎主用。
+
+namespace {
+
+ConditionEval EvaluateGroupWithContext(const ConditionGroup& group,
+                                       const std::vector<DeviceInfo>& devices,
+                                       const EvalIndex& idx,
+                                       const DeviceStateGetter& get) {
+    ConditionEval out;
+    out.isGroup = true;
+    out.logic = group.logic;
+    out.state = ConditionState::Connected;
+    if (group.children.empty()) {
+        out.detail = L"Empty condition group (never met)";
+        out.met = false;
+        return out;
+    }
+
+    for (const auto& node : group.children) {
+        if (!node.enabled) continue;   // 条目级禁用：该条件不参与求值
+        if (node.isGroup) {
+            out.children.push_back(EvaluateGroupWithContext(node.group, devices, idx, get));
+            continue;
+        }
+        ConditionEval leaf;
+        if (IsAttributeLeaf(node)) {
+            // 新版属性匹配叶子：扫描设备快照
+            std::wstring detail;
+            leaf.met = EvaluateAttributeLeafImpl(node, devices, idx, &detail);
+            leaf.target = detail;      // 试运行面板展示用
+            leaf.state = node.state;
+            leaf.detail = detail;
+        } else {
+            leaf.target = node.deviceId;
+            leaf.state = node.state;
+            leaf.met = get(node.deviceId, node.state);
+            if (IsGroupTarget(node.deviceId)) {
+                leaf.detail = L"Group \"" + GroupNameOf(node.deviceId) + L"\"" + StateText(node.state) +
+                              (leaf.met ? L": met" : L": not met");
+            } else {
+                leaf.detail = L"Device " + node.deviceId + L" " + StateText(node.state) +
+                              (leaf.met ? L": met" : L": not met");
+            }
+        }
+        out.children.push_back(std::move(leaf));
+    }
+
+    // 全部子项被禁用时，AND 的 all_of(空) 会误判为 true，必须显式否决
+    if (out.children.empty()) {
+        out.met = false;
+        out.detail = L"All conditions disabled (never met)";
+        return out;
+    }
+
+    switch (group.logic) {
+    case LogicOp::And:
+        out.met = std::all_of(out.children.begin(), out.children.end(),
+                              [](const ConditionEval& c) { return c.met; });
+        break;
+    case LogicOp::Or:
+        out.met = std::any_of(out.children.begin(), out.children.end(),
+                              [](const ConditionEval& c) { return c.met; });
+        break;
+    case LogicOp::Not:
+        out.met = std::any_of(out.children.begin(), out.children.end(),
+                              [](const ConditionEval& c) { return !c.met; });
+        break;
+    }
+    out.detail = std::wstring(LogicText(group.logic)) + L" (" +
+                 std::to_wstring(out.children.size()) + L" item(s))" +
+                 (out.met ? L" met" : L" not met");
+    return out;
+}
+
+} // namespace
+
+ConditionEval EvaluateConditionGroupDetailed(const ConditionGroup& group,
+                                             const DeviceStateGetter& get) {
+    // 旧签名：无设备上下文，属性叶子一律判不成立（调用方应迁移到设备快照版）
+    ConditionEval out;
+    out.isGroup = true;
+    out.logic = group.logic;
+    out.state = ConditionState::Connected;
+    if (group.children.empty()) {
+        out.detail = L"Empty condition group (never met)";
+        out.met = false;
+        return out;
+    }
+
+    for (const auto& node : group.children) {
+        if (!node.enabled) continue;   // 条目级禁用：该条件不参与求值
+        if (node.isGroup) {
+            out.children.push_back(EvaluateConditionGroupDetailed(node.group, get));
+            continue;
+        }
+        ConditionEval leaf;
+        leaf.target = node.deviceId;
+        leaf.state = node.state;
+        leaf.met = get(node.deviceId, node.state);
+        if (IsGroupTarget(node.deviceId)) {
+            leaf.detail = L"Group \"" + GroupNameOf(node.deviceId) + L"\"" + StateText(node.state) +
+                          (leaf.met ? L": met" : L": not met");
+        } else {
+            leaf.detail = L"Device " + node.deviceId + L" " + StateText(node.state) +
+                          (leaf.met ? L": met" : L": not met");
+        }
+        out.children.push_back(std::move(leaf));
+    }
+
+    // 全部子项被禁用时，AND 的 all_of(空) 会误判为 true，必须显式否决
+    if (out.children.empty()) {
+        out.met = false;
+        out.detail = L"All conditions disabled (never met)";
+        return out;
+    }
+
+    switch (group.logic) {
+    case LogicOp::And:
+        out.met = std::all_of(out.children.begin(), out.children.end(),
+                              [](const ConditionEval& c) { return c.met; });
+        break;
+    case LogicOp::Or:
+        out.met = std::any_of(out.children.begin(), out.children.end(),
+                              [](const ConditionEval& c) { return c.met; });
+        break;
+    case LogicOp::Not:
+        out.met = std::any_of(out.children.begin(), out.children.end(),
+                              [](const ConditionEval& c) { return !c.met; });
+        break;
+    }
+    out.detail = std::wstring(LogicText(group.logic)) + L" (" +
+                 std::to_wstring(out.children.size()) + L" item(s))" +
+                 (out.met ? L" met" : L" not met");
+    return out;
+}
+
+ConditionEval EvaluateConditionGroupDetailed(const ConditionGroup& group,
+                                             const std::vector<DeviceInfo>& devices,
+                                             const std::vector<DeviceMeta>& metas) {
+    auto idx = BuildIndex(devices, metas);
+    auto get = MakeStateGetterFromIndex(devices, idx);
+    return EvaluateGroupWithContext(group, devices, *idx, get);
+}
+
+static bool HasEnabledCondition(const ConditionGroup& g) {
+    for (const auto& n : g.children) {
+        if (!n.enabled) continue;
+        if (!n.isGroup || HasEnabledCondition(n.group)) return true;
+    }
+    return false;
+}
+
+bool EvaluateRuleConditions(const RuleConfig& rule,
+                            const std::vector<DeviceInfo>& devices,
+                            const std::vector<DeviceMeta>& metas) {
+    // 同一份设备快照同时服务 Include 与 Exclude 两组：索引只建一次。
+    auto idx = BuildIndex(devices, metas);
+    auto get = MakeStateGetterFromIndex(devices, idx);
+    // Include：满足才成立
+    const auto include = EvaluateGroupWithContext(rule.conditions, devices, *idx, get);
+    if (!include.met) return false;
+    // Exclude：默认 OR 组，任意命中即否决；无启用项 = 无排除
+    if (!HasEnabledCondition(rule.exclusions)) return true;
+    const auto exclude = EvaluateGroupWithContext(rule.exclusions, devices, *idx, get);
+    return !exclude.met;
+}
+
+} // namespace hl

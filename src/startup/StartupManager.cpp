@@ -1,0 +1,316 @@
+#include "StartupManager.h"
+#include "Utils.h"
+#include "ConfigManager.h"
+#include "Logger.h"
+#include <shlobj.h>
+#include <algorithm>
+#include <cstring>
+
+namespace hl {
+
+const wchar_t* StartupManager::kSelfRunValue = L"PlugOrbit";
+
+// 改名前的旧 Run 值名（命令行指向旧 exe HardwareLauncher.exe）。
+// 仅用于一次性迁移：旧值存在且新值不存在时，按当前 exe 路径写新值并删旧值，
+// 保证改名后开机自启不失效；新旧并存时旧值视为垃圾直接删除。
+static constexpr wchar_t kLegacySelfRunValue[] = L"HardwareLauncher";
+
+StartupManager& StartupManager::instance() {
+    static StartupManager inst;
+    return inst;
+}
+
+static std::wstring selfRunPath() {
+    return L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+}
+
+// 自启动命令行附加参数：静默启动（不弹主窗口，托盘常驻）。
+static constexpr wchar_t kSelfAutostartArgs[] = L" --minimized";
+
+void StartupManager::migrateLegacyAutostart() {
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, selfRunPath().c_str(), 0,
+                      KEY_QUERY_VALUE | KEY_SET_VALUE, &hKey) != ERROR_SUCCESS)
+        return;
+    wchar_t buf[2048]{};
+    DWORD len = sizeof(buf);
+    bool hasOld = RegQueryValueExW(hKey, kLegacySelfRunValue, nullptr, nullptr,
+                                   (LPBYTE)buf, &len) == ERROR_SUCCESS;
+    wchar_t nb[8]{};
+    DWORD nlen = sizeof(nb);
+    bool hasNew = RegQueryValueExW(hKey, kSelfRunValue, nullptr, nullptr,
+                                   (LPBYTE)nb, &nlen) == ERROR_SUCCESS;
+    if (hasOld) {
+        if (!hasNew) {
+            // 旧值指向的 exe 已不存在（改名），新值按当前 exe 路径重写
+            std::wstring cmd = utils::QuoteArgument(utils::GetExePath()) + kSelfAutostartArgs;
+            RegSetValueExW(hKey, kSelfRunValue, 0, REG_SZ,
+                           (const BYTE*)cmd.c_str(),
+                           (DWORD)((cmd.size() + 1) * sizeof(wchar_t)));
+        }
+        RegDeleteValueW(hKey, kLegacySelfRunValue);
+    }
+    // 自愈（不动 UI 侧的写值主权，只做两类修复）：
+    //   1) 命令缺少 --minimized（旧版本注册的开机会弹主窗口）→ 追加参数；
+    //   2) 指向的 exe 已不存在（应用被移动/改名）→ 按当前 exe 路径重写。
+    len = sizeof(buf);
+    if (RegQueryValueExW(hKey, kSelfRunValue, nullptr, nullptr, (LPBYTE)buf, &len) == ERROR_SUCCESS) {
+        std::wstring cmd = buf;
+        // 提取带引号的主路径
+        std::wstring path;
+        {
+            size_t b = cmd.find(L'"');
+            if (b != std::wstring::npos) {
+                size_t e = cmd.find(L'"', b + 1);
+                if (e != std::wstring::npos) path = cmd.substr(b + 1, e - b - 1);
+            }
+            if (path.empty()) {
+                size_t sp = cmd.find(L' ');
+                path = sp == std::wstring::npos ? cmd : cmd.substr(0, sp);
+            }
+        }
+        if (cmd.find(L"--minimized") == std::wstring::npos) {
+            std::wstring fixed = cmd;
+            if (!fixed.empty() && fixed.back() == L'"')
+                fixed.insert(fixed.size() - 1, kSelfAutostartArgs);
+            else
+                fixed += kSelfAutostartArgs;
+            RegSetValueExW(hKey, kSelfRunValue, 0, REG_SZ,
+                           (const BYTE*)fixed.c_str(),
+                           (DWORD)((fixed.size() + 1) * sizeof(wchar_t)));
+        } else if (!path.empty() && !utils::FileExists(path)) {
+            std::wstring want = utils::QuoteArgument(utils::GetExePath()) + kSelfAutostartArgs;
+            RegSetValueExW(hKey, kSelfRunValue, 0, REG_SZ,
+                           (const BYTE*)want.c_str(),
+                           (DWORD)((want.size() + 1) * sizeof(wchar_t)));
+        }
+    }
+    RegCloseKey(hKey);
+}
+
+bool StartupManager::isSelfAutostartEnabled() const {
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, selfRunPath().c_str(), 0, KEY_READ, &hKey) != ERROR_SUCCESS)
+        return false;
+    wchar_t buf[2048]{};
+    DWORD len = sizeof(buf);
+    LONG r = RegQueryValueExW(hKey, kSelfRunValue, nullptr, nullptr, (LPBYTE)buf, &len);
+    RegCloseKey(hKey);
+    if (r != ERROR_SUCCESS) return false;
+    std::wstring cmd = buf;
+    return utils::ToLower(cmd).find(utils::ToLower(utils::FileNameOf(utils::GetExePath()))) != std::wstring::npos;
+}
+
+bool StartupManager::setSelfAutostart(bool enable, std::wstring& err) {
+    HKEY hKey = nullptr;
+    LONG r = RegOpenKeyExW(HKEY_CURRENT_USER, selfRunPath().c_str(), 0, KEY_SET_VALUE, &hKey);
+    if (r != ERROR_SUCCESS) {
+        err = utils::ErrorToString(r);
+        return false;
+    }
+    if (enable) {
+        std::wstring exe = utils::GetExePath();
+        // 自启动静默进入托盘，不弹主窗口；UI 侧解析该参数（App.OnLaunched）
+        std::wstring cmd = utils::QuoteArgument(exe) + kSelfAutostartArgs;
+        r = RegSetValueExW(hKey, kSelfRunValue, 0, REG_SZ, (const BYTE*)cmd.c_str(),
+                           (DWORD)((cmd.size() + 1) * sizeof(wchar_t)));
+    } else {
+        r = RegDeleteValueW(hKey, kSelfRunValue);
+        if (r == ERROR_FILE_NOT_FOUND) r = ERROR_SUCCESS;
+    }
+    RegCloseKey(hKey);
+    if (r != ERROR_SUCCESS) { err = utils::ErrorToString(r); return false; }
+    // 不能直接改 config().settings (无锁、非 const 引用)：走加锁快照 + applySettings，
+    // 既避免与其它线程并发写 config_，也保证开关状态落盘（否则重启后又对不上）。
+    auto& cm = ConfigManager::instance();
+    Settings s = cm.snapshot().settings;
+    s.startWithWindows = enable;
+    std::wstring saveErr;
+    if (!cm.applySettings(s, saveErr)) { err = saveErr; return false; }
+    return true;
+}
+
+// Windows 任务管理器「启动」页使用的标准禁用标记：
+// HKCU/HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run / StartupFolder
+// 12 字节二进制值，首字节 0x02=启用、0x03=禁用，后 8 字节 FILETIME。
+// 禁用启动项时只写标记，不重命名 Run 值或 .lnk 文件，保持原样。
+static constexpr wchar_t kApprovedRunPath[] =
+    L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
+static constexpr wchar_t kApprovedFolderPath[] =
+    L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder";
+static constexpr wchar_t kDisabledPrefix[] = L"DISABLED_";
+
+static HKEY approvalRoot(bool hklm) {
+    return hklm ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
+}
+
+static bool approvalDisabled(HKEY hKey, const std::wstring& valueName) {
+    BYTE buf[64]{};
+    DWORD len = sizeof(buf), type = 0;
+    if (RegQueryValueExW(hKey, valueName.c_str(), nullptr, &type, buf, &len) != ERROR_SUCCESS)
+        return false;
+    return type == REG_BINARY && len > 0 && (buf[0] & 0x01) != 0;
+}
+
+static bool writeApproval(bool folder, bool hklm, const std::wstring& valueName,
+                          bool enable, std::wstring& err) {
+    HKEY hKey = nullptr;
+    LONG r = RegCreateKeyExW(approvalRoot(hklm), folder ? kApprovedFolderPath : kApprovedRunPath,
+                             0, nullptr, 0, KEY_SET_VALUE, nullptr, &hKey, nullptr);
+    if (r != ERROR_SUCCESS) { err = utils::ErrorToString(r); return false; }
+    BYTE data[12]{};
+    data[0] = enable ? 0x02 : 0x03;
+    if (!enable) {
+        FILETIME ft{};
+        GetSystemTimeAsFileTime(&ft);
+        std::memcpy(data + 4, &ft, 8);
+    }
+    r = RegSetValueExW(hKey, valueName.c_str(), 0, REG_BINARY, data, sizeof(data));
+    RegCloseKey(hKey);
+    if (r != ERROR_SUCCESS) { err = utils::ErrorToString(r); return false; }
+    return true;
+}
+
+static void normalizeLegacyName(bool folder, bool hklm, const std::wstring& dir,
+                                const std::wstring& name, std::wstring& err) {
+    const std::wstring legacy = kDisabledPrefix + name;
+    if (!folder) {
+        HKEY hKey = nullptr;
+        if (RegOpenKeyExW(approvalRoot(hklm), dir.c_str(), 0,
+                          KEY_SET_VALUE | KEY_QUERY_VALUE, &hKey) != ERROR_SUCCESS) return;
+        BYTE buf[2048]{};
+        DWORD len = sizeof(buf), type = REG_SZ;
+        if (RegQueryValueExW(hKey, legacy.c_str(), nullptr, &type, buf, &len) == ERROR_SUCCESS) {
+            if (RegQueryValueExW(hKey, name.c_str(), nullptr, nullptr, nullptr, nullptr) == ERROR_FILE_NOT_FOUND)
+                RegSetValueExW(hKey, name.c_str(), 0, type, buf, len);
+            RegDeleteValueW(hKey, legacy.c_str());
+        }
+        RegCloseKey(hKey);
+    } else {
+        const std::wstring src = dir + L"\\" + legacy + L".lnk";
+        const std::wstring dst = dir + L"\\" + name + L".lnk";
+        if (utils::FileExists(src)) {
+            if (!utils::FileExists(dst)) MoveFileW(src.c_str(), dst.c_str());
+            else DeleteFileW(src.c_str());
+        }
+    }
+    err.clear();
+}
+
+static void enumerateRunKey(HKEY root, const wchar_t* subKey, bool hklm,
+                            std::vector<StartupItem>& out) {
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(root, subKey, 0, KEY_READ, &hKey) != ERROR_SUCCESS) return;
+    HKEY hApproved = nullptr;
+    RegOpenKeyExW(approvalRoot(hklm), kApprovedRunPath, 0, KEY_READ, &hApproved);
+    DWORD valueCount = 0;
+    RegQueryInfoKeyW(hKey, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                     &valueCount, nullptr, nullptr, nullptr, nullptr);
+    std::vector<std::wstring> seen;
+    for (DWORD i = 0; i < valueCount; ++i) {
+        wchar_t name[512]{};
+        DWORD nameLen = 512;
+        if (RegEnumValueW(hKey, i, name, &nameLen, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS)
+            continue;
+        std::wstring valueName = name;
+        bool legacyDisabled = utils::ToLower(valueName).find(kDisabledPrefix) == 0;
+        std::wstring displayName = legacyDisabled ? valueName.substr(9) : valueName;
+        if (std::find(seen.begin(), seen.end(), displayName) != seen.end()) continue;
+        seen.push_back(displayName);
+        wchar_t cmd[2048]{};
+        DWORD cmdLen = sizeof(cmd);
+        RegQueryValueExW(hKey, name, nullptr, nullptr, (LPBYTE)cmd, &cmdLen);
+        StartupItem item;
+        item.name = displayName;
+        item.command = cmd;
+        item.location = subKey;
+        item.category = StartupCategory::RegistryRun;
+        item.enabled = !legacyDisabled && !(hApproved && approvalDisabled(hApproved, valueName));
+        item.isHKLM = hklm;
+        out.push_back(item);
+    }
+    if (hApproved) RegCloseKey(hApproved);
+    RegCloseKey(hKey);
+}
+
+static void enumerateStartupFolder(std::vector<StartupItem>& out) {
+    wchar_t path[MAX_PATH]{};
+    if (FAILED(SHGetFolderPathW(nullptr, CSIDL_STARTUP, nullptr, 0, path))) return;
+    HKEY hApproved = nullptr;
+    RegOpenKeyExW(HKEY_CURRENT_USER, kApprovedFolderPath, 0, KEY_READ, &hApproved);
+    WIN32_FIND_DATAW fd{};
+    std::wstring pattern = std::wstring(path) + L"\\*";
+    HANDLE h = FindFirstFileW(pattern.c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) { if (hApproved) RegCloseKey(hApproved); return; }
+    std::vector<std::wstring> seen;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        std::wstring fname = fd.cFileName;
+        if (fname.empty() || fname[0] == L'.') continue;
+        bool legacyDisabled = utils::ToLower(fname).find(kDisabledPrefix) == 0;
+        std::wstring displayName = legacyDisabled ? fname.substr(9) : fname;
+        std::wstring lnkName = displayName + L".lnk";
+        if (std::find(seen.begin(), seen.end(), displayName) != seen.end()) continue;
+        seen.push_back(displayName);
+        StartupItem item;
+        item.name = displayName;
+        item.command = std::wstring(path) + L"\\" + fname;
+        item.location = path;
+        item.category = StartupCategory::StartupFolder;
+        item.enabled = !legacyDisabled && !(hApproved && approvalDisabled(hApproved, lnkName));
+        out.push_back(item);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    if (hApproved) RegCloseKey(hApproved);
+}
+
+std::vector<StartupItem> StartupManager::enumerate(std::wstring& err) {
+    std::vector<StartupItem> out;
+    enumerateRunKey(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", false, out);
+    enumerateRunKey(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", true, out);
+    enumerateRunKey(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce", false, out);
+    enumerateStartupFolder(out);
+    // 注意：任务计划程序（ScheduledTask）的枚举需要 ITaskService COM，
+    // V1.0 通过 schtasks.exe /query 的低频调用实现，避免引入额外依赖。
+    err.clear();
+    return out;
+}
+
+bool StartupManager::setEnabled(const StartupItem& item, bool enable, std::wstring& err) {
+    if (item.category == StartupCategory::RegistryRun) {
+        normalizeLegacyName(false, item.isHKLM, item.location, item.name, err);
+        return writeApproval(false, item.isHKLM, item.name, enable, err);
+    }
+    if (item.category == StartupCategory::StartupFolder) {
+        normalizeLegacyName(true, false, item.location, item.name, err);
+        return writeApproval(true, false, item.name + L".lnk", enable, err);
+    }
+    err = L"This category does not support direct enable/disable";
+    return false;
+}
+
+bool StartupManager::migrateToRule(const StartupItem& item, const std::wstring& ruleId, std::wstring& err) {
+    if (item.enabled) {
+        if (!setEnabled(item, false, err)) return false;
+    }
+    HL_LOG(2, EventType::Info, L"", ruleId, L"Migrate startup entry",
+           item.name + L" -> " + ruleId);
+    return true;
+}
+
+bool StartupManager::restore(const StartupItem& item, std::wstring& err) {
+    return setEnabled(item, true, err);
+}
+
+std::wstring StartupManager::categoryName(StartupCategory c) {
+    switch (c) {
+    case StartupCategory::OwnAutostart: return L"Own autostart";
+    case StartupCategory::RegistryRun: return L"Registry Run key";
+    case StartupCategory::StartupFolder: return L"Startup folder";
+    case StartupCategory::ScheduledTask: return L"Scheduled task";
+    case StartupCategory::Migrated: return L"Migrated to device rules";
+    }
+    return L"Unknown";
+}
+
+} // namespace hl

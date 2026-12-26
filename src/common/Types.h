@@ -1,0 +1,641 @@
+#pragma once
+// PlugOrbit - 全局核心数据结构
+// 所有模块共享的数据接口。模块之间只通过这些结构通信，
+// 硬件监听层不得直接调用进程管理层。
+#include <string>
+#include <vector>
+#include <map>
+#include <unordered_map>
+#include <cstdint>
+#include <chrono>
+#include <ctime>
+#include <algorithm>
+#include <cstdio>
+#include <windows.h>
+
+namespace hl {
+
+using Clock = std::chrono::system_clock;
+using TimePoint = Clock::time_point;
+
+// ---------------------------------------------------------------- 枚举
+
+// 一级设备分类（UI/规则匹配的顶层分组）。由 DeviceType 派生（见 CategoryOfType）。
+enum class DeviceCategory { Unknown = 0, Network, Storage, Display, Peripheral };
+
+// 二级设备分类。0-4 为原有取值（保持 JSON 整数编码兼容），
+// 5 起为扩展分类：网络 / 存储 / 外设细分。
+enum class DeviceType : int {
+    Unknown = 0, USB = 1, Bluetooth = 2, Display = 3, PnP = 4,
+    // 网络
+    WiredNetwork = 5, WirelessNetwork = 6,
+    // 存储（Volume 为逻辑卷实体：一个物理盘可对应多个卷/分区）
+    UsbFlashDrive = 7, PortableHardDrive = 8, SdCard = 9, Volume = 10,
+    // 外设细分
+    Mouse = 11, Keyboard = 12, Camera = 13, Microphone = 14,
+};
+
+// DeviceType -> DeviceCategory 的固定映射（匹配与 UI 分组共用）。
+inline DeviceCategory CategoryOfType(DeviceType t) {
+    switch (t) {
+    case DeviceType::WiredNetwork:
+    case DeviceType::WirelessNetwork:
+        return DeviceCategory::Network;
+    case DeviceType::UsbFlashDrive:
+    case DeviceType::PortableHardDrive:
+    case DeviceType::SdCard:
+    case DeviceType::Volume:
+        return DeviceCategory::Storage;
+    case DeviceType::Display:
+        return DeviceCategory::Display;
+    default:
+        return DeviceCategory::Peripheral;
+    }
+}
+
+// 一级分类显示名（中文，daemon 日志 / 试运行 detail 共用）。
+inline const wchar_t* CategoryText(DeviceCategory c) {
+    switch (c) {
+    case DeviceCategory::Network: return L"Network";
+    case DeviceCategory::Storage: return L"Storage";
+    case DeviceCategory::Display: return L"Display";
+    case DeviceCategory::Peripheral: return L"Peripheral";
+    default: return L"Unknown";
+    }
+}
+
+// 二级分类显示名（中文）。
+inline const wchar_t* DeviceTypeText(DeviceType t) {
+    switch (t) {
+    case DeviceType::USB: return L"USB";
+    case DeviceType::Bluetooth: return L"Bluetooth";
+    case DeviceType::Display: return L"Display";
+    case DeviceType::PnP: return L"PnP";
+    case DeviceType::WiredNetwork: return L"Wired network";
+    case DeviceType::WirelessNetwork: return L"Wi-Fi";
+    case DeviceType::UsbFlashDrive: return L"USB flash drive";
+    case DeviceType::PortableHardDrive: return L"Portable hard drive";
+    case DeviceType::SdCard: return L"SD card";
+    case DeviceType::Volume: return L"Logical volume";
+    case DeviceType::Mouse: return L"Mouse";
+    case DeviceType::Keyboard: return L"Keyboard";
+    case DeviceType::Camera: return L"Camera";
+    case DeviceType::Microphone: return L"Microphone";
+    default: return L"Unknown";
+    }
+}
+
+enum class DeviceState { Unknown = 0, Connected, Disconnected, Disabled };
+
+enum class ConditionState {
+    Connected = 0,
+    Disconnected,
+    AllConnected,
+    AnyConnected,
+    AllDisconnected,
+    Disabled            // 设备处于禁用状态（对应 DeviceDisabled 事件）
+};
+
+enum class LogicOp { And = 0, Or, Not };
+
+enum class InstancePolicy { Skip = 0, Activate, NewInstance, SingleInstance, Ask };
+
+enum class DisconnectAction { KeepRunning = 0, CloseApplication, NoAction, CustomAction };
+
+enum class RuleStatus {
+    Disabled = 0,
+    Waiting,
+    Matched,
+    Delaying,
+    Executing,
+    Active,
+    Error
+};
+
+enum class EventType {
+    Info = 0,
+    DeviceArrival,          // 设备到达（USB/PnP/存储物理盘）
+    DeviceRemove,           // 设备移除
+    BluetoothConnected,
+    BluetoothDisconnected,
+    DisplayChanged,
+    PnpArrival,
+    PnpRemove,
+    RuleTriggered,
+    RuleUnmatched,
+    AppLaunched,
+    AppLaunchFailed,
+    AppClosed,
+    Warning,
+    Error,
+    // ---- 扩展事件（追加，不改已有整数值）----
+    VolumeMounted = 15,     // 存储卷挂载（U盘/移动硬盘/SD 卡的分区上线）
+    VolumeUnmounted,        // 存储卷卸载
+    NetworkConnected,       // 网卡物理连接（有线链路 / 无线关联成功）
+    NetworkDisconnected,    // 网卡断开
+    SsidChanged,            // 无线网络切换 SSID（防抖确认后触发）
+    DeviceEnabled,          // 设备被启用
+    DeviceDisabled,         // 设备被禁用
+};
+
+// ---------------------------------------------------------------- 设备
+
+// 设备的完整识别信息。一个物理设备可能对应多个接口（USB 复合设备），
+// physicalId 相同即视为同一物理设备，用于去重。
+struct DeviceIdentity {
+    std::wstring id;                  // 规范化唯一键（内部使用）
+    std::wstring physicalId;          // 物理设备分组键（去重依据）
+    std::wstring instanceId;          // 设备实例 ID（最高匹配优先级）
+    std::wstring hardwareId;          // 硬件 ID
+    std::wstring interfacePath;       // 设备接口路径
+    std::wstring friendlyName;        // 友好名称
+    std::wstring serial;              // 序列号
+    uint16_t vid = 0;                 // Vendor ID
+    uint16_t pid = 0;                 // Product ID
+    DeviceType type = DeviceType::Unknown;
+    std::wstring description;         // 设备类别/描述
+};
+
+struct DeviceInfo {
+    DeviceIdentity identity;
+    DeviceState state = DeviceState::Unknown;
+    bool ignored = false;
+    TimePoint lastSeen{};
+    int stableCount = 0;              // 状态稳定确认计数
+    // 类别相关属性快照（键约定，全部小写下划线）：
+    //   存储：volume_label / drive_letter / capacity_bytes / capacity_text /
+    //         device_number / bus_type / vendor / product / media(physical|volume)
+    //   网络：adapter / mac / ip / ssid（仅无线、当前连接） / link(connected|disconnected)
+    //   显示器：model / resolution
+    //   外设：model（有则填）
+    // 规则属性匹配从这些键取值；缺失的键视为不匹配。
+    std::map<std::wstring, std::wstring> attributes;
+};
+
+// ---------------------------------------------------------------- 匹配模式
+
+// 文本匹配模式。默认不区分大小写；regex 走 ECMAScript 语法。
+enum class MatchMode { Contains = 0, Exact, Wildcard, Regex };
+
+struct MatchPattern {
+    MatchMode mode = MatchMode::Contains;
+    std::wstring pattern;             // 空串 = 匹配任意（该条件不限）
+};
+
+struct DeviceEvent {
+    EventType type = EventType::Info;
+    std::wstring deviceId;            // 与 DeviceIdentity::id 对应
+    std::wstring physicalId;
+    DeviceType deviceType = DeviceType::Unknown;
+    bool connected = false;
+    TimePoint timestamp{};
+    // 启动阶段为「当作刚插入（Normal）」策略设备合成的到达事件。
+    // 规则引擎据此只对把该设备设为 Normal 的规则求值，不波及 Snapshot 规则。
+    bool synthetic = false;
+};
+
+// 开机时「设备已经插着」的条件处理策略（设备先于守护进程启动，不会有插入事件）。
+// 该策略绑定在规则的具体设备 / 设备组条件上（ConditionNode::startupPolicy），
+// 不是设备的全局属性：同一台设备在不同规则里可以有不同的启动策略：
+//   - Trigger=0（开机补触发一次）：开机时直接用当前设备状态判断本规则，满足就立即执行一次；
+//       不走防抖/去重，只看开机那一刻的快照。
+//   - Snapshot=1（仅快照）：开机时只记录为「已连接」，不因它触发本规则；
+//       等之后真实插拔或状态变化再按正常流程判断。
+//   - Normal=2（模拟刚插入）：开机时把已连接设备当作刚插入，模拟一次到达事件，
+//       经防抖、状态复测、去重后走完整规则链路再执行（动作延迟照常生效）。
+//   - Inherit=3（未设置）：按默认 Trigger=0（开机补触发一次）处理。
+enum class StartupDevicePolicy : int {
+    Trigger = 0,   // 开机补触发一次：开机时已满足条件就直接执行一次
+    Snapshot = 1,  // 仅快照：开机不因此触发，等后续插拔再判断
+    Normal = 2,    // 模拟刚插入：模拟到达事件，走防抖/复测/去重完整链路
+    Inherit = 3,   // 未设置：默认 Trigger（开机补触发一次）
+};
+
+// 策略缺省（Inherit）等价于 Trigger（补触发一次）。
+inline StartupDevicePolicy EffectiveStartupPolicy(StartupDevicePolicy p) {
+    return p == StartupDevicePolicy::Inherit ? StartupDevicePolicy::Trigger : p;
+}
+
+// 用户为设备附加的元数据：别名与分组。持久化在配置中（device_meta），
+// 不参与设备识别；deviceId 对应 DeviceIdentity::id。group 为空表示未分组。
+// 注意：启动策略不再保存在这里（它不是设备全局属性），而是随规则条件保存，
+// 见 ConditionNode::startupPolicy。
+struct DeviceMeta {
+    std::wstring deviceId;
+    std::wstring alias;
+    std::wstring group;
+};
+
+// ---------------------------------------------------------------- 设备类型专有条件
+// 附加在「按属性匹配」条件叶子上；None 表示沿用原有「逐台匹配 + 状态」语义，旧配置完全兼容。
+enum class SpecificCondition : int {
+    None = 0,
+    NetworkLink = 1,   // 有线网卡链路：已连接 / 未连接
+    WifiSsid = 2,      // 无线网卡 SSID：连接到 / 断开指定或任意 SSID
+    DeviceCount = 3,   // 同类设备接入数量比较（显示器 / 存储 / 外设等）
+};
+
+// WiFi SSID 条件形态
+enum class WifiSsidCondition : int {
+    ConnectedTo = 0,       // 连接到指定 SSID（按 ssid 模式匹配）
+    DisconnectedFrom = 1,  // 当前未连接到指定 SSID
+    AnyConnected = 2,      // 连接到任意 SSID
+    NoneConnected = 3,     // 未连接任何 SSID（断开所有）
+};
+
+// 数量比较符
+enum class CountCompare : int {
+    Equal = 0,
+    GreaterThan = 1,
+    GreaterOrEqual = 2,
+    LessThan = 3,
+    LessOrEqual = 4,
+};
+
+// ---------------------------------------------------------------- 条件（支持嵌套）
+
+struct ConditionNode;
+
+struct ConditionGroup {
+    LogicOp logic = LogicOp::And;
+    std::vector<ConditionNode> children;
+};
+
+struct ConditionNode {
+    bool isGroup = false;
+    bool enabled = true;              // 条目级启用开关：禁用后该条件不参与求值
+    ConditionGroup group;             // isGroup == true 时有效
+
+    // ---- 形态一：按设备 ID / 分组匹配（旧版条件，完全兼容）----
+    std::wstring deviceId;            // 设备 Id 或 "group:名称"；category/type 均为 Unknown 时生效
+    ConditionState state = ConditionState::Connected;
+    // 开机时该设备 / 设备组已连接的启动策略（仅设备 Id 形态的「触发条件」叶子有效；
+    // 属性匹配叶子与排除条件不适用）。随规则条件保存（JSON: startup_policy），
+    // 不是设备全局属性：同一设备在不同规则条件里互不影响。缺省 Inherit = Trigger。
+    StartupDevicePolicy startupPolicy = StartupDevicePolicy::Inherit;
+
+    // ---- 形态二：按类别 + 属性匹配（新版条件；category 或 type 非 Unknown 即为该形态）----
+    DeviceCategory category = DeviceCategory::Unknown;   // 一级分类；Unknown = 任意
+    DeviceType type = DeviceType::Unknown;               // 二级分类；Unknown = 该类下任意
+    MatchPattern name;                // 设备名称/友好名/网卡名/别名
+    std::wstring propertyKey;         // 属性键（volume_label/ssid/drive_letter/capacity/device_id/model/ip），空 = 不匹配属性
+    MatchPattern property;            // 属性值匹配
+
+    // ---- 设备类型专有设置（仅属性匹配叶子有效；None = 完全沿用旧语义）----
+    SpecificCondition specific = SpecificCondition::None;
+    int linkConnected = 1;                          // NetworkLink: 1=链路已连接, 0=未连接
+    WifiSsidCondition wifiMode = WifiSsidCondition::ConnectedTo;
+    MatchPattern ssid;                              // WifiSsid: 指定 SSID（空 pattern 时 ConnectedTo/DisconnectedFrom 回退为 Any/None）
+    CountCompare countOp = CountCompare::GreaterThan;
+    int countValue = 1;                             // DeviceCount: 比较阈值（0..64）
+};
+
+// ---------------------------------------------------------------- 程序
+
+// 设备断开时对单个已拉起程序的处理策略（v4 起归属到每个程序，
+// 不再是规则级配置；规则级 disconnect 仅用于旧配置载入迁移）。
+struct DisconnectPolicy {
+    DisconnectAction action = DisconnectAction::KeepRunning;
+    int gracePeriodMs = 5000;
+    bool forceTerminate = false;
+    // CustomAction 预留：可指定触发的另一程序 ID 与延迟
+    std::wstring customApplicationId;
+    int customDelayMs = 0;
+};
+
+struct ApplicationConfig {
+    std::wstring id;
+    bool enabled = true;              // 条目级启用开关：禁用后规则不启动该程序
+    bool askUser = false;             // 执行前向用户询问：true 时 daemon 弹确认框
+    std::wstring name;
+    std::wstring path;                // EXE 完整路径
+    std::wstring workingDirectory;
+    std::wstring arguments;
+    InstancePolicy instancePolicy = InstancePolicy::Skip;
+    int startupDelayMs = 2000;
+    bool minimize = false;
+    bool hidden = false;
+    bool waitForProcess = false;
+    bool runAsAdmin = false;
+
+    // 从 Windows 启动项导入时的来源信息（用于展示与恢复）。
+    // sourceStartupCategoryInt == -1 表示并非从启动项导入。
+    std::wstring sourceStartupName;
+    std::wstring sourceStartupLocation;
+    int sourceStartupCategoryInt = -1;   // 对应 StartupCategory 的整数值
+    bool sourceStartupIsHKLM = false;
+
+    // 本程序自己的停止策略：设备断开时对这个程序做什么（v4 新增）。
+    DisconnectPolicy disconnect;
+};
+
+// ---------------------------------------------------------------- 服务动作
+
+// 规则对 Windows 系统服务的动作类型：无（保持不动）/ 启动 / 停止
+enum class ServiceActionKind { None = 0, Start, Stop };
+
+// 单个服务动作配置：设备插入/拔出时分别对服务做什么。
+// name 为 SCM 服务键名（唯一标识）；displayName 冗余一份便于展示与日志。
+struct ServiceActionConfig {
+    std::wstring name;
+    bool enabled = true;              // 条目级启用开关：禁用后规则不执行该服务动作
+    bool askUser = false;             // 执行前向用户询问：true 时 daemon 弹确认框
+    std::wstring displayName;
+    ServiceActionKind connectAction = ServiceActionKind::None;     // 插入时
+    ServiceActionKind disconnectAction = ServiceActionKind::None;  // 拔出时（None = 保持）
+};
+
+// ---------------------------------------------------------------- 规则执行策略
+
+// 规则级执行策略（v5）：控制「何时触发、触发多频繁、断开后是否撤销、触发次数上限」。
+// 与程序级 startupDelayMs / 停止策略正交，作用于整条规则的触发环节。
+// daysMask 位 0=周一 … 位 6=周日；0 或 0x7F 均表示每天。
+struct ExecutionPolicy {
+    int triggerDelayMs = 0;          // 条件满足后延迟确认再执行；0=立即（延迟期内条件失效则取消）
+    int cooldownMs = 0;              // 两次触发之间最小间隔；0=不限制（防设备抖动反复启停）
+    int reconnectGraceMs = 0;        // 断开后重连宽限；宽限内重连则撤销断开动作
+    int maxTriggers = 0;             // 最大触发次数；0=不限（计数仅在当前 daemon 进程内有效）
+    bool timeWindowEnabled = false;  // 是否启用时间窗（仅约束触发，不主动结束已启动程序）
+    int startMinute = 9 * 60;        // 时间窗开始（当日分钟数）
+    int endMinute = 18 * 60;         // 时间窗结束（< startMinute 表示跨午夜至次日；相等表示全天）
+    int daysMask = 0x7F;             // 适用星期掩码
+};
+
+inline int ParseHHMM(const std::wstring& s, int fallback) {
+    if (s.size() != 5 || s[2] != L':') return fallback;
+    auto digit = [](wchar_t c) { return c >= L'0' && c <= L'9' ? c - L'0' : -1; };
+    const int h = digit(s[0]), h2 = digit(s[1]), m = digit(s[3]), m2 = digit(s[4]);
+    if (h < 0 || h2 < 0 || m < 0 || m2 < 0) return fallback;
+    const int hour = h * 10 + h2, minute = m * 10 + m2;
+    if (hour > 23 || minute > 59) return fallback;
+    return hour * 60 + minute;
+}
+
+inline std::wstring FormatHHMM(int minute) {
+    minute = std::max(0, std::min(24 * 60 - 1, minute));
+    wchar_t buf[8];
+    swprintf(buf, 8, L"%02d:%02d", minute / 60, minute % 60);
+    return buf;
+}
+
+inline bool DayMatchesMask(int daysMask, int weekdayMondayZero) {
+    if (daysMask <= 0) return true;
+    return (daysMask & (1 << weekdayMondayZero)) != 0;
+}
+
+inline bool InTimeWindow(const ExecutionPolicy& p, std::time_t now) {
+    if (!p.timeWindowEnabled) return true;
+    std::tm lt{};
+    localtime_s(&lt, &now);
+    const int cur = lt.tm_hour * 60 + lt.tm_min;
+    const int today = (lt.tm_wday + 6) % 7;   // 周一=0 … 周日=6
+    if (p.startMinute == p.endMinute) return DayMatchesMask(p.daysMask, today);
+    if (p.startMinute < p.endMinute) {
+        return DayMatchesMask(p.daysMask, today) &&
+               cur >= p.startMinute && cur < p.endMinute;
+    }
+    // 跨午夜（如 22:00 → 次日 02:00）：午夜之后的时段属于「昨天」开启的窗口，
+    // 星期判定必须用昨天的掩码位，否则周一晚上的窗口无法覆盖周二凌晨。
+    if (cur >= p.startMinute) return DayMatchesMask(p.daysMask, today);
+    if (cur < p.endMinute) return DayMatchesMask(p.daysMask, (today + 6) % 7);
+    return false;
+}
+
+struct RuleConfig {
+    std::wstring id;
+    std::wstring name;
+    std::wstring description;
+    bool enabled = true;
+    int priority = 0;
+    ConditionGroup conditions;        // Include 条件（AND/OR/NOT 组合）
+    ConditionGroup exclusions;        // Exclude 条件（默认 OR 组；空组 = 无排除）。
+                                      // 最终语义：conditions 满足 且 exclusions 不满足才触发。
+    std::vector<ApplicationConfig> applications;
+    DisconnectPolicy disconnect;      // 已废弃（v4 起程序级断开策略）：仅载入旧配置时迁移到各程序
+    std::vector<ServiceActionConfig> services;   // 规则对 Windows 服务的动作（v3 新增，可空）
+    ExecutionPolicy execution;        // 规则级执行策略（v5 新增；旧配置缺省全 0 = 不限制）
+};
+
+// ---------------------------------------------------------------- 进程归属
+
+// 由 Launcher 启动的进程记录。关闭时必须同时校验 PID 与创建时间，
+// 防止 PID 复用误杀无关进程。
+struct OwnedProcess {
+    std::wstring ruleId;
+    std::wstring applicationId;
+    DWORD pid = 0;
+    FILETIME creationTime{};
+    std::wstring executablePath;
+    TimePoint launchTime{};
+};
+
+// ---------------------------------------------------------------- 配置
+
+struct Settings {
+    bool startWithWindows = false;
+    bool minimizeToTrayOnStart = false;
+    bool minimizeToTrayOnClose = true;
+    std::wstring theme = L"system";   // light / dark / system
+    bool enableLogging = false;       // 默认关闭日志，避免磁盘占用
+    int logLevel = 2;                 // 0=Error 1=Warning 2=Info 3=Debug
+    int logRetentionDays = 1;         // 默认只保留 1 天日志
+    int logMaxFileSizeKb = 1024;      // 单个日志文件上限（KB），0=不限；超限自动滚动到 -001/-002...
+    std::wstring logDirectory;        // 为空表示程序目录下 logs
+    int usbDebounceMs = 500;
+    int bluetoothDebounceMs = 1500;
+    int displayDebounceMs = 1500;
+    int pnpDebounceMs = 500;
+    int networkDebounceMs = 1000;     // 网络/SSID 状态防抖（SSID 变化需连续两次轮询一致）
+    int stateStableCount = 2;
+    int duplicateSuppressMs = 2000;
+};
+
+struct Config {
+    // v2：规则新增 exclusions（排除条件组）、条件支持类别/属性匹配、设备带属性快照。
+    // v1 配置可无损读取（旧条件退化为按设备 ID 匹配，exclusions 为空组）。
+    int version = 2;
+    Settings settings;
+    std::vector<RuleConfig> rules;
+    std::vector<DeviceMeta> deviceMetas;   // 别名/分组；旧配置缺失即为空
+};
+
+/// <summary>配置导入预览：只读对比导入文件与当前配置的差异，供用户确认后再覆盖。</summary>
+struct ConfigPreview {
+    int version = 0;
+    int currentRuleCount = 0;
+    int importedRuleCount = 0;
+    int currentMetaCount = 0;
+    int importedMetaCount = 0;
+    int addedRules = 0;
+    int removedRules = 0;
+    int changedRules = 0;
+    int changedSettings = 0;
+    std::vector<std::wstring> ruleChanges;     // 人可读的规则差异行（新增/删除/修改）
+    std::vector<std::wstring> settingChanges;  // 人可读的设置差异行（字段名: 旧值 -> 新值）
+    std::vector<std::wstring> warnings;        // 迁移/兼容提示（如非法正则降级）
+};
+
+/// <summary>配置文件校验结果（config.validate）。</summary>
+struct ConfigValidation {
+    bool valid = false;
+    int version = 0;
+    int ruleCount = 0;
+    int metaCount = 0;
+    std::vector<std::wstring> errors;
+    std::vector<std::wstring> warnings;
+};
+
+// ---------------------------------------------------------------- 启动策略解析
+// 启动策略绑定在规则的具体设备 / 设备组条件上（ConditionNode::startupPolicy），
+// 不是设备的全局属性：同一台设备在不同规则条件里可以设置不同的启动策略。
+// 对一条规则中的设备（deviceId），开机时生效的策略按下面顺序求出：
+//   1. 条件树里设备 Id 条件叶子（device == 该设备）自身设置的策略
+//   2. 设备未单独设置时：设备所属分组（DeviceMeta::group）对应的 group:分组名
+//      条件叶子设置的策略
+//   3. 都未设置 → 内置默认 Trigger（补触发一次）
+// 属性匹配叶子（category/type）不绑定具体设备，不承载策略，按默认 Trigger 处理。
+
+// 查找条件树里指定 target（设备 Id 或 "group:分组名"）的显式策略；没有返回 Inherit。
+inline StartupDevicePolicy ConditionStartupPolicyFor(const ConditionGroup& g,
+                                                     const std::wstring& target) {
+    for (const auto& n : g.children) {
+        // 禁用组整体不参与求值，也不应贡献启动策略（与 CollectConditionStartupPolicies 口径一致）
+        if (!n.enabled) continue;
+        if (n.isGroup) {
+            const auto p = ConditionStartupPolicyFor(n.group, target);
+            if (p != StartupDevicePolicy::Inherit) return p;
+            continue;
+        }
+        if (n.deviceId.empty()) continue;
+        if (n.deviceId == target && n.startupPolicy != StartupDevicePolicy::Inherit) {
+            return n.startupPolicy;
+        }
+    }
+    return StartupDevicePolicy::Inherit;
+}
+
+// 收集条件树里所有设备 Id 形态叶子（启用）-> (target, 策略)。
+// 属性匹配叶子与嵌套组内叶子递归展开；禁用叶子不参与。
+inline void CollectConditionStartupPolicies(const ConditionGroup& g,
+                                            std::vector<std::pair<std::wstring, StartupDevicePolicy>>& out) {
+    for (const auto& n : g.children) {
+        if (!n.enabled) continue;
+        if (n.isGroup) { CollectConditionStartupPolicies(n.group, out); continue; }
+        if (!n.deviceId.empty() && n.startupPolicy != StartupDevicePolicy::Inherit) {
+            out.emplace_back(n.deviceId, n.startupPolicy);
+        }
+    }
+}
+
+// 在 metas 里查设备所属分组（无分组返回空串）。
+inline std::wstring DeviceGroupOf(const std::vector<DeviceMeta>& metas, const std::wstring& deviceId) {
+    for (const auto& m : metas) {
+        if (m.deviceId == deviceId) return m.group;
+    }
+    return {};
+}
+
+// 按规则条件解析指定设备（deviceId）在开机时生效的策略：设备条件 > 所在分组的条件 > Trigger。
+inline StartupDevicePolicy ResolveStartupPolicyForRule(const RuleConfig& rule,
+                                                       const std::wstring& deviceId,
+                                                       const std::vector<DeviceMeta>& metas) {
+    StartupDevicePolicy p = ConditionStartupPolicyFor(rule.conditions, deviceId);
+    if (p == StartupDevicePolicy::Inherit) {
+        const std::wstring group = DeviceGroupOf(metas, deviceId);
+        if (!group.empty()) {
+            p = ConditionStartupPolicyFor(rule.conditions, L"group:" + group);
+        }
+    }
+    if (p == StartupDevicePolicy::Inherit) p = StartupDevicePolicy::Trigger;
+    return p;
+}
+
+// ---------------------------------------------------------------- 试运行（dry-run）
+// 试运行只读设备快照与进程状态，不启动/关闭任何程序；
+// 下面结构既是引擎输出，也是 IPC rule.dry_run 的 JSON 映射源。
+
+enum class PlannedAction {
+    Launch = 0,          // 将启动
+    SkipAlreadyRunning,  // 已在运行，按策略跳过
+    ActivateExisting,    // 已在运行，激活已有窗口
+    SingleInstanceSkip,  // 已有本程序管理的实例
+    AskUser,             // 需询问用户（试运行不弹窗）
+    MissingPath,         // 未配置路径，无法启动
+};
+
+/// <summary>单个条件节点的求值结果（含子节点，用于条件解释）。</summary>
+struct ConditionEval {
+    bool met = false;
+    bool isGroup = false;
+    LogicOp logic = LogicOp::And;     // isGroup 时有效
+    std::wstring target;              // 设备 Id 或 "group:名称"
+    ConditionState state = ConditionState::Connected;
+    std::wstring detail;              // 人可读解释（中文）
+    std::vector<ConditionEval> children;
+};
+
+/// <summary>单个程序在本次试运行中的计划动作。</summary>
+struct ActionPlan {
+    std::wstring appName;
+    std::wstring path;
+    int delayMs = 0;
+    PlannedAction action = PlannedAction::Launch;
+    std::wstring reason;              // 人可读解释（中文）
+};
+
+/// <summary>单条规则的试运行结果。</summary>
+struct RulePlan {
+    std::wstring id;
+    std::wstring name;
+    bool enabled = true;
+    bool matched = false;             // 条件是否成立（与 enabled 无关）
+    ConditionEval conditions;
+    ConditionEval exclusions;         // 排除条件求值结果（空组显示「无排除」）
+    int delayMs = 0;                  // 取所有程序 startupDelayMs 的最大值
+    std::vector<ActionPlan> actions;
+    std::vector<std::wstring> serviceSummary;  // 服务动作摘要（每行一条，人可读）
+    std::wstring disconnectSummary;   // 条件失效时的处置摘要
+    std::wstring executionSummary;    // 规则执行策略摘要（试运行只读展示）
+};
+
+/// <summary>试运行所需的只读上下文；由调用方注入，便于单元测试。</summary>
+struct DryRunContext {
+    std::vector<DeviceInfo> devices;
+    std::vector<DeviceMeta> metas;
+    // 程序路径 -> 进程 Id（0 表示未运行）。 daemon 侧由 ProcessDetector 填充。
+    std::unordered_map<std::wstring, uint32_t> running;
+    // 由 Launcher 管理的进程（用于 SingleInstance 判定）。
+    std::vector<OwnedProcess> owned;
+};
+
+// ---------------------------------------------------------------- 日志/启动项
+
+struct LogEntry {
+    TimePoint time{};
+    EventType type = EventType::Info;
+    int level = 2;
+    std::wstring device;
+    std::wstring rule;
+    std::wstring action;
+    std::wstring result;
+};
+
+enum class StartupCategory {
+    OwnAutostart = 0,     // Launcher 自身自启动
+    RegistryRun,          // HKCU/HKLM Run
+    StartupFolder,        // 开始菜单启动文件夹
+    ScheduledTask,        // 任务计划程序
+    Migrated              // 已被转移到设备关联（原始项已禁用）
+};
+
+struct StartupItem {
+    std::wstring name;
+    std::wstring command;
+    std::wstring location;            // 注册表路径 / 文件夹 / 任务名
+    StartupCategory category = StartupCategory::RegistryRun;
+    bool enabled = true;
+    bool isHKLM = false;
+    std::wstring associatedRuleId;    // 转移后关联的规则
+};
+
+} // namespace hl

@@ -1,0 +1,492 @@
+// PlugOrbit - C# 侧数据模型
+// 与 daemon（C++，src/common/Types.h）通过 IPC JSON 镜像同步；
+// 字段名与 C++ 版保持一一对应，序列化层按小驼峰约定。
+
+namespace PlugOrbit.Models;
+
+// ---------------------------------------------------------------- 枚举
+
+/// <summary>一级设备分类（与 C++ DeviceCategory 一一对应）。</summary>
+public enum DeviceCategory { Unknown = 0, Network, Storage, Display, Peripheral }
+
+/// <summary>二级设备分类。0-4 为原有取值，5 起为扩展分类。</summary>
+public enum DeviceType { Unknown = 0, Usb, Bluetooth, Display, Pnp,
+    WiredNetwork = 5, WirelessNetwork = 6,
+    UsbFlashDrive = 7, PortableHardDrive = 8, SdCard = 9, Volume = 10,
+    Mouse = 11, Keyboard = 12, Camera = 13, Microphone = 14 }
+
+/// <summary>文本匹配模式：包含（默认）/ 精确 / 通配符 / 正则。</summary>
+public enum MatchMode { Contains = 0, Exact, Wildcard, Regex }
+
+public enum DeviceState { Unknown = 0, Connected, Disconnected, Disabled }
+
+public enum ConditionState
+{
+    Connected = 0,
+    Disconnected,
+    AllConnected,
+    AnyConnected,
+    AllDisconnected,
+    Disabled,
+}
+
+/// <summary>设备类型专有条件（附加在属性匹配叶子上；None = 沿用原有逐台状态语义）。</summary>
+public enum SpecificCondition
+{
+    None = 0,
+    NetworkLink = 1,   // 有线网卡链路：已连接 / 未连接
+    WifiSsid = 2,      // 无线网卡 SSID：连接到 / 断开指定或任意 SSID
+    DeviceCount = 3,   // 同类设备接入数量比较
+}
+
+public enum WifiSsidCondition
+{
+    ConnectedTo = 0,
+    DisconnectedFrom = 1,
+    AnyConnected = 2,
+    NoneConnected = 3,
+}
+
+public enum CountCompare
+{
+    Equal = 0,
+    GreaterThan = 1,
+    GreaterOrEqual = 2,
+    LessThan = 3,
+    LessOrEqual = 4,
+}
+
+public enum LogicOp { And = 0, Or, Not }
+
+public enum InstancePolicy { Skip = 0, Activate, NewInstance, SingleInstance, Ask }
+
+public enum DisconnectAction { KeepRunning = 0, CloseApplication, NoAction, CustomAction }
+
+public enum RuleStatus
+{
+    Disabled = 0,
+    Waiting,
+    Matched,
+    Delaying,
+    Executing,
+    Active,
+    Error,
+}
+
+public enum EventType
+{
+    Info = 0,
+    DeviceArrival,
+    DeviceRemove,
+    BluetoothConnected,
+    BluetoothDisconnected,
+    DisplayChanged,
+    PnpArrival,
+    PnpRemove,
+    RuleTriggered,
+    RuleUnmatched,
+    AppLaunched,
+    AppLaunchFailed,
+    AppClosed,
+    Warning,
+    Error,
+    // ---- 扩展事件（与 C++ Types.h 追加段一致）----
+    VolumeMounted = 15,
+    VolumeUnmounted,
+    NetworkConnected,
+    NetworkDisconnected,
+    SsidChanged,
+    DeviceEnabled,
+    DeviceDisabled,
+}
+
+// ---------------------------------------------------------------- 设备
+
+/// <summary>设备的完整识别信息。physicalId 相同即同一物理设备（去重依据）。</summary>
+public class DeviceIdentity
+{
+    public string Id { get; set; } = "";
+    public string PhysicalId { get; set; } = "";
+    public string InstanceId { get; set; } = "";
+    public string HardwareId { get; set; } = "";
+    public string InterfacePath { get; set; } = "";
+    public string FriendlyName { get; set; } = "";
+    public string Serial { get; set; } = "";
+    public ushort Vid { get; set; }
+    public ushort Pid { get; set; }
+    public DeviceType Type { get; set; } = DeviceType.Unknown;
+    public string Description { get; set; } = "";
+}
+
+public class DeviceInfo
+{
+    public DeviceIdentity Identity { get; set; } = new();
+    public DeviceState State { get; set; } = DeviceState.Unknown;
+    public bool Ignored { get; set; }
+    public DateTime LastSeen { get; set; }
+    public int StableCount { get; set; }
+
+    /// <summary>类别属性快照：volume_label / drive_letter / ssid / capacity_text 等。</summary>
+    public Dictionary<string, string> Attributes { get; set; } = new();
+}
+
+public class DeviceEvent
+{
+    public EventType Type { get; set; } = EventType.Info;
+    public string DeviceId { get; set; } = "";
+    public string PhysicalId { get; set; } = "";
+    public DeviceType DeviceType { get; set; } = DeviceType.Unknown;
+    public bool Connected { get; set; }
+    public DateTime Timestamp { get; set; }
+}
+
+// ---------------------------------------------------------------- 条件（支持嵌套）
+
+public class ConditionGroup
+{
+    public LogicOp Logic { get; set; } = LogicOp.And;
+    public List<ConditionNode> Children { get; set; } = new();
+}
+
+/// <summary>文本匹配模式 + 模式串（空 pattern = 匹配任意）。</summary>
+public class MatchPattern
+{
+    public MatchMode Mode { get; set; } = MatchMode.Contains;
+    public string Pattern { get; set; } = "";
+
+    public MatchPattern() { }
+    public MatchPattern(MatchMode mode, string pattern) { Mode = mode; Pattern = pattern; }
+
+    public bool IsEmpty => string.IsNullOrEmpty(Pattern);
+
+    /// <summary>人可读的匹配描述（条件列表展示用），如「卷标 含 BACKUP」。</summary>
+    public string Describe(string label) => IsEmpty ? ""
+        : Mode switch
+        {
+            MatchMode.Exact => $"{label}={Pattern}",
+            MatchMode.Wildcard => $"{label} 通配 {Pattern}",
+            MatchMode.Regex => $"{label} 正则 {Pattern}",
+            _ => $"{label} 含 {Pattern}",
+        };
+}
+
+public class ConditionNode
+{
+    public bool IsGroup { get; set; }
+    /// <summary>条目级启用开关：禁用后该条件不参与求值，随规则一起保存。</summary>
+    public bool Enabled { get; set; } = true;
+    public ConditionGroup Group { get; set; } = new();
+
+    // ---- 形态一：按设备 ID / 分组（旧版兼容）----
+    public string DeviceId { get; set; } = "";
+    public ConditionState State { get; set; } = ConditionState.Connected;
+    /// <summary>开机时该设备 / 设备组已连接的启动策略（随条件保存，不是设备全局属性）：
+    /// 0=开机补触发一次 1=仅快照（不触发） 2=模拟刚插入（走完整链路） 3=未设置（默认按开机补触发一次）。
+    /// 仅设备 Id / 分组条件的「触发条件」叶子有效；属性匹配叶子与排除条件不适用。</summary>
+    public int StartupPolicy { get; set; } = 3;
+
+    // ---- 形态二：按类别 + 属性匹配（category/type 非 Unknown 即为该形态）----
+    public DeviceCategory Category { get; set; } = DeviceCategory.Unknown;
+    public DeviceType Type { get; set; } = DeviceType.Unknown;
+    public MatchPattern Name { get; set; } = new();
+    public string PropertyKey { get; set; } = "";
+    public MatchPattern Property { get; set; } = new();
+
+    // ---- 设备类型专有设置（仅属性匹配叶子有效）----
+    public SpecificCondition Specific { get; set; } = SpecificCondition.None;
+    public int LinkConnected { get; set; } = 1;
+    public WifiSsidCondition WifiMode { get; set; } = WifiSsidCondition.ConnectedTo;
+    public MatchPattern Ssid { get; set; } = new();
+    public CountCompare CountOp { get; set; } = CountCompare.GreaterThan;
+    public int CountValue { get; set; } = 1;
+
+    /// <summary>是否为属性匹配形态。</summary>
+    public bool IsAttribute =>
+        string.IsNullOrEmpty(DeviceId) &&
+        (Category != DeviceCategory.Unknown || Type != DeviceType.Unknown);
+}
+
+// ---------------------------------------------------------------- 程序
+
+public class ApplicationConfig
+{
+    public string Id { get; set; } = "";
+    /// <summary>条目级启用开关：禁用后规则不启动此程序，随规则一起保存。</summary>
+    public bool Enabled { get; set; } = true;
+    /// <summary>运行状态快照（由 application.get_list 填充；规则 JSON 不承载此字段）。</summary>
+    public bool Running { get; set; }
+    /// <summary>运行中进程的 PID（仅受管进程有值，来自 application.get_list）。</summary>
+    public int Pid { get; set; }
+    /// <summary>运行中的进程是否由 Launcher 启动（受管）。</summary>
+    public bool Managed { get; set; }
+    public bool AskUser { get; set; }
+    public string Name { get; set; } = "";
+    public string Path { get; set; } = "";
+    public string WorkingDirectory { get; set; } = "";
+    public string Arguments { get; set; } = "";
+    public InstancePolicy InstancePolicy { get; set; } = InstancePolicy.Skip;
+    public int StartupDelayMs { get; set; } = 2000;
+    public bool Minimize { get; set; }
+    public bool Hidden { get; set; }
+    public bool WaitForProcess { get; set; }
+    public bool RunAsAdmin { get; set; }
+
+    // 从 Windows 启动项导入时的来源信息；SourceStartupCategoryInt == -1 表示非导入
+    public string SourceStartupName { get; set; } = "";
+    public string SourceStartupLocation { get; set; } = "";
+    public int SourceStartupCategoryInt { get; set; } = -1;
+    public bool SourceStartupIsHklm { get; set; }
+
+    /// <summary>本程序自己的停止策略：设备断开时对这个程序做什么（v4 起程序级，不再用规则级）。</summary>
+    public DisconnectPolicy Disconnect { get; set; } = new();
+}
+
+public class DisconnectPolicy
+{
+    public DisconnectAction Action { get; set; } = DisconnectAction.KeepRunning;
+    public int GracePeriodMs { get; set; } = 5000;
+    public bool ForceTerminate { get; set; }
+    public string CustomApplicationId { get; set; } = "";
+    public int CustomDelayMs { get; set; }
+}
+
+public class ExecutionPolicy
+{
+    public int TriggerDelayMs { get; set; }
+    public int CooldownMs { get; set; }
+    public int ReconnectGraceMs { get; set; }
+    public int MaxTriggers { get; set; }
+    public bool TimeWindowEnabled { get; set; }
+    public string TimeWindowStart { get; set; } = "09:00";
+    public string TimeWindowEnd { get; set; } = "18:00";
+    public int DaysMask { get; set; } = 0x7F;
+}
+
+public class RuleConfig
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    public int Priority { get; set; }
+    public ConditionGroup Conditions { get; set; } = new();
+
+    /// <summary>Exclude 条件组（daemon 侧默认 OR 组；最终语义：Include 满足且 Exclude 不命中）。</summary>
+    public ConditionGroup Exclusions { get; set; } = new();
+
+    public List<ApplicationConfig> Applications { get; set; } = new();
+
+    /// <summary>已废弃（v4 起程序级断开策略）：仅解析旧配置时用于向各程序迁移。</summary>
+    public DisconnectPolicy Disconnect { get; set; } = new();
+    public List<ServiceActionConfig> Services { get; set; } = new();
+
+    /// <summary>规则级执行策略（v5 新增；旧配置缺省全 0 = 不限制）。</summary>
+    public ExecutionPolicy Execution { get; set; } = new();
+}
+
+// ---------------------------------------------------------------- 服务动作
+
+/// <summary>规则对 Windows 系统服务的动作类型：无（保持）/ 启动 / 停止。</summary>
+public enum ServiceActionKind { None = 0, Start, Stop }
+
+/// <summary>
+/// 单个服务动作配置：设备插入/拔出时分别对服务做什么。
+/// Name 为 SCM 服务键名；DisplayName 冗余一份便于展示与日志。
+/// </summary>
+public class ServiceActionConfig
+{
+    public string Name { get; set; } = "";
+    /// <summary>条目级启用开关：禁用后规则不执行此服务动作，随规则一起保存。</summary>
+    public bool Enabled { get; set; } = true;
+    public bool AskUser { get; set; }
+    public string DisplayName { get; set; } = "";
+    public ServiceActionKind ConnectAction { get; set; } = ServiceActionKind.None;
+    public ServiceActionKind DisconnectAction { get; set; } = ServiceActionKind.None;
+}
+
+/// <summary>Windows 系统服务（service.get_list 返回，用于服务选择与状态展示）。</summary>
+public class WinServiceInfo
+{
+    public string Name { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    /// <summary>1 stopped / 2 start_pending / 3 stop_pending / 4 running / 7 paused。</summary>
+    public int State { get; set; }
+    /// <summary>2 自动 / 3 手动 / 4 已禁用。</summary>
+    public int StartType { get; set; }
+
+    public bool Running => State is 2 or 4 or 5;
+
+    /// <summary>状态中文文案（服务候选列表模板用，与编辑器状态栏文案一致）。</summary>
+    public string RunningToText => State switch
+    {
+        1 => "已停止", 2 => "启动中", 3 => "停止中", 4 => "运行中",
+        5 => "恢复中", 6 => "暂停中", 7 => "已暂停", _ => "状态未知",
+    };
+}
+
+/// <summary>单条服务控制指令的执行结果（service.control）。</summary>
+public class ServiceControlResult
+{
+    public bool Ok { get; set; }
+    public bool Elevated { get; set; }
+    public string Detail { get; set; } = "";
+}
+
+// ---------------------------------------------------------------- 设备分组 / 试运行
+
+/// <summary>用户为设备附加的别名与分组（与 C++ DeviceMeta 一一对应）。
+/// 启动策略不保存在这里：它随自动化规则的条件保存（ConditionNode.StartupPolicy）。</summary>
+public class DeviceMeta
+{
+    public string DeviceId { get; set; } = "";
+    public string Alias { get; set; } = "";
+    public string Group { get; set; } = "";
+}
+
+/// <summary>试运行中单个条件节点的求值结果（含子节点）。</summary>
+public class DryRunCondition
+{
+    public bool Met { get; set; }
+    public bool IsGroup { get; set; }
+    public string Logic { get; set; } = "";
+    public string Target { get; set; } = "";
+    public ConditionState State { get; set; }
+    public string Detail { get; set; } = "";
+    public List<DryRunCondition> Children { get; set; } = new();
+}
+
+/// <summary>试运行中单个程序的计划动作。</summary>
+public class DryRunAction
+{
+    public string AppName { get; set; } = "";
+    public string Path { get; set; } = "";
+    public int DelayMs { get; set; }
+    public int Action { get; set; }
+    public string ActionText { get; set; } = "";
+    public string Reason { get; set; } = "";
+}
+
+/// <summary>单条规则的试运行报告。</summary>
+public class DryRunRule
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool Enabled { get; set; }
+    public bool Matched { get; set; }
+    public DryRunCondition Conditions { get; set; } = new();
+    public DryRunCondition Exclusions { get; set; } = new();
+    public int DelayMs { get; set; }
+    public List<DryRunAction> Actions { get; set; } = new();
+    /// <summary>服务动作摘要（每行一条，人可读）。</summary>
+    public List<string> Services { get; set; } = new();
+    public string DisconnectSummary { get; set; } = "";
+    /// <summary>规则级执行策略摘要（试运行只读展示）。</summary>
+    public string ExecutionSummary { get; set; } = "";
+
+    // ---- 以下字段仅由 rule.diagnose 提供（试运行 rule.dry_run 不带，保持默认）----
+    /// <summary>引擎实时运行状态（含最近一次执行结果）。</summary>
+    public RuleRuntime? Runtime { get; set; }
+    /// <summary>该规则最近的相关日志（旧→新）。</summary>
+    public List<LogEntry> RecentLogs { get; set; } = new();
+    /// <summary>一句话诊断：为什么触发/未触发，以及最近一次失败原因。</summary>
+    public string Diagnosis { get; set; } = "";
+}
+
+/// <summary>规则引擎运行时状态（诊断面板用，对应 daemon StateManager）。</summary>
+public class RuleRuntime
+{
+    public int Status { get; set; }
+    public string StatusText { get; set; } = "";
+    public bool LastResultSuccess { get; set; }
+    public string LastResultMessage { get; set; } = "";
+    public double LastExecutedMs { get; set; }
+    public int ExecuteCount { get; set; }
+}
+
+/// <summary>配置导入预览（只读差异摘要，确认后才覆盖）。</summary>
+public class ConfigPreview
+{
+    public int Version { get; set; }
+    public int CurrentRuleCount { get; set; }
+    public int ImportedRuleCount { get; set; }
+    public int CurrentMetaCount { get; set; }
+    public int ImportedMetaCount { get; set; }
+    public int AddedRules { get; set; }
+    public int RemovedRules { get; set; }
+    public int ChangedRules { get; set; }
+    public int ChangedSettings { get; set; }
+    public List<string> RuleChanges { get; set; } = new();
+    public List<string> SettingChanges { get; set; } = new();
+    public List<string> Warnings { get; set; } = new();
+}
+
+/// <summary>配置文件校验结果（config.validate）。</summary>
+public class ConfigValidation
+{
+    public bool Valid { get; set; }
+    public int Version { get; set; }
+    public int RuleCount { get; set; }
+    public int DeviceMetaCount { get; set; }
+    public List<string> Errors { get; set; } = new();
+    public List<string> Warnings { get; set; } = new();
+}
+
+// ---------------------------------------------------------------- 启动项导入
+
+/// <summary>Windows 启动项（注册表 Run 键、启动文件夹 .lnk 或 MSIX 应用 StartupTask）。</summary>
+public class StartupItemInfo
+{
+    /// <summary>原始条目名（注册表值名或 lnk 文件名，不含扩展名）。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>命令行（注册表值数据）或 .lnk 完整路径。</summary>
+    public string Command { get; set; } = "";
+
+    /// <summary>来源位置描述（如 HKCU\...\Run 或「启动文件夹」）。</summary>
+    public string Location { get; set; } = "";
+
+    /// <summary>是否位于 HKLM（恢复时需要管理员权限）。</summary>
+    public bool IsHklm { get; set; }
+
+    /// <summary>来源分类：0=HKCU Run，1=HKLM Run，2=用户启动文件夹，3=公共启动文件夹，4=MSIX 应用 StartupTask。</summary>
+    public int Category { get; set; }
+
+    /// <summary>当前是否启用（由 Windows StartupApproved 标记 / StartupTask 状态判定，与任务管理器「启动」页一致）。</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>MSIX StartupTask 无法由 Win32 程序代管禁用，需提示用户到「设置 → 应用 → 启动」手动关闭。</summary>
+    public bool RequiresManualDisable { get; set; }
+}
+
+// ---------------------------------------------------------------- 配置 / 日志
+
+public class Settings
+{
+    public bool StartWithWindows { get; set; }
+    public bool MinimizeToTrayOnStart { get; set; }
+    public bool MinimizeToTrayOnClose { get; set; } = true;
+    public string Theme { get; set; } = "system";   // light / dark / system
+    public bool EnableLogging { get; set; } = false; // 默认关闭日志，避免磁盘占用
+    public int LogLevel { get; set; } = 2;          // 0=Error 1=Warning 2=Info 3=Debug
+    public int LogRetentionDays { get; set; } = 1;   // 默认只保留1天日志
+    public int LogMaxFileSizeKb { get; set; } = 1024; // 单文件上限 KB，0=不限
+    public string LogDirectory { get; set; } = "";
+    public int UsbDebounceMs { get; set; } = 500;
+    public int BluetoothDebounceMs { get; set; } = 1500;
+    public int DisplayDebounceMs { get; set; } = 1500;
+    public int PnpDebounceMs { get; set; } = 500;
+    public int NetworkDebounceMs { get; set; } = 1000;
+    public int StateStableCount { get; set; } = 2;
+    public int DuplicateSuppressMs { get; set; } = 2000;
+}
+
+public class LogEntry
+{
+    public DateTime Time { get; set; }
+    public EventType Type { get; set; } = EventType.Info;
+    public int Level { get; set; } = 2;
+    public string Device { get; set; } = "";
+    public string Rule { get; set; } = "";
+    public string Action { get; set; } = "";
+    public string Result { get; set; } = "";
+}

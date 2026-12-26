@@ -1,0 +1,113 @@
+// MSIX 打包应用启动路径的纯逻辑测试（不真启动应用，只测判定与解析）。
+#include "TestCommon.h"
+#include "ProcessLauncher.h"
+#include "Utils.h"
+#include <windows.h>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+namespace fs = std::filesystem;
+using namespace hl;
+
+// WindowsApps 路径判定：必须放行受保护目录，同时不影响普通路径。
+TTEST(msix_path_detection) {
+    EXPECT(ProcessLauncher::IsMsixPackagedPath(
+        L"C:\\Program Files\\WindowsApps\\Pkg_123\\app\\App.exe"));
+    EXPECT(ProcessLauncher::IsMsixPackagedPath(
+        L"c:\\program files\\windowsapps\\pkg_123\\app\\app.exe"));   // 大小写不敏感
+    EXPECT(!ProcessLauncher::IsMsixPackagedPath(
+        L"C:\\Program Files\\SomeApp\\app.exe"));
+    EXPECT(!ProcessLauncher::IsMsixPackagedPath(L""));
+    EXPECT(!ProcessLauncher::IsMsixPackagedPath(L"WindowsApps\\pkg\\a.exe"));  // 无前导反斜杠，不是完整路径
+    return true;
+}
+
+// 从 AppxManifest.xml 推导 AUMID：{PackageFamilyName}!{Application Id}。
+// 面向两种常见清单写法（属性顺序不同、单/双 Application 节点）都验证。
+TTEST(msix_aumid_derivation) {
+    const std::wstring tmp = utils::GetModuleDir() + L"\\_msix_test_" +
+                             std::to_wstring(GetCurrentProcessId());
+    const std::wstring pkgDir = tmp + L"\\WindowsApps\\Fake.Pkg_abc123\\app";
+    fs::create_directories(pkgDir);
+
+    auto writeManifest = [&](const std::string& body) {
+        std::ofstream ofs(utils::WideToUtf8(tmp + L"\\WindowsApps\\Fake.Pkg_abc123\\AppxManifest.xml"),
+                          std::ios::binary | std::ios::trunc);
+        ofs << body;
+    };
+
+    // 1) 标准写法：Id 紧跟 <Application
+    writeManifest(
+        "<?xml version=\"1.0\"?><Package><Applications>"
+        "<Application Id=\"MyApp\" Executable=\"app\\Fake.exe\" EntryPoint=\"Windows.FullTrustApplication\">"
+        "</Application></Applications></Package>");
+    EXPECT(ProcessLauncher::ResolveMsixAumid(pkgDir + L"\\Fake.exe") ==
+           L"Fake.Pkg_abc123!MyApp");
+
+    // 2) 属性顺序颠倒（Executable 在 Id 之前），且存在 Applications 容器干扰
+    writeManifest(
+        "<?xml version=\"1.0\"?><Package><Applications>"
+        "<Application Executable=\"app\\Fake.exe\" EntryPoint=\"Windows.FullTrustApplication\" Id=\"SecondId\">"
+        "</Application></Applications></Package>");
+    EXPECT(ProcessLauncher::ResolveMsixAumid(pkgDir + L"\\Fake.exe") ==
+           L"Fake.Pkg_abc123!SecondId");
+
+    // 2b) WindowsApps 真实目录名是「包全名」PackageFullName：
+    //     <Name>_<Version>_<Arch>__<PublisherId>，必须折算成包族名 <Name>_<PublisherId>。
+    //     直接拿全名当族名会拼出非法 AUMID（ActivateApplication 返回 E_INVALIDARG）。
+    const std::wstring fullName = L"Fake.Pkg_1.2.3.0_x64__abc123";
+    const std::wstring fullPkgDir = tmp + L"\\WindowsApps\\" + fullName + L"\\app";
+    fs::create_directories(fullPkgDir);
+    {
+        std::ofstream ofs(utils::WideToUtf8(tmp + L"\\WindowsApps\\" + fullName + L"\\AppxManifest.xml"),
+                          std::ios::binary | std::ios::trunc);
+        ofs << "<?xml version=\"1.0\"?><Package><Applications>"
+               "<Application Id=\"MyApp\" Executable=\"app\\Fake.exe\"></Application>"
+               "</Applications></Package>";
+    }
+    EXPECT(ProcessLauncher::ResolveMsixAumid(fullPkgDir + L"\\Fake.exe") ==
+           L"Fake.Pkg_abc123!MyApp");
+
+    // 3) 清单缺失：返回空串而不是崩溃
+    fs::remove(tmp + L"\\WindowsApps\\Fake.Pkg_abc123\\AppxManifest.xml");
+    EXPECT(ProcessLauncher::ResolveMsixAumid(pkgDir + L"\\Fake.exe").empty());
+
+    // 4) 非 WindowsApps 路径：直接返回空串（不走激活分支）
+    EXPECT(ProcessLauncher::ResolveMsixAumid(L"C:\\Windows\\System32\\notepad.exe").empty());
+
+    // 5) exe 存在性判定：不存在的路径 launch 必须给出明确错误而不是尝试激活
+    ApplicationConfig app;
+    app.name = L"不存在";
+    app.path = tmp + L"\\WindowsApps\\Fake.Pkg_abc123\\nope.exe";
+    LaunchResult r = ProcessLauncher::launch(app);
+    EXPECT(!r.success);
+    EXPECT(r.error.find(L"EXE not found") != std::wstring::npos);
+
+    // 6) MSIX 路径 + runAsAdmin：明确拒绝（WindowsApps 应用不支持直接提权启动）
+    { std::ofstream touch(utils::WideToUtf8(pkgDir + L"\\Fake.exe"), std::ios::binary); touch << "x"; }
+    app.path = pkgDir + L"\\Fake.exe";
+    app.runAsAdmin = true;
+    LaunchResult ri = ProcessLauncher::launch(app);
+    EXPECT(!ri.success);
+    EXPECT(ri.error.find(L"MSIX apps cannot be launched elevated") != std::wstring::npos);
+
+    std::error_code ec;
+    fs::remove_all(tmp, ec);
+    return true;
+}
+
+// 提权启动经 ShellExecuteExW(runas)：lpParameters 只能含参数，不能重复拼入 EXE 路径。
+TTEST(elevated_params_exclude_exe_path) {
+    ApplicationConfig a;
+    a.path = L"C:\\Program Files\\Demo\\demo.exe";
+    a.arguments = L"--foo \"bar baz\"";
+    const std::wstring p = ProcessLauncher::BuildElevatedParameters(a);
+    EXPECT(p == L"--foo \"bar baz\"");
+    EXPECT(p.find(L"demo.exe") == std::wstring::npos);
+    a.arguments.clear();
+    EXPECT(ProcessLauncher::BuildElevatedParameters(a).empty());
+    return true;
+}
+
+void registerLauncherTests() {}

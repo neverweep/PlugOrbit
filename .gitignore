@@ -1,0 +1,73 @@
+# ============================================================
+# PlugOrbit — Visual Studio / CMake / .NET / WinUI 3
+# ============================================================
+
+# --- 构建输出与缓存 ---
+/bin/
+/obj/
+/build/
+/build-vs/
+/build-ui/
+/release/
+/artifacts/
+/packages-cache/
+/CMakeFiles/
+/CMakeCache.txt
+/CMakeUserPresets.json
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.tlog
+*.lastbuildstate
+*.recipe
+*.ipch
+*.sdf
+*.VC.db
+*.VC.opendb
+*.aps
+*.nupkg
+*.snupkg
+
+# --- 编译日志与临时文件 ---
+*.log
+*.pid
+*.tmp
+*.bak
+*.bak.[0-9]
+*.old
+*.orig
+*.swp
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# --- 用户运行配置与日志（模板 rules.default.json 保留入库） ---
+/config/rules.json
+/config/rules.json.bak*
+/logs/
+*.sqlite
+*.db-wal
+
+# --- IDE 与编辑器 ---
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.rsuser
+
+# --- 临时探针、截图与 Python 缓存 ---
+/_scratch_probe/
+__pycache__/
+*.py[cod]
+*.bmp
+.venv/
+.pytest_cache/
+
+# --- WorkBuddy 项目记忆与画布（本地保留，不随开源仓库发布） ---
+.workbuddy/
+*.miora
