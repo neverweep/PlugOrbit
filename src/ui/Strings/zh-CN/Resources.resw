@@ -3851,4 +3851,7 @@
   <data name="任务计划程序（" xml:space="preserve">
     <value>任务计划程序（</value>
   </data>
+  <data name="捕获命令输出（stdout+stderr 写入日志，最多 64KB；仅勾选等待时生效）" xml:space="preserve">
+    <value>捕获命令输出（stdout+stderr 写入日志，最多 64KB；仅勾选等待时生效）</value>
+  </data>
 </root>

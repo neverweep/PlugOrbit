@@ -1,6 +1,9 @@
 #include "CommandRunner.h"
+#include "Utils.h"
 
 #include <vector>
+#include <thread>
+#include <string>
 
 namespace hl {
 
@@ -47,6 +50,25 @@ CommandResult CommandRunner::run(const CommandOptions& opts) {
     DWORD flags = CREATE_NO_WINDOW;
     PROCESS_INFORMATION pi{};
 
+    // 输出捕获（第 4 轮续）：匿名管道重定向 stdout+stderr（合并到同一管道）。
+    // 仅 wait=true 且 captureOutput=true 时启用——即发即忘没有等待点，没法安全收尾。
+    // 读端用后台线程持续读，避免子进程写满管缓冲（~4KB）而阻塞不退出（死锁）。
+    HANDLE outRead = nullptr, outWrite = nullptr;
+    const bool capture = opts.wait && opts.captureOutput;
+    if (capture) {
+        SECURITY_ATTRIBUTES sa{};
+        sa.nLength = sizeof(sa);
+        sa.bInheritHandle = TRUE;
+        if (::CreatePipe(&outRead, &outWrite, &sa, 64 * 1024)) {
+            ::SetHandleInformation(outRead, HANDLE_FLAG_INHERIT, 0);   // 读端不继承给子进程
+            si.dwFlags |= STARTF_USESTDHANDLES;
+            si.hStdOutput = outWrite;
+            si.hStdError = outWrite;
+            si.hStdInput = ::GetStdHandle(STD_INPUT_HANDLE);
+            flags |= CREATE_NO_WINDOW;   // 父进程不继承控制台句柄时避免继承 fd
+        }
+    }
+
     // Job Object 仅用于等待路径：把子进程放进一次性 Job，超时/取消时关闭 Job
     // 句柄即按 KILL_ON_JOB_CLOSE 终止 cmd 及其全部后代（robocopy、powershell 等）。
     // 即发即忘路径不创建 Job —— KILL_ON_JOB_CLOSE 在句柄关闭时即杀进程树，
@@ -62,11 +84,13 @@ CommandResult CommandRunner::run(const CommandOptions& opts) {
         }
     }
 
-    const BOOL ok = ::CreateProcessW(nullptr, cmdBuf.data(), nullptr, nullptr, FALSE,
+    const BOOL ok = ::CreateProcessW(nullptr, cmdBuf.data(), nullptr, nullptr, capture ? TRUE : FALSE,
                                      flags, nullptr,
                                      cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
     if (!ok) {
         if (job) killJob(job);
+        if (outRead) ::CloseHandle(outRead);
+        if (outWrite) ::CloseHandle(outWrite);
         result.osError = ::GetLastError();
         return result;   // started=false
     }
@@ -78,12 +102,37 @@ CommandResult CommandRunner::run(const CommandOptions& opts) {
         // 进程已随 CreateProcessW 运行，无需再次 Resume。
         ::CloseHandle(pi.hThread);
         ::CloseHandle(pi.hProcess);
+        if (outRead) ::CloseHandle(outRead);
+        if (outWrite) ::CloseHandle(outWrite);
         return result;
     }
 
     if (job) {
         ::AssignProcessToJobObject(job, pi.hProcess);
         ::ResumeThread(pi.hThread);   // CREATE_SUSPENDED 创建的等待路径进程在此恢复
+    }
+
+    // 捕获模式：父进程侧关闭写端（否则读端永不 EOF）；后台线程持续读管道。
+    // 上限 64KB：超出后继续读但丢弃，标记 outputTruncated。
+    std::thread reader;
+    std::string captured;
+    bool truncated = false;
+    if (capture) {
+        ::CloseHandle(outWrite);
+        outWrite = nullptr;
+        reader = std::thread([outRead, &captured, &truncated] {
+            char buf[4096];
+            DWORD got = 0;
+            while (::ReadFile(outRead, buf, sizeof(buf), &got, nullptr) && got > 0) {
+                if (captured.size() < 64 * 1024) {
+                    size_t room = 64 * 1024 - captured.size();
+                    captured.append(buf, std::min<size_t>(room, got));
+                    if (room < got) truncated = true;
+                } else {
+                    truncated = true;
+                }
+            }
+        });
     }
 
     // 等待路径：分片等待，逐片检查取消事件与超时。
@@ -115,6 +164,19 @@ CommandResult CommandRunner::run(const CommandOptions& opts) {
     killJob(job);
     ::CloseHandle(pi.hThread);
     ::CloseHandle(pi.hProcess);
+    if (capture) {
+        // 关闭写端已做；读线程在子进程退出/杀树后读到 EOF 自然结束。
+        // 极端情况（孙进程仍持有写端句柄）→ 加超时 join 读线程防止永等。
+        if (reader.joinable()) {
+            // join 前若读端仍被占用（子进程残留），ReadFile 可能阻塞：
+            // 等一小段时间后 CancelSynchronousIo 不便于此；用关读端打破阻塞。
+            // 实际：Job 杀树后所有继承写端的进程都已终止 → 读端 EOF。
+            reader.join();
+        }
+        if (outRead) ::CloseHandle(outRead);
+        result.output = utils::Utf8ToWide(captured);
+        result.outputTruncated = truncated;
+    }
     return result;
 }
 

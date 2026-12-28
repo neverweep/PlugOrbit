@@ -488,6 +488,7 @@ Json ruleToJson(const RuleConfig& r) {
         sj["working_directory"] = utils::WideToUtf8(step.workingDirectory);
         sj["wait_completion"] = step.waitCompletion;
         sj["timeout_ms"] = std::max(0, std::min(600000, step.timeoutMs));
+        sj["capture_output"] = step.captureOutput;
         sj["ask_user"] = step.askUser;
         steps.push_back(sj);
     }
@@ -622,6 +623,7 @@ bool ruleFromJson(const Json& rj, RuleConfig& r, std::wstring& err) {
             // 旧配置缺字段 → wait=false（与历史即发即忘语义一致），timeout 用默认 30s。
             step.waitCompletion = sj["wait_completion"].asBool(false);
             step.timeoutMs = std::max(0, std::min(600000, sj["timeout_ms"].asInt(30000)));
+            step.captureOutput = sj["capture_output"].asBool(false);
             step.askUser = sj["ask_user"].asBool(false);
             r.actionSteps.push_back(step);
         }

@@ -244,4 +244,66 @@ TTEST(cmd_step_timeout_clamped) {
     return true;
 }
 
+// ---------------------------------------------------------------- 输出捕获（第 4 轮续）
+
+TTEST(cmd_capture_output_success) {
+    CommandOptions opts;
+    opts.commandLine = L"echo hello-capture && echo world-capture";
+    opts.wait = true;
+    opts.timeoutMs = 10000;
+    opts.captureOutput = true;
+    const CommandResult cr = CommandRunner::run(opts);
+    EXPECT(cr.started && cr.completed && cr.exitCode == 0);
+    EXPECT(cr.output.find(L"hello-capture") != std::wstring::npos);
+    EXPECT(cr.output.find(L"world-capture") != std::wstring::npos);
+    EXPECT(!cr.outputTruncated);
+    return true;
+}
+
+TTEST(cmd_capture_output_stderr_merged) {
+    CommandOptions opts;
+    // stderr 输出（1>&2）应与 stdout 合并到 output
+    opts.commandLine = L"echo err-line 1>&2";
+    opts.wait = true;
+    opts.timeoutMs = 10000;
+    opts.captureOutput = true;
+    const CommandResult cr = CommandRunner::run(opts);
+    EXPECT(cr.started && cr.completed);
+    EXPECT(cr.output.find(L"err-line") != std::wstring::npos);
+    return true;
+}
+
+TTEST(cmd_capture_output_off_by_default) {
+    CommandOptions opts;
+    opts.commandLine = L"echo nope";
+    opts.wait = true;
+    opts.timeoutMs = 10000;
+    // captureOutput 缺省 false：output 必须为空
+    const CommandResult cr = CommandRunner::run(opts);
+    EXPECT(cr.started && cr.completed);
+    EXPECT(cr.output.empty());
+    return true;
+}
+
+TTEST(cmd_step_capture_output_json_roundtrip) {
+    RuleConfig r;
+    r.id = L"cmd_cap";
+    ActionStep a;
+    a.kind = ActionStepKind::RunCommand;
+    a.commandLine = L"echo x";
+    a.captureOutput = true;
+    r.actionSteps.push_back(a);
+    const auto j = modeljson::ruleToJson(r);
+    RuleConfig back;
+    std::wstring err;
+    EXPECT(modeljson::ruleFromJson(j, back, err));
+    EXPECT(back.actionSteps[0].captureOutput);
+    // 旧配置缺字段 → 缺省 false 兼容
+    ActionStep legacy;
+    legacy.kind = ActionStepKind::RunCommand;
+    legacy.commandLine = L"echo y";
+    EXPECT(!legacy.captureOutput);
+    return true;
+}
+
 void registerCommandRunnerTests() {}

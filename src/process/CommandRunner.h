@@ -28,6 +28,10 @@ struct CommandResult {
     bool cancelled = false;    // 等待路径：是否因取消事件中止（进程树同样被终止）
     int exitCode = 0;          // completed 时的进程退出码；其余为 0
     DWORD osError = 0;         // started=false 时的 GetLastError()
+    // 输出捕获（第 4 轮续新增）：captureOutput=true 且 wait=true 时，stdout+stderr 合并
+    // 捕获为 UTF-8 解码后的文本（上限 64KB，超出截断并标记）。其余情况为空。
+    std::wstring output;
+    bool outputTruncated = false;
 };
 
 struct CommandOptions {
@@ -36,6 +40,8 @@ struct CommandOptions {
     bool wait = false;             // true=等待退出并读取退出码；false=即发即忘（兼容旧语义）
     DWORD timeoutMs = 30000;       // wait=true 时生效；0 = 不限时（仍可被取消事件中止）
     HANDLE cancelEvent = nullptr;  // 可空：置位后立即终止进程树并返回 cancelled
+    // 捕获 stdout+stderr（仅 wait=true 生效；即发即忘路径不支持，见 CommandResult.output 注释）
+    bool captureOutput = false;
 };
 
 class CommandRunner {

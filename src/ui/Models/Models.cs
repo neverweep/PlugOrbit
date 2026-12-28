@@ -370,6 +370,8 @@ public class ActionStep
     // 超时毫秒（0 = 不限时，仍可被应用退出取消；上限 600000，缺省 30000）。
     public bool WaitCompletion { get; set; }
     public int TimeoutMs { get; set; } = 30000;
+    // RunCommand：捕获 stdout+stderr 写入日志（上限 64KB；仅等待模式生效）
+    public bool CaptureOutput { get; set; }
     public bool AskUser { get; set; }
 }
 

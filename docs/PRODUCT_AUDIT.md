@@ -114,7 +114,7 @@
 | --- | --- | --- |
 | 动作链 RunCommand（可靠化） | **已完整实现（第 1 轮）** | `src/process/CommandRunner.cpp`：GetSystemDirectory 显式路径（不经 PATH）、`cmd.exe /d /s /c`、CREATE_NO_WINDOW、等待路径 Job Object 超时/取消终止整树、100ms 分片可中断等待、退出码语义（0=成功）；`CommandRunnerTests.cpp` 10 用例全绿 |
 | 等待完成 + 退出码 + 超时取消 | 已实现（第 1 轮交付） | ActionStep.waitCompletion/timeoutMs（缺省 false/30000，旧配置兼容）；`RuleEngine.cpp` RunCommand 分支四路结果处理 + StateManager.setResult；DEVELOPMENT_LOG 第 1 条 |
-| PowerShell 专用步骤 / 输出捕获 | 未实现 | — |
+| PowerShell 专用步骤 / 输出捕获 | **部分（第 4 轮续：输出捕获已实现；PowerShell 步骤未做）** | RunCommand 输出捕获：`ActionStep.captureOutput` + `capture_output` JSON + `CommandRunner` 匿名管道捕获 stdout+stderr（64KB 上限，后台读线程防管道缓冲死锁）+ 引擎写日志「Command output: ...」+ UI 复选框「捕获命令输出」；4 项单测 + `probe-capture-output.py` 实机 PASS×2 |
 | 本地外部事件 API（Named Pipe/HTTP 入站） | 未实现 | IPC 管道仅服务 UI（DACL 限本用户）；无对外事件接口 |
 
 ### 1.13 统一模型 / 规则引擎（任务书 6）—— `完整`（核心）+ 缺口清单
@@ -161,7 +161,7 @@
 | 规则编辑器（条件树/程序/服务/动作链/执行策略五页签 + 撤销重做 + 批量操作） | 完整 | `RuleEditorPage.xaml:169-199`；Ctrl+Z/Y `:105-112` |
 | 试运行（草稿+全部）/ 诊断 / 规则导入导出 | 完整 | `DryRunView.cs`、`RuleDiagnoseView.cs`；导出含 action_steps |
 | 设备页（分类/搜索/别名/分组/忽略/隐藏/从设备建规则） | 完整 | `DevicePage.xaml.cs` |
-| 双语（zh-CN/en-US 1277 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
+| 双语（zh-CN/en-US 1278 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
 | 数据自包含（exe\config + exe\logs）+ 设置页一键卸载 | 完整 | `AppPaths.cs`/`UiSettings.h`/`Uninstaller.cs`（commit c32b935） |
 | 试运行动作链摘要 UI 渲染 | **完整（第 2 轮闭环）** | C# `ParseDryRunRule` 解析 `action_steps`（旧 daemon 无字段 → 空列表不渲染）；`DryRunView` 增「动作链步骤」小节 |
 | 编辑器「恢复与异常处理」分区 / 动作风险与权限标注 / 冲突提示 | **完整（第 4 轮续）** | ① 执行策略卡片内新增「恢复与异常处理」分组（hint 条说明重连宽限/次数上限/周期重执行语义）；② 程序控制页（管理员启动/强制结束/关闭程序）、服务控制页（UAC 权限）、动作链页（执行命令原样字符串）三处 `HlWarningBrush` 风险与权限提示条；③ 规则列表页冲突提示：同一 exe 被多条启用规则绑定时卡片显示「程序「X」还与规则「Y」绑定」（禁用规则不参与；`ComputeAppConflicts`+`RuleCardViewModel.ConflictText`+第 6 行警示条）；UIA 探针 `verify-conflict-hint-ui.py` 验证渲染（PASS×2）；L10n 1276 键对称 |
@@ -194,9 +194,10 @@
 
 ## 4. 测试基线
 
-- C++ 单元测试 172 项（`build-vs\Release\PlugOrbitTests.exe` 本机 172/172 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化 + 1 rearm 状态机 + 2 剩余容量条件）。
-- `check_l10n.py`：1277 键对称、en-US 无 CJK、源码字符串全覆盖。
+- C++ 单元测试 176 项（`build-vs\Release\PlugOrbitTests.exe` 本机 176/176 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化 + 1 rearm 状态机 + 2 剩余容量条件 + 4 输出捕获）。
+- `check_l10n.py`：1278 键对称、en-US 无 CJK、源码字符串全覆盖。
 - `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
 - 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。
 - 实机 IPC 探针：`scripts/probe-waitforprocess.py`（双程序顺序执行，PASS×2）、`scripts/probe-priority.py`（同轮双规则优先级次序，PASS×2）、`scripts/probe-state-persist.py`（重启后触发计数连续，PASS×2）、`scripts/probe-rearm.py`（持续满足周期重执行，PASS×2）。
 - 实机 UIA 探针：`scripts/verify-conflict-hint-ui.py`（规则页冲突提示渲染，PASS×2）、`scripts/verify-startup-tasks-ui.py`（启动项导入列出计划任务，PASS×2）。
+- 实机 IPC 探针（续）：`scripts/probe-capture-output.py`（RunCommand 输出捕获写入日志，PASS×2）。

@@ -3371,6 +3371,7 @@ public sealed partial class RuleEditorPage : Page
             TxtActionWorkDir.Text = "";
             ChkActionCmdWait.IsChecked = false;
             TxtActionCmdTimeout.Text = "30000";
+            ChkActionCmdCapture.IsChecked = false;
             ChkActionCmdAsk.IsChecked = false;
         }
         else
@@ -3391,6 +3392,7 @@ public sealed partial class RuleEditorPage : Page
             TxtActionWorkDir.Text = step.WorkingDirectory;
             ChkActionCmdWait.IsChecked = step.WaitCompletion;
             TxtActionCmdTimeout.Text = step.TimeoutMs.ToString();
+            ChkActionCmdCapture.IsChecked = step.CaptureOutput;
             ChkActionCmdAsk.IsChecked = step.AskUser;
         }
         RefreshActionPanels();
@@ -3491,6 +3493,7 @@ public sealed partial class RuleEditorPage : Page
                     return false;
                 }
                 step.WaitCompletion = ChkActionCmdWait.IsChecked == true;
+                step.CaptureOutput = ChkActionCmdCapture.IsChecked == true;
                 step.TimeoutMs = cmdTimeoutMs;
                 step.AskUser = ChkActionCmdAsk.IsChecked == true;
                 break;

@@ -903,6 +903,7 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
             cmd.wait = step.waitCompletion;
             cmd.timeoutMs = static_cast<DWORD>(std::max(0, std::min(600000, step.timeoutMs)));
             cmd.cancelEvent = actionCancelEvent();
+            cmd.captureOutput = step.captureOutput;
             const CommandResult cr = CommandRunner::run(cmd);
             if (!cr.started) {
                 const std::wstring detail = L"Run command failed (CreateProcess error " +
@@ -919,6 +920,22 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
                 } else {
                     HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
                     StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
+                }
+                // 输出捕获（第 4 轮续）：把 stdout+stderr 写入日志（截断到 512 字符显示，
+                // 完整内容已在执行历史 / result 详情之外由日志承载；超长用省略号）。
+                if (!cr.output.empty()) {
+                    std::wstring shown = cr.output;
+                    std::wstring::size_type pos = shown.find_last_not_of(L"\r\n");
+                    if (pos != std::wstring::npos) shown.resize(pos + 1);
+                    if (shown.size() > 512) {
+                        shown.resize(512);
+                        shown += L"…(truncated)";
+                    }
+                    HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain",
+                           L"Command output: " + shown);
+                } else if (cr.outputTruncated) {
+                    HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain",
+                           L"Command output truncated (64KB limit)");
                 }
                 break;
             }

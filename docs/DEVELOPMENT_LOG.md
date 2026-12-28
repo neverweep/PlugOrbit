@@ -406,3 +406,28 @@
 
 - 计划任务启停未做（RequiresManualDisable 提示用户去任务计划程序手动禁用——与 MSIX 同类处理）。
 - 剩余审计项：R5 恢复层（设计缺口，P0/P2 路线图）。
+
+## 第 4 轮续：RunCommand 输出捕获（审计 1.12，2026-12-29）
+
+### 用户价值与场景
+
+审计 1.12「输出捕获」未实现：动作链「执行命令」等待完成可读退出码，但看不到命令实际输出——「脚本跑成功但输出里有警告/结果」无从得知。本轮给 RunCommand 加输出捕获（stdout+stderr 合并），写入 daemon 日志。
+
+### 实施范围
+
+- `src/process/CommandRunner.h/.cpp`：`CommandOptions.captureOutput` + `CommandResult.output/outputTruncated`；匿名管道（bInheritHandle）+ STARTF_USESTDHANDLES 重定向 stdout/stderr 到同管道；**后台读线程**持续读（防子进程写满 ~4KB 管道缓冲阻塞死锁）；上限 64KB 截断；仅 wait=true 生效。
+- `src/common/Types.h`：`ActionStep.captureOutput`；`src/config/ModelJson.cpp`：`capture_output` 序列化/反序列化（缺省 false 兼容旧配置）。
+- `src/engine/RuleEngine.cpp`：RunCommand 完成路径把输出写日志「Command output: ...」（截断 512 字符显示，超长省略号）。
+- UI：`RuleEditorPage.xaml` 动作链 RunCommand 表单加「捕获命令输出」复选框 + C# 读写绑定 + `Models.cs`/`IpcLauncherService.cs` 字段同步；resw +1 键（L10n 1278 对称）。
+- 测试：`tests/CommandRunnerTests.cpp` +4（成功输出 / stderr 合并 / 缺省关闭 / JSON 往返）→ 176/176。
+
+### 验证结果
+
+- 单元测试：**176/176 PASS**
+- daemon/UI 构建 0 错误；L10n 1278 键对称
+- 实机探针 `scripts/probe-capture-output.py` **PASS ×2**：rule.test 触发 `echo CAPTURE-PROBE-OK` → 日志「Command output: CAPTURE-PROBE-OK」
+
+### 遗留
+
+- PowerShell 专用步骤未做；外部事件 API（Named Pipe/HTTP 入站）未做。
+- 剩余审计项：R5 恢复层（快照/所有权/仲裁）；能力矩阵其余项（音频 1.3、显示写入 1.4、电源 1.7、蓝牙动作 1.9、文件复制 1.10、通知 1.11 等）。
