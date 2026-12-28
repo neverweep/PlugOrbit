@@ -1517,7 +1517,7 @@
                                  PlaceholderText="0" loc:Localize.Tip="Tip.Editor.ExecReconnectGrace|断开后多少毫秒内重连则撤销断开动作；0 表示立即执行断开"
                                  Style="{StaticResource HlTextBox}" />
                         <TextBox Grid.Row="1" Grid.Column="3" x:Name="TxtExecMaxTriggers"
-                                 PlaceholderText="0" loc:Localize.Tip="Tip.Editor.ExecMaxTriggers|本次后台服务运行期间最多触发次数；0 表示不限，1 表示仅首次触发。重启后台服务后计数归零。"
+                                 PlaceholderText="0" loc:Localize.Tip="Tip.Editor.ExecMaxTriggers|最多触发次数；0 表示不限，1 表示仅首次触发。触发计数跨后台服务重启保留（累计计算）。"
                                  Style="{StaticResource HlTextBox}" />
                     </Grid>
                     <TextBlock FontSize="12" Foreground="{ThemeResource HlSecondaryTextBrush}" TextWrapping="Wrap"

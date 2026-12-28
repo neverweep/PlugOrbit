@@ -215,6 +215,7 @@ if(HL_BUILD_TESTS)
         tests/ExecutionHistoryTests.cpp
         tests/NetworkStableTests.cpp
         tests/PriorityTests.cpp
+        tests/StateManagerPersistTests.cpp
         src/common/Utils.cpp
         src/config/ConfigManager.cpp
         src/config/ModelJson.cpp
@@ -225,6 +226,7 @@ if(HL_BUILD_TESTS)
         src/engine/Debouncer.cpp
         src/engine/DeviceRegistry.cpp
         src/engine/ExecutionHistory.cpp
+        src/engine/StateManager.cpp
         src/common/Logger.cpp
         src/hardware/StorageMonitor.cpp
         src/hardware/PnpMonitor.cpp

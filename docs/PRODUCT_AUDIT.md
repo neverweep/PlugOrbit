@@ -179,7 +179,7 @@
 | R1 | RunCommand 依赖 PATH 解析 `cmd.exe`（劫持面）+ 无 CREATE_NO_WINDOW + 无超时/退出码 | 中 | **已修复（第 1 轮）**：显式 System32 路径 + CREATE_NO_WINDOW + Job Object 超时/取消终止进程树 + 退出码语义；146 项测试含 10 项命令执行器用例全绿 |
 | R2 | RunCommand 原样字符串语义（与「运行」对话框一致）意味着命令本身可执行任意操作 | 设计固有 | 保留语义 + askUser 可选确认 + 文档明示；不做白名单（会破坏既有用法） |
 | R3 | `priority`/`stateStableCount`/`waitForProcess` 三字段 UI 可配置但引擎不消费 | 中（误导用户） | **已全部关闭（第 4 轮）**：waitForProcess 启动后等待退出再继续；stateStableCount 网络轮询连续 N 轮一致才发事件；priority 同轮命中按升序执行 |
-| R4 | StateManager 仅内存，daemon 重启后 lastResult/maxTriggers 丢失 | 低 | 文案已提示（maxTriggers「重启后台服务后计数归零」）；持久化列入 P0 待办 |
+| R4 | StateManager 仅内存，daemon 重启后 lastResult/maxTriggers 丢失 | 低 | **已修复（第 4 轮）**：`config\runtime-state.json` 持久化（tmp+rename 原子写）；持久化 lastResult/lastExecuted/executeCount/status/paused + triggerCount（原 RuleEntry::triggerCount 迁入 StateManager）；daemon 启动 loadFromDisk；损坏/缺失按空状态容错；5 单测 + `probe-state-persist.py` 实机验证（重启后 Trigger count 1→2 连续） |
 | R5 | 无条件/动作恢复层（快照、所有权、仲裁） | 设计缺口 | P0/P2 路线图项；音频等「可逆动作」落地前必须先建 |
 | R6 | 试运行动作链摘要未在 UI 呈现 | 低 | **已修复（第 2 轮）**：解析 + 渲染 + 双语键，L10n 1243 键对称（第 3 轮执行历史页签后增至 1264） |
 | R7 | docs/TEST_REPORT.md、BUILD.md 仍写「45 个测试」；PERF_REPORT 为旧架构模板 | 低 | 本轮更新 TEST_REPORT/BUILD 计数；PERF 重测列入待办 |
@@ -194,8 +194,8 @@
 
 ## 4. 测试基线
 
-- C++ 单元测试 164 项（`build-vs\Release\PlugOrbitTests.exe` 本机 164/164 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级）。
+- C++ 单元测试 169 项（`build-vs\Release\PlugOrbitTests.exe` 本机 169/169 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化）。
 - `check_l10n.py`：1264 键对称、en-US 无 CJK、源码字符串全覆盖。
 - `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
 - 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。
-- 实机 IPC 探针：`scripts/probe-waitforprocess.py`（双程序顺序执行，PASS×2）、`scripts/probe-priority.py`（同轮双规则优先级次序，PASS×2）。
+- 实机 IPC 探针：`scripts/probe-waitforprocess.py`（双程序顺序执行，PASS×2）、`scripts/probe-priority.py`（同轮双规则优先级次序，PASS×2）、`scripts/probe-state-persist.py`（重启后触发计数连续，PASS×2）。

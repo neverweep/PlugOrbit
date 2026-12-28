@@ -402,6 +402,13 @@ bool initDaemon(HINSTANCE hInst) {
                                       settings.logMaxFileSizeKb);
     // 结构化执行历史：与日志同目录同保留策略（大小上限独立默认 2MB）
     hl::ExecutionHistory::instance().initialize(settings.logDirectory, settings.logRetentionDays, 2048);
+    // R4 运行状态持久化：lastResult/executeCount/triggerCount/paused 跨 daemon 重启保留
+    // （文件 = 配置目录 runtime-state.json；缺失/损坏按空状态处理，不阻断启动）。
+    {
+        const std::wstring cfgDir = hl::ConfigManager::configDir();
+        hl::StateManager::instance().setPersistDirectory(cfgDir);
+        hl::StateManager::instance().loadFromDisk();
+    }
 
     // 仅消息窗口（不显示）：设备通知与托盘回调的宿主
     WNDCLASSEXW wc{};

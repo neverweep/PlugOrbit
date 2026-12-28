@@ -266,3 +266,38 @@
 
 - R3 三字段（waitForProcess / stateStableCount / priority）全部关闭。
 - 条件边沿/持续满足（#79，审计 1.13）与 StateManager 持久化（#81，R4）待做。
+
+## 第 4 轮续：StateManager 持久化（R4，2026-12-29）
+
+### 用户价值与场景
+
+原 StateManager 仅存内存：daemon 重启后 lastResult / executeCount 丢失，RuleEngine 的 maxTriggers 触发计数也归零（UI 文案曾提示「重启后台服务后计数归零」）。本轮把运行状态落盘到 `config\runtime-state.json`，重启不丢。
+
+### 设计要点
+
+- StateManager 新增 `setPersistDirectory/persistFile/loadFromDisk/saveToDisk`；文件 = `config\runtime-state.json`，写盘 tmp+rename 原子替换（失败静默——运行状态丢失可接受）。
+- 持久化内容：每规则 `status/last_result_success/last_result_message/last_executed_ms/execute_count/trigger_count` + 全局 `paused`。
+- **triggerCount 从 RuleEngine::RuleEntry 迁入 StateManager**（`bumpTriggerCount/triggerCount`）：maxTriggers 检查改读 StateManager，跨重启累计；`recordTrigger` 写 `rule.triggered` 历史时也从 StateManager 取计数。
+- `setMonitoringPaused` 改非内联并落盘（暂停状态跨重启保留）。
+- daemon 启动：`StateManager::instance().setPersistDirectory(ConfigManager::configDir())` + `loadFromDisk()`。
+- 损坏/缺失文件：loadFromDisk 返回 0、不崩溃、内存保持空状态。
+- UI 文案同步：`Tip.Editor.ExecMaxTriggers` 中英改为「计数跨后台服务重启保留（累计计算）」/「persisted across daemon restarts (cumulative)」+ XAML fallback 同步（L10n 1264 键对称不变）。
+
+### 实施范围
+
+- `src/engine/StateManager.h/.cpp`（持久化 + triggerCount API）
+- `src/engine/RuleEngine.h/.cpp`（recordTrigger / applyMatched 改读 StateManager；删 RuleEntry::triggerCount）
+- `src/daemon/DaemonMain.cpp`（启动接入持久化目录 + load）
+- `tests/StateManagerPersistTests.cpp`（新增 5 测试：回环/触发计数跨重启/暂停位/损坏容错/无目录禁用）+ CMakeLists（测试目标补 StateManager.cpp）
+- `src/ui/RuleEditorPage.xaml` + 两个 resw（文案更新）
+- `scripts/probe-state-persist.py`（新增实机探针：两任 daemon 接力，第二任 `rule.triggered` detail = "Trigger count 2"）
+
+### 验证结果
+
+- 单元测试：**169/169 PASS**（164 + 5）
+- daemon 构建通过；UI 构建 0 错误（8 既有 warning）；L10n 校验 1264 键对称通过
+- 实机探针 **PASS ×2**：第一任 daemon trigger_count=1 落盘 → 重启后第二任触发记录 "Trigger count 2" → 状态文件同步到 2
+
+### 遗留
+
+- 遗留审计项：条件边沿/持续满足（#79，1.13）、剩余空间阈值（1.10）、1.15 编辑器恢复分区、R5 恢复层、R7 PERF 重测、R8 计划任务。

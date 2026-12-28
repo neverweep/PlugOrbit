@@ -627,7 +627,7 @@ Unsaved setting changes will be lost.</value>
     <value>Wait this many milliseconds after conditions are met before running; cancelled if conditions drop during the delay</value>
   </data>
   <data name="Tip.Editor.ExecMaxTriggers" xml:space="preserve">
-    <value>Maximum triggers during the current daemon session; 0 means unlimited, 1 means first trigger only. The counter resets when the daemon restarts.</value>
+    <value>Maximum number of triggers; 0 means unlimited, 1 means first trigger only. The trigger count is persisted across daemon restarts (cumulative).</value>
   </data>
   <data name="Tip.Editor.ExecReconnectGrace" xml:space="preserve">
     <value>Reconnect within this many milliseconds of disconnect to cancel the disconnect action; 0 runs it immediately</value>

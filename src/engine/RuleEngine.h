@@ -77,7 +77,6 @@ private:
         bool needsMet = false;        // 当前条件是否满足（受 mu_ 保护）
         uint64_t delayToken = 0;      // 当前启动延迟 token（受 mu_ 保护）
         uint64_t disconnectToken = 0; // 断开重连宽限定时器 token（受 mu_ 保护）
-        uint64_t triggerCount = 0;    // 本次进程内已触发次数（受 mu_ 保护）
         TimePoint lastTrigger{};      // 上次触发时刻，供冷却时间判断（受 mu_ 保护）
         uint64_t generation = 0;      // 创建时的配置代次，用于废弃过期延迟任务
     };

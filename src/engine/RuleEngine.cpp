@@ -341,9 +341,11 @@ void RuleEngine::actionLoop() {
 void RuleEngine::recordTrigger(const RulePtr& entry) {
     {
         std::lock_guard<std::mutex> lk(mu_);
-        entry->triggerCount++;
         entry->lastTrigger = Clock::now();
     }
+    // R4：触发计数持久化在 StateManager（跨 daemon 重启保留，maxTriggers 不再因重启归零）。
+    StateManager::instance().bumpTriggerCount(entry->config.id);
+    const uint64_t count = StateManager::instance().triggerCount(entry->config.id);
     // 结构化执行历史：触发本身也成一条记录（动作结果另有 setResult 伴随记录）。
     ExecutionRecord rec;
     rec.time = Clock::now();
@@ -352,7 +354,7 @@ void RuleEngine::recordTrigger(const RulePtr& entry) {
     rec.eventKind = L"rule.triggered";
     rec.action = L"Rule triggered";
     rec.success = true;
-    rec.detail = L"Trigger count " + std::to_wstring(entry->triggerCount);
+    rec.detail = L"Trigger count " + std::to_wstring(count);
     ExecutionHistory::instance().record(rec);
 }
 
@@ -377,7 +379,8 @@ void RuleEngine::applyMatched(const RulePtr& entry) {
                    now - entry->lastTrigger < std::chrono::milliseconds(ex.cooldownMs)) {
             skipReason = L"Skipped by cooldown (" + std::to_wstring(ex.cooldownMs) + L" ms)";
         } else if (ex.maxTriggers > 0 &&
-                   entry->triggerCount >= static_cast<uint64_t>(ex.maxTriggers)) {
+                   StateManager::instance().triggerCount(entry->config.id) >=
+                       static_cast<uint64_t>(ex.maxTriggers)) {
             skipReason = L"Max trigger count reached (" + std::to_wstring(ex.maxTriggers) + L")";
         }
     }
