@@ -2139,6 +2139,9 @@ Unsaved setting changes will be lost.</value>
   <data name="服务动作" xml:space="preserve">
     <value>Service action</value>
   </data>
+  <data name="动作链步骤" xml:space="preserve">
+    <value>Action chain steps</value>
+  </data>
   <data name="服务控制" xml:space="preserve">
     <value>Service control</value>
   </data>

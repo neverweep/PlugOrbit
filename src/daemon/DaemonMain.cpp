@@ -8,6 +8,7 @@
 
 #include "ConfigManager.h"
 #include "Logger.h"
+#include "ExecutionHistory.h"
 #include "StartupManager.h"
 #include "DeviceMonitor.h"
 #include "EventDispatcher.h"
@@ -399,6 +400,8 @@ bool initDaemon(HINSTANCE hInst) {
     hl::Logger::instance().initialize(settings.logDirectory, settings.logLevel,
                                       settings.enableLogging, settings.logRetentionDays,
                                       settings.logMaxFileSizeKb);
+    // 结构化执行历史：与日志同目录同保留策略（大小上限独立默认 2MB）
+    hl::ExecutionHistory::instance().initialize(settings.logDirectory, settings.logRetentionDays, 2048);
 
     // 仅消息窗口（不显示）：设备通知与托盘回调的宿主
     WNDCLASSEXW wc{};
@@ -435,6 +438,9 @@ bool initDaemon(HINSTANCE hInst) {
         // 日志开关/等级/目录/保留天数/大小上限统一热更新（设置保存或导入后立即生效，
         // 无需重启 daemon）。此前只更新了等级与大小上限，关掉「启用日志」后仍在写盘。
         hl::Logger::instance().applySettings(cfg.settings);
+        // 执行历史目录/保留天数跟随日志设置热更新（大小上限保持独立 2MB）
+        hl::ExecutionHistory::instance().applySettings(cfg.settings.logDirectory,
+                                                       cfg.settings.logRetentionDays, 2048);
         hl::RuleEngine::instance().initialize(cfg);
         // 监控层设置热更新（投屏/网络发现设备过滤开关等），保存设置后即时生效
         hl::DeviceMonitor::instance().applySettings(cfg.settings);
@@ -544,6 +550,7 @@ void shutdownDaemon() {
     hl::RuleEngine::instance().shutdown();
     hl::Debouncer::instance().stop();
     g_tray.destroy();
+    hl::ExecutionHistory::instance().shutdown();
     hl::Logger::instance().shutdown();
 }
 

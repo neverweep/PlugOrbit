@@ -475,6 +475,8 @@ public class DryRunRule
     public List<DryRunAction> Actions { get; set; } = new();
     /// <summary>服务动作摘要（每行一条，人可读）。</summary>
     public List<string> Services { get; set; } = new();
+    /// <summary>动作链步骤摘要（每行一条，daemon DryRun 生成；旧 daemon 无此字段 → 空列表）。</summary>
+    public List<string> ActionStepSummary { get; set; } = new();
     public string DisconnectSummary { get; set; } = "";
     /// <summary>规则级执行策略摘要（试运行只读展示）。</summary>
     public string ExecutionSummary { get; set; } = "";

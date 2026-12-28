@@ -765,6 +765,13 @@ public sealed class IpcLauncherService : ILauncherService
             foreach (var s in svcs.EnumerateArray())
                 r.Services.Add(s.GetString() ?? "");
         }
+        // v3：动作链步骤摘要（DryRun 生成；旧 daemon 无此字段 → 空列表）
+        if (j.TryGetProperty("action_steps", out var steps) &&
+            steps.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            foreach (var s in steps.EnumerateArray())
+                r.ActionStepSummary.Add(s.GetString() ?? "");
+        }
         // rule.diagnose 附加字段（试运行不带，缺字段时保持默认）
         if (j.TryGetProperty("runtime", out var rt) &&
             rt.ValueKind == System.Text.Json.JsonValueKind.Object)

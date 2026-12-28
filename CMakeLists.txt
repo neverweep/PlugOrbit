@@ -47,6 +47,7 @@ set(HL_ENGINE
     src/engine/Debouncer.cpp
     src/engine/DeviceRegistry.cpp
     src/engine/EventDispatcher.cpp
+    src/engine/ExecutionHistory.cpp
     src/engine/MatchPattern.cpp
     src/engine/ConditionEval.cpp
     src/engine/DryRun.cpp
@@ -211,6 +212,7 @@ if(HL_BUILD_TESTS)
         tests/LauncherTests.cpp
         tests/SourceFeatureTests.cpp
         tests/CommandRunnerTests.cpp
+        tests/ExecutionHistoryTests.cpp
         src/common/Utils.cpp
         src/config/ConfigManager.cpp
         src/config/ModelJson.cpp
@@ -220,6 +222,7 @@ if(HL_BUILD_TESTS)
         src/engine/RuleStateMachine.cpp
         src/engine/Debouncer.cpp
         src/engine/DeviceRegistry.cpp
+        src/engine/ExecutionHistory.cpp
         src/common/Logger.cpp
         src/hardware/StorageMonitor.cpp
         src/hardware/PnpMonitor.cpp

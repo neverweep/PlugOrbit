@@ -5,6 +5,7 @@
 #include "ConfigManager.h"
 #include "ModelJson.h"
 #include "StateManager.h"
+#include "ExecutionHistory.h"
 #include "Debouncer.h"
 #include "Logger.h"
 #include "ProcessDetector.h"
@@ -327,9 +328,21 @@ void RuleEngine::actionLoop() {
 
 /// <summary>只有真正进入执行态才登记触发：延迟期内条件失效取消不计入次数 / 不开启冷却。</summary>
 void RuleEngine::recordTrigger(const RulePtr& entry) {
-    std::lock_guard<std::mutex> lk(mu_);
-    entry->triggerCount++;
-    entry->lastTrigger = Clock::now();
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        entry->triggerCount++;
+        entry->lastTrigger = Clock::now();
+    }
+    // 结构化执行历史：触发本身也成一条记录（动作结果另有 setResult 伴随记录）。
+    ExecutionRecord rec;
+    rec.time = Clock::now();
+    rec.ruleId = entry->config.id;
+    rec.ruleName = entry->config.name;
+    rec.eventKind = L"rule.triggered";
+    rec.action = L"Rule triggered";
+    rec.success = true;
+    rec.detail = L"Trigger count " + std::to_wstring(entry->triggerCount);
+    ExecutionHistory::instance().record(rec);
 }
 
 void RuleEngine::applyMatched(const RulePtr& entry) {

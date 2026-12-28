@@ -9,6 +9,7 @@
 #include "ConfigManager.h"
 #include "ModelJson.h"
 #include "Logger.h"
+#include "ExecutionHistory.h"
 #include "DeviceRegistry.h"
 #include "DeviceMonitor.h"
 #include "EventDispatcher.h"
@@ -876,6 +877,26 @@ bool handleSystem(const Message& req, Message& resp, std::wstring& err) {
         Logger::instance().clearHistory();
         resp.type = msg::kLogClear;
         resp.payload["ok"] = true;
+        return true;
+    }
+
+    if (req.type == msg::kHistoryGet) {
+        int count = req.payload["count"].asInt(200);
+        auto records = ExecutionHistory::instance().recent(count > 0 ? static_cast<size_t>(count) : 500);
+        Json arr = Json::array();
+        for (const auto& r : records) {
+            Json j = Json::object();
+            j["time_ms"] = modeljson::timeToJson(r.time);
+            j["rule_id"] = utils::WideToUtf8(r.ruleId);
+            j["rule_name"] = utils::WideToUtf8(r.ruleName);
+            j["event_kind"] = utils::WideToUtf8(r.eventKind);
+            j["action"] = utils::WideToUtf8(r.action);
+            j["success"] = r.success;
+            j["detail"] = utils::WideToUtf8(r.detail);
+            arr.push_back(j);
+        }
+        resp.type = msg::kHistoryGet;
+        resp.payload["records"] = arr;
         return true;
     }
 

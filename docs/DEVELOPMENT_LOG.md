@@ -68,3 +68,45 @@
 
 - 命令输出捕获 / PowerShell 专用步骤 → P3。
 - `priority` 等三字段治理 → 见 ROADMAP P0。
+
+## 第 2 轮：DryRun 摘要 UI 闭环 + 结构化执行历史（2026-12-28）
+
+两个切片一起交付（竞品研究 `RESEARCH_COMPETITOR.md` 后按优先级排定）。
+
+### 切片 A：DryRun 动作链摘要 UI 解析（R6 闭环）
+
+- **用户价值**：试运行时能看到动作链每一步将要做什么（含等待/超时标注），「先看见计划再确认」的调试闭环补全。
+- **源码现状**：daemon `rulePlanToJson` 已输出 `j["action_steps"]`（ModelJson.cpp:854-861，来自 DryRun.cpp:197-200），C# `ParseDryRunRule` 只解析 services 不解析 action_steps，`DryRunView.cs` 亦不渲染。
+- **实施**（3 文件 + resw）：
+  - `Models.cs`：DryRunRule 增 `ActionStepSummary`（List\<string\>，旧 daemon 无字段 → 空列表）。
+  - `IpcLauncherService.cs`：ParseDryRunRule 解析 `action_steps` 数组。
+  - `DryRunView.cs`：服务动作摘要后渲染「动作链步骤」小节（同缩进样式）。
+  - resw 双语 +1 键（1243 键对称）。
+- **兼容**：旧 daemon 不带该字段 → 空列表不渲染小节，行为不变。
+
+### 切片 B：结构化执行历史落盘（借鉴 USBSentry history.csv + WinSW 日志滚动）
+
+- **用户价值**：规则触发与每个动作的成功/失败（含命令退出码、服务控制详情）持久化为机器可读 JSONL，可回看可导出；「可解释、可恢复」的记录底座。
+- **设计**：
+  - 新建 `src/engine/ExecutionHistory.{h,cpp}`：`ExecutionRecord{time, ruleId, ruleName, eventKind, action, success, detail}`；异步批量落盘（64 条一批，与 Logger 相同的线程模式与锁外 IO 纪律）；JSONL 追加写 `logs\execution-history-YYYYMMDD.jsonl`；内存环形 500 条；跨天换文件；按大小轮转（-001.jsonl 递增，默认 2MB）；过期清理（复用保留天数，纯函数 `IsHistoryFileExpired` 可单测）。
+  - **汇聚点策略**：`StateManager::setResult` 伴随写入一条 `action.result` 记录——setResult 是引擎全部动作结果（启动程序/动作链/服务动作/断开策略）的唯一汇聚点，一处插桩覆盖全部路径，不逐调用点侵入。规则名在 record 内部按 Id 经 ConfigManager::snapshot 反查（避免 StateManager→ConfigManager 依赖环）。
+  - `RuleEngine::recordTrigger` 记录 `rule.triggered` 事件（带触发次数）。
+  - 生命周期：DaemonMain initialize（日志同目录、同保留天数、独立 2MB 上限）→ setOnChanged 热更新 → shutdown。
+  - IPC：新增 `history.get`（IpcProtocol.h）只读查询，payload.count 缺省 200，返回旧→新记录数组。
+- **测试**（tests/ExecutionHistoryTests.cpp，3 用例）：JSONL 格式纯函数（字段齐全/无换行）、过期判定纯函数（边界：当日/0=永不过期/差 27 天/差 57 天/非历史文件/未来日期）、真实落盘往返（内存 recent 顺序、ruleName 反查回退 Id、异步落盘后文件 2 行 JSONL）。
+- **实施中修复**：
+  1. RuleEngine.cpp 漏 include ExecutionHistory.h（编译期发现）。
+  2. 测试初版两个 record 未赋 `r.time` → 默认 TimePoint 为 epoch，落盘文件名变成 `execution-history-19700101.jsonl`，与断言的当日文件名不符。JSONL 内容本身完全正确（2 行、字段齐全、反查生效）。修复测试数据后通过——教训：**ExecutionRecord.time 是必填语义字段，缺省会静默落到 epoch**（已在头文件注释标注）。
+
+### 验证结果
+
+- **build.bat 实跑：149 passed / 0 failed**（146 + 3 执行历史用例）。
+- **check_l10n：1243 键对称通过**（+1 动作链步骤）。
+- **build-ui.bat 成功**，release\ 同步完成；安装目录同步仍因应用运行中跳过（退出后手动 sync-runtime.py）。
+- **Smoke-Build 9/9**（产物齐全、UI 启动、daemon 在线、IPC 可连）。
+- **待实机验证**：执行历史在真实规则触发下的落盘内容（需退出旧 daemon 换新版后观察 logs\execution-history-*.jsonl）；DryRun 摘要在 UI 中的渲染（需 UI 重启）。
+
+### 遗留
+
+- 执行历史的 UI 页签与导出（日志页加「执行历史」）→ 下一轮（IPC 已就绪，纯 UI 工作）。
+- 执行历史的导出按钮（JSONL → 用户选路径另存）随 UI 页签一起做。

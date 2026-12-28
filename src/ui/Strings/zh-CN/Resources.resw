@@ -2131,6 +2131,9 @@
   <data name="服务动作" xml:space="preserve">
     <value>服务动作</value>
   </data>
+  <data name="动作链步骤" xml:space="preserve">
+    <value>动作链步骤</value>
+  </data>
   <data name="服务控制" xml:space="preserve">
     <value>服务控制</value>
   </data>

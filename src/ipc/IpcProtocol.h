@@ -96,6 +96,8 @@ constexpr char kSettingsGet[] = "settings.get";
 constexpr char kSettingsUpdate[] = "settings.update";
 constexpr char kLogGet[] = "log.get";
 constexpr char kLogClear[] = "log.clear";
+// 结构化执行历史（只读查询）：payload.count 缺省 200，返回旧→新的 JSONL 记录数组
+constexpr char kHistoryGet[] = "history.get";
 constexpr char kConfigExport[] = "config.export";
 constexpr char kConfigImport[] = "config.import";
 // 配置导入预览（只读差异摘要）与配置文件校验（只读）

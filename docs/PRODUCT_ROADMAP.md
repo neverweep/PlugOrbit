@@ -9,9 +9,9 @@
 | --- | --- | --- |
 | 源码审计 / 能力盘点 | `docs/PRODUCT_AUDIT.md` | ✅ 第 0 轮 |
 | **命令执行器（RunCommand 可靠化）** | 显式系统路径 + CREATE_NO_WINDOW + 等待完成/退出码/超时终止进程树/取消中止；新字段兼容旧配置 | ✅ 第 1 轮（本切片） |
-| 试运行「动作链摘要」UI 渲染 | daemon 已输出 action_steps 摘要，C# 解析缺失（审计 1.15） | ⬜ 候选 |
+| 试运行「动作链摘要」UI 渲染 | C# 解析 + DryRunView 渲染 + 双语键 | ✅ 第 2 轮 |
 | 三字段治理：priority / stateStableCount / waitForProcess | 引擎接线或 UI 下架，消除「可配置但不生效」（审计 1.13/R3、1.5） | ⬜ 候选（优先 waitForProcess：字段语义已在 UI 暴露） |
-| 执行历史结构化 | 动作开始/结束事件、规则运行轨迹（事件→条件→动作→结果），先做内存 + 日志、后做 UI 时间线 | ⬜ P0 后段 |
+| 执行历史结构化 | daemon 底座完成：JSONL 落盘 + setResult 汇聚点 + rule.triggered + IPC history.get；**UI 页签/导出待做** | 🔶 第 2 轮（daemon）/ ⬜ UI |
 | 条件边沿与持续满足 | false→true/true→false、持续 N 秒（与触发延迟/冷却语义明确区分） | ⬜ P0 后段 |
 | StateManager 持久化 | daemon 重启不丢 lastResult / maxTriggers 计数 | ⬜ P0 后段 |
 

@@ -138,7 +138,7 @@
 | 动作模型（超时/取消/重试/幂等/快照） | 部分 | 确认框 60s + 取消事件 + Wait 分片取消有；无通用超时/重试/补偿 |
 | **冲突 / 资源互斥 / 回声抑制 / 恢复仲裁** | 未实现 | 无资源锁、无优先级队列、无所有权模型；进程域由 ProcessCoordinator 特化解决 |
 | 执行前状态快照 / 恢复（State Snapshot 层） | 未实现 | 无 |
-| 结构化执行历史（事件→动作轨迹） | 未实现 | 日志为扁平行（`Logger.cpp FormatLogLine`）；StateManager 仅内存（daemon 重启丢失）；无动作开始/结束事件类型 |
+| 结构化执行历史（事件→动作轨迹） | **部分（第 2 轮交付 daemon 底座）** | `ExecutionHistory.{h,cpp}` JSONL 落盘（logs\execution-history-*.jsonl，环形 500 条 + 大小轮转 + 过期清理）；`StateManager::setResult` 伴随写入 action.result、`recordTrigger` 写入 rule.triggered；IPC `history.get` 已就绪；UI 页签/导出待做 |
 
 ### 1.14 IPC / 配置（任务书 3.4）—— `完整`
 
@@ -163,7 +163,7 @@
 | 设备页（分类/搜索/别名/分组/忽略/隐藏/从设备建规则） | 完整 | `DevicePage.xaml.cs` |
 | 双语（zh-CN/en-US 1239 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
 | 数据自包含（exe\config + exe\logs）+ 设置页一键卸载 | 完整 | `AppPaths.cs`/`UiSettings.h`/`Uninstaller.cs`（commit c32b935） |
-| **试运行动作链摘要 UI 渲染** | **体验不足（daemon 已产出、UI 未解析）** | daemon `rulePlanToJson` 输出 `action_steps` 摘要数组（`ModelJson.cpp:854-857`、`DryRun.cpp:197-200`）；C# `ParseDryRunRule`（`IpcLauncherService.cs:740-780`）与 `DryRunView` 均未解析/渲染该字段 |
+| 试运行动作链摘要 UI 渲染 | **完整（第 2 轮闭环）** | C# `ParseDryRunRule` 解析 `action_steps`（旧 daemon 无字段 → 空列表不渲染）；`DryRunView` 增「动作链步骤」小节 |
 | 编辑器「恢复与异常处理」分区 / 动作风险与权限标注 / 冲突提示 | 未实现 | 任务书 4.2 要求，待做 |
 | 概览「正在执行的动作 / 失败原因」直达 | 部分 | 有最近事件列表（无动作级状态） |
 
@@ -180,7 +180,7 @@
 | R3 | `priority`/`stateStableCount`/`waitForProcess` 三字段 UI 可配置但引擎不消费 | 中（误导用户） | 后续轮次逐个接线或下架；本轮不动 |
 | R4 | StateManager 仅内存，daemon 重启后 lastResult/maxTriggers 丢失 | 低 | 文案已提示（maxTriggers「重启后台服务后计数归零」）；持久化列入 P0 待办 |
 | R5 | 无条件/动作恢复层（快照、所有权、仲裁） | 设计缺口 | P0/P2 路线图项；音频等「可逆动作」落地前必须先建 |
-| R6 | 试运行动作链摘要未在 UI 呈现 | 低 | 下一轮候选（纯 UI 补解析） |
+| R6 | 试运行动作链摘要未在 UI 呈现 | 低 | **已修复（第 2 轮）**：解析 + 渲染 + 双语键，L10n 1243 键对称 |
 | R7 | docs/TEST_REPORT.md、BUILD.md 仍写「45 个测试」；PERF_REPORT 为旧架构模板 | 低 | 本轮更新 TEST_REPORT/BUILD 计数；PERF 重测列入待办 |
 | R8 | 计划任务启动项枚举未实现（分类占位存在） | 低 | DEPLOY.md 已注明「暂不支持」 |
 

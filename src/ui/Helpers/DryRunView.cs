@@ -143,6 +143,22 @@ public static class DryRunView
             }
         }
 
+        // 动作链步骤摘要（daemon DryRun 生成；试运行不会真正执行）
+        if (plan.ActionStepSummary.Count > 0)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = L10n.Translate("动作链步骤"), FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            });
+            foreach (var line in plan.ActionStepSummary)
+            {
+                panel.Children.Add(Indent(new TextBlock
+                {
+                    Text = line, FontSize = 12, TextWrapping = TextWrapping.Wrap, Opacity = 0.85,
+                }, 1));
+            }
+        }
+
         var border = new Border
         {
             Child = panel,
