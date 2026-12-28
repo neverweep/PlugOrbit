@@ -22,7 +22,7 @@ build-all.bat
 执行顺序：
 
 1. 停止本仓库目录下正在运行的 `PlugOrbit.exe` / `PlugOrbit.Daemon.exe`，避免 EXE 被占用。
-2. 调用 `build.bat`：配置 CMake、编译 daemon、运行 149 个 C++ 单元测试，POST_BUILD 把 daemon 同步到 `release\`。
+2. 调用 `build.bat`：配置 CMake、编译 daemon、运行 172 个 C++ 单元测试，POST_BUILD 把 daemon 同步到 `release\`。
 3. 调用 `build-ui.bat /NoPause`：`dotnet build PlugOrbit.UI.csproj -c Release`，把自包含运行时复制到 `release\`。
 4. 同步 `config\rules.default.json` 到 `release\config\`（不覆盖已有的 `rules.json`）。
 5. 校验 `release\` 关键产物，启动主程序做 IPC 冒烟检查，随后关闭本次启动的进程。
@@ -73,7 +73,7 @@ build-vs\Release\PlugOrbitTests.exe
 | 便携工具链 | `build\bin\PlugOrbit.Daemon.exe` | `build\PlugOrbitTests.exe` |
 | VS2026 | `build-vs\bin\Release\PlugOrbit.Daemon.exe` | `build-vs\Release\PlugOrbitTests.exe` |
 
-CMake 的 POST_BUILD 会自动把 daemon 复制到 `release\PlugOrbit.Daemon.exe`。单元测试当前 149 个（基线 136 + 第 1 轮命令执行器 10 + 第 2 轮执行历史 3）。
+CMake 的 POST_BUILD 会自动把 daemon 复制到 `release\PlugOrbit.Daemon.exe`。单元测试当前 172 个（基线 136 + 第 1 轮命令执行器 10 + 第 2 轮执行历史 3 + 第 3 轮后 22：waitForExit 2 / 状态稳定 7 / 优先级 6 / 持久化 5 / rearm 1 / 剩余容量 2）。
 
 MSVC 注意：`app.rc` 已嵌入 manifest，CMake 为 MSVC 目标关闭了链接器自动生成 manifest，避免 `MANIFEST` 资源重复；宽字符入口与 `/utf-8` 已在 CMakeLists 统一处理。
 

@@ -182,7 +182,7 @@
 | R4 | StateManager 仅内存，daemon 重启后 lastResult/maxTriggers 丢失 | 低 | **已修复（第 4 轮）**：`config\runtime-state.json` 持久化（tmp+rename 原子写）；持久化 lastResult/lastExecuted/executeCount/status/paused + triggerCount（原 RuleEntry::triggerCount 迁入 StateManager）；daemon 启动 loadFromDisk；损坏/缺失按空状态容错；5 单测 + `probe-state-persist.py` 实机验证（重启后 Trigger count 1→2 连续） |
 | R5 | 无条件/动作恢复层（快照、所有权、仲裁） | 设计缺口 | P0/P2 路线图项；音频等「可逆动作」落地前必须先建 |
 | R6 | 试运行动作链摘要未在 UI 呈现 | 低 | **已修复（第 2 轮）**：解析 + 渲染 + 双语键，L10n 1243 键对称（第 3 轮执行历史页签后增至 1264） |
-| R7 | docs/TEST_REPORT.md、BUILD.md 仍写「45 个测试」；PERF_REPORT 为旧架构模板 | 低 | 本轮更新 TEST_REPORT/BUILD 计数；PERF 重测列入待办 |
+| R7 | docs/TEST_REPORT.md、BUILD.md 仍写「45 个测试」；PERF_REPORT 为旧架构模板 | 低 | **已修复（第 4 轮续）**：TEST_REPORT/BUILD 计数更新为 172，新增第 4 轮验收表；PERF_REPORT 重写为当前架构——daemon 空闲实测 WS 20.9MB / Private 4.9MB / 12 线程 / 282 句柄 / CPU 0.45s·8s，UI 进程待测 |
 | R8 | 计划任务启动项枚举未实现（分类占位存在） | 低 | DEPLOY.md 已注明「暂不支持」 |
 
 ## 3. 已消除的历史风险（留档）

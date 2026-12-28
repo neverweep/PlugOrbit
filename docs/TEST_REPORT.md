@@ -1,10 +1,10 @@
 # 功能测试报告（历史模板）
 
 > **状态说明**：本文中的「真机验收 10/10」与 UI 控件描述来自旧 D2D 单 EXE 架构。
-> 当前架构为 C# WinUI 3 主程序 + C++ daemon，149 个 C++ 单元测试仍然有效（第 1 轮 +10 命令执行器、第 2 轮 +3 执行历史）；
+> 当前架构为 C# WinUI 3 主程序 + C++ daemon，172 个 C++ 单元测试仍然有效（第 1 轮 +10 命令执行器、第 2 轮 +3 执行历史、第 3 轮后 +22：waitForExit 2 / 状态稳定 7 / 优先级 6 / 运行状态持久化 5 / rearm 1 / 剩余容量 2）；
 > 真机验收脚本待迁移，当前构建后置验证以 `build-all.bat` 的冒烟结果为准。
 > 详见 [`docs/BUILD.md`](BUILD.md)、[`docs/ACCEPTANCE.md`](ACCEPTANCE.md) 与 [`docs/DEVELOPMENT_LOG.md`](DEVELOPMENT_LOG.md)。
-> 说明：以下为历史验收清单。单元测试已在本机通过（149/149，2026-12-28 实跑）；
+> 说明：以下为历史验收清单。单元测试已在本机通过（172/172，2026-12-29 实跑）；
 > 硬件相关项需在目标机器真机执行。
 
 ## 单元测试（已通过）
@@ -28,13 +28,13 @@
 
 | **执行历史（第 2 轮新增）**：JSONL 记录格式（字段齐全/无换行）/ 过期判定纯函数（当日、0=永不过期、差 27 天、差 57 天、非历史文件、未来日期）/ 真实落盘往返（内存 recent 顺序、规则名反查回退、异步落盘 2 行 JSONL） | PASS (3) |
 
-**合计 149 / 149 通过（基线 136 + 第 1 轮 10 + 第 2 轮 3，2026-12-28 build.bat 实跑）。**
+**合计 172 / 172 通过（基线 136 + 第 1 轮 10 + 第 2 轮 3 + 第 3 轮后 22，2026-12-29 build-vs 实跑）。**
 
 ## 第 3 轮实机验收（2026-12-28，执行历史 UI）
 
 | 验证项 | 内容 | 结果 |
 | --- | --- | --- |
-| 单元测试回归 | VS 2026 工具链实跑 build-vs\Release\PlugOrbitTests.exe（StateManager/RuleEngine 改动后） | PASS 149/149 |
+| 单元测试回归 | VS 2026 工具链实跑 build-vs\Release\PlugOrbitTests.exe（StateManager/RuleEngine 改动后） | PASS 172/172 |
 | 语言资源校验 | check_l10n.py（+21 键 → 1264 对称） | PASS |
 | 全链路构建 | build-all.bat：C++ + UI + L10n + 产物校验 + 冒烟 | PASS 9/9 |
 | IPC 实机探针 | rule.test 触发 → history.get 返回 9 条（1 rule.triggered + 6 Launch app 成功 + 2 Action chain 失败）；手动测试路径补记与 action 字段修复实测生效 | PASS |
@@ -42,6 +42,20 @@
 | UI 页签渲染 | UIA 探针：SelectorBar 双页签在树、切「执行历史」后 HistoryList 9 行（主行规则名/副行形态·动作·详情/成败文字） | PASS |
 | 成败筛选 | 选「失败」后 9 行收敛为 2 行全失败记录 | PASS |
 | 双语资源 | 17 个新键 zh/en 值静态断言（英文重启后生效为既有行为） | PASS |
+
+## 第 4 轮实机验收（2026-12-29，R3 三字段 / R4 持久化 / 1.13 rearm / 1.10 剩余空间 / 1.15 UI）
+
+| 验证项 | 内容 | 结果 |
+| --- | --- | --- |
+| 单元测试回归 | build-vs\Release\PlugOrbitTests.exe | PASS 172/172 |
+| 语言资源校验 | check_l10n.py | PASS 1276 键对称 |
+| waitForProcess | `scripts/probe-waitforprocess.py`：长任务 ping 等 ~5s 退出后短任务才启动（顺序日志 + elapsed 5.5s） | PASS ×2 |
+| stateStableCount | settings.update state_stable_count 2→3 生效（settings.get 回读） | PASS |
+| priority | `scripts/probe-priority.py`：数组顺序 low(9) 在前、high(1) 先执行（order.txt = [high, low]） | PASS ×2 |
+| StateManager 持久化 | `scripts/probe-state-persist.py`：两任 daemon 接力，第二任 rule.triggered detail = "Trigger count 2" | PASS ×2 |
+| 条件持续满足 rearm | `scripts/probe-rearm.py`：rearm_interval_ms=2000，7 秒内 5 次触发（Trigger count 1..5） | PASS ×2 |
+| 剩余空间阈值 | 2 项 MatchTests 单测通过；**实机不可验**（存储监控只收可移动盘，本机无盘） | 单测 PASS |
+| 冲突提示 UI | `scripts/verify-conflict-hint-ui.py`：2 启用 +1 禁用规则同绑 notepad.exe → 规则页渲染冲突提示并提到对端规则名 | PASS ×2 |
 
 ## 真机验收（已通过 10 / 10）
 
