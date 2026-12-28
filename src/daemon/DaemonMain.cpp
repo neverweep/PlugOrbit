@@ -370,6 +370,8 @@ LRESULT CALLBACK daemonWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         }
         if (wParam == kNetworkPollTimerId) {
             hl::DeviceMonitor::instance().verifyNetworkStates();
+            // 音频端点与网络同车轮询（3 秒一轮，审计 1.3）
+            hl::DeviceMonitor::instance().verifyAudioStates();
             return 0;
         }
         if (wParam == kSourcePollTimerId) {

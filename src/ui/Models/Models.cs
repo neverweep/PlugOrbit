@@ -13,7 +13,8 @@ public enum DeviceCategory { Unknown = 0, Network, Storage, Display, Peripheral 
 public enum DeviceType { Unknown = 0, Usb, Bluetooth, Display, Pnp,
     WiredNetwork = 5, WirelessNetwork = 6,
     UsbFlashDrive = 7, PortableHardDrive = 8, SdCard = 9, Volume = 10,
-    Mouse = 11, Keyboard = 12, Camera = 13, Microphone = 14 }
+    Mouse = 11, Keyboard = 12, Camera = 13, Microphone = 14,
+    Speaker = 15, AudioInput = 16 }
 
 /// <summary>文本匹配模式：包含（默认）/ 精确 / 通配符 / 正则。</summary>
 public enum MatchMode { Contains = 0, Exact, Wildcard, Regex }

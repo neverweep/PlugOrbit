@@ -7,6 +7,7 @@
 #include "DisplayMonitor.h"
 #include "NetworkMonitor.h"
 #include "StorageMonitor.h"
+#include "AudioMonitor.h"
 #include "Logger.h"
 #include "Utils.h"
 #include <dbt.h>
@@ -21,7 +22,8 @@ DeviceMonitor::DeviceMonitor()
       bluetooth_(std::make_unique<BluetoothMonitor>()),
       display_(std::make_unique<DisplayMonitor>()),
       network_(std::make_unique<NetworkMonitor>()),
-      storage_(std::make_unique<StorageMonitor>()) {}
+      storage_(std::make_unique<StorageMonitor>()),
+      audio_(std::make_unique<AudioMonitor>()) {}
 
 DeviceMonitor::~DeviceMonitor() = default;
 
@@ -52,6 +54,7 @@ bool DeviceMonitor::initialize(HWND hwnd, const Settings& settings, DeviceEventC
     display_->setCallback([this](const DeviceEvent& e) { emit(e); });
     network_->setCallback([this](const DeviceEvent& e) { emit(e); });
     storage_->setCallback([this](const DeviceEvent& e) { emit(e); });
+    audio_->setCallback([this](const DeviceEvent& e) { emit(e); });
 
     initialized_.store(true);
     return true;
@@ -133,6 +136,9 @@ void DeviceMonitor::scanInitialDevices() {
 
     // 网络：首轮轮询只建立基线快照（不发事件），下一轮开始差分
     verifyNetworkStates();
+
+    // 音频端点：首轮只建基线（不发事件）；之后 verifyAudioStates 差分
+    verifyAudioStates();
 
     // 存储：物理盘 + 已挂载卷入库（可移动盘才算，见 ClassifyStorageDevice）
     auto storage = storage_->enumerate();
@@ -223,6 +229,13 @@ std::vector<DeviceEvent> DeviceMonitor::verifyBluetoothStates() {
 std::vector<DeviceEvent> DeviceMonitor::verifyNetworkStates() {
     if (!initialized_.load() || paused_.load()) return {};
     auto changes = network_->verifyNetworkStates();
+    for (const auto& e : changes) emit(e);
+    return changes;
+}
+
+std::vector<DeviceEvent> DeviceMonitor::verifyAudioStates() {
+    if (!initialized_.load() || paused_.load()) return {};
+    auto changes = audio_->verifyAudioStates();
     for (const auto& e : changes) emit(e);
     return changes;
 }

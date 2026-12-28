@@ -42,6 +42,7 @@ set(HL_HARDWARE
     src/hardware/DisplayMonitor.cpp
     src/hardware/NetworkMonitor.cpp
     src/hardware/StorageMonitor.cpp
+    src/hardware/AudioMonitor.cpp
 )
 set(HL_ENGINE
     src/engine/Debouncer.cpp
@@ -144,7 +145,7 @@ target_link_libraries(PlugOrbit.Daemon PRIVATE
     kernel32 user32 gdi32 shell32 ole32 advapi32
     comctl32 dwmapi uxtheme shlwapi setupapi cfgmgr32
     psapi bthprops comdlg32 windowsapp
-    iphlpapi wlanapi taskschd
+    iphlpapi wlanapi taskschd mmdevapi
 )
 set_target_properties(PlugOrbit.Daemon PROPERTIES
     OUTPUT_NAME "PlugOrbit.Daemon"

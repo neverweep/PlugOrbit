@@ -16,6 +16,7 @@ class BluetoothMonitor;
 class DisplayMonitor;
 class NetworkMonitor;
 class StorageMonitor;
+class AudioMonitor;
 
 // 设备变更回调（在 UI 线程消息循环所在的线程触发）
 using DeviceEventCallback = std::function<void(const DeviceEvent&)>;
@@ -64,6 +65,10 @@ public:
     // 漏报场景（集线器、快速插拔、休眠唤醒）下插拔状态最终一致。
     std::vector<DeviceEvent> verifyUsbPnpStates();
 
+    // 音频端点状态校验（第 4 轮续，审计 1.3）：Core Audio MMDevice 枚举 +
+    // 差分，产出音频端点到达/移除事件（3 秒一轮，与网络轮询同车）。
+    std::vector<DeviceEvent> verifyAudioStates();
+
     // 查询当前所有已知设备（来自 DeviceRegistry 快照）。
     std::vector<DeviceInfo> knownDevices() const;
 
@@ -77,6 +82,7 @@ public:
     DisplayMonitor& display() { return *display_; }
     NetworkMonitor& network() { return *network_; }
     StorageMonitor& storage() { return *storage_; }
+    AudioMonitor& audio() { return *audio_; }
 
 private:
     DeviceMonitor();
@@ -104,6 +110,7 @@ private:
     std::unique_ptr<DisplayMonitor> display_;
     std::unique_ptr<NetworkMonitor> network_;
     std::unique_ptr<StorageMonitor> storage_;
+    std::unique_ptr<AudioMonitor> audio_;
 };
 
 } // namespace hl

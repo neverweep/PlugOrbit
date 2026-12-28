@@ -431,3 +431,30 @@
 
 - PowerShell 专用步骤未做；外部事件 API（Named Pipe/HTTP 入站）未做。
 - 剩余审计项：R5 恢复层（快照/所有权/仲裁）；能力矩阵其余项（音频 1.3、显示写入 1.4、电源 1.7、蓝牙动作 1.9、文件复制 1.10、通知 1.11 等）。
+
+## 第 4 轮续：音频设备发现与热插拔事件（审计 1.3，2026-12-29）
+
+### 用户价值与场景
+
+审计 1.3：音频只有 PnP 层把 AudioEndpoint 类设备识别为麦克风；无 Core Audio 端点语义、无独立音频输出/输入设备类型、无音频端点热插拔事件。用户无法写「插入耳机时切到静音」「拔掉麦克风时停止录音」类规则。本轮做只读事件+条件的第一步（无恢复负担）。
+
+### 实施范围
+
+- `src/hardware/AudioMonitor.{h,cpp}`（新增）：Core Audio MMDevice（`IMMDeviceEnumerator::EnumAudioEndpoints`，eRender + eCapture，DEVICE_STATE_ACTIVE 过滤）枚举端点；`AUDIO\<MMDevice id>` 稳定 id；`verifyAudioStates()` 3 秒轮询差分 → 到达/移除事件（首轮只建基线不误报）；端点属性 `endpoint_id`/`direction`/`friendly_name`。
+- `Types.h`：`DeviceType::Speaker = 15`（音频输出）/`AudioInput = 16`（音频输入）；`EventType::AudioOutputArrived/Removed`、`AudioInputArrived/Removed`（追加值）；内联 `AudioArrivalEvent`/`AudioRemovalEvent` 映射（放在 EventType 之后）。
+- `DeviceMonitor`：audio_ 成员 + verifyAudioStates + scanInitialDevices 建基线 + 回调接线；daemon 网络轮询定时器同车调 verifyAudioStates。
+- `EventDispatcher`：音频 deviceType 走 pnpDebounce；防抖后事件形态修正覆盖音频事件（到达/移除互转）。
+- CMake：daemon 源加 AudioMonitor.cpp，链接 `mmdevapi`。
+- UI：`DeviceType` 枚举 + DeviceDisplay 文本（音频输出/音频输入）+ 图标 + EnumText.SubTypes 外设列表；resw +2 键（L10n 1280 对称）。
+- 测试：`tests/MatchTests.cpp` +1（AudioEndpointEventMapping）。
+
+### 验证结果
+
+- 单元测试：**177/177 PASS**
+- daemon/UI 构建 0 错误；L10n 1280 键对称
+- 实机（隔离 daemon + `device.get_list`）：**枚举到 11 个音频端点**（type 15 输出 5 个：扬声器/Headphones/Soundboard 等；type 16 输入 6 个：麦克风阵列/Mic In/Stream Mix 等），属性 direction 正确；首轮无事件（日志无音频记录，无误报）
+
+### 遗留
+
+- 音量/静音、默认设备切换（需 State Snapshot 层先行——路线图前置条件）；IMMNotificationClient 事件驱动（替代轮询）后续再做。
+- 剩余：R5 恢复层（设计缺口）、显示设置写入 1.4、电源 1.7、蓝牙动作 1.9、文件复制 1.10、通知 1.11、PowerShell 步骤、外部事件 API。

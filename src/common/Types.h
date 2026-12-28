@@ -33,6 +33,9 @@ enum class DeviceType : int {
     UsbFlashDrive = 7, PortableHardDrive = 8, SdCard = 9, Volume = 10,
     // 外设细分
     Mouse = 11, Keyboard = 12, Camera = 13, Microphone = 14,
+    // 音频端点（第 4 轮续，审计 1.3）：Core Audio MMDevice 逻辑端点层
+    // （与 PnP 的 AudioEndpoint 物理接口层分开；类似 Volume 与物理盘的关系）
+    Speaker = 15, AudioInput = 16,
 };
 
 // DeviceType -> DeviceCategory 的固定映射（匹配与 UI 分组共用）。
@@ -81,6 +84,8 @@ inline const wchar_t* DeviceTypeText(DeviceType t) {
     case DeviceType::Keyboard: return L"Keyboard";
     case DeviceType::Camera: return L"Camera";
     case DeviceType::Microphone: return L"Microphone";
+    case DeviceType::Speaker: return L"Speaker";
+    case DeviceType::AudioInput: return L"Audio input";
     default: return L"Unknown";
     }
 }
@@ -136,7 +141,23 @@ enum class EventType {
     SsidChanged,            // 无线网络切换 SSID（防抖确认后触发）
     DeviceEnabled,          // 设备被启用
     DeviceDisabled,         // 设备被禁用
+    // ---- 音频端点事件（第 4 轮续，审计 1.3，追加值）----
+    AudioOutputArrived,     // 音频输出端点到达（扬声器/耳机等 Render 端点）
+    AudioOutputRemoved,     // 音频输出端点移除
+    AudioInputArrived,      // 音频输入端点到达（麦克风/线路输入等 Capture 端点）
+    AudioInputRemoved,      // 音频输入端点移除
 };
+
+// 音频端点类型 -> 到达/移除事件类型（第 4 轮续，审计 1.3）。
+// 内联纯函数：AudioMonitor 与单测共用，保证「输出/输入」与事件的映射口径一致。
+inline EventType AudioArrivalEvent(DeviceType t) {
+    return t == DeviceType::Speaker ? EventType::AudioOutputArrived : EventType::AudioInputArrived;
+}
+inline EventType AudioRemovalEvent(DeviceType t) {
+    return t == DeviceType::Speaker ? EventType::AudioOutputRemoved : EventType::AudioInputRemoved;
+}
+
+
 
 // ---------------------------------------------------------------- 设备
 

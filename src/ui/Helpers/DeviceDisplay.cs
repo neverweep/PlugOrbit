@@ -25,6 +25,8 @@ public static class DeviceDisplay
         DeviceType.Keyboard => "键盘",
         DeviceType.Camera => "摄像头",
         DeviceType.Microphone => "麦克风",
+        DeviceType.Speaker => "音频输出",
+        DeviceType.AudioInput => "音频输入",
         _ => "未知",
     };
 
@@ -117,6 +119,8 @@ public static class DeviceDisplay
         DeviceType.Keyboard => ("\xE765", brush("#A78BFA")),            // 键盘：淡紫
         DeviceType.Camera => ("\xE722", brush("#22D3EE")),              // 摄像头：青
         DeviceType.Microphone => ("\xE720", brush("#F87171")),          // 麦克风：红
+        DeviceType.Speaker => ("\xE7F5", brush("#FBBF24")),            // 音频输出：黄
+        DeviceType.AudioInput => ("\xE720", brush("#FB923C")),         // 音频输入：橙
         DeviceType.Usb => ("\xE88E", brush("#94A3B8")),                 // 通用USB：灰蓝
         DeviceType.Pnp => ("\xE957", brush("#94A3B8")),                 // PnP：灰蓝
         _ => ("\xE9CE", brush("#94A3B8")),                              // 未知：问号

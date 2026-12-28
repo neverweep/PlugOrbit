@@ -3862,4 +3862,10 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   <data name="捕获命令输出（stdout+stderr 写入日志，最多 64KB；仅勾选等待时生效）" xml:space="preserve">
     <value>Capture command output (stdout+stderr into the log, up to 64KB; wait completion required)</value>
   </data>
+  <data name="音频输出" xml:space="preserve">
+    <value>Audio output</value>
+  </data>
+  <data name="音频输入" xml:space="preserve">
+    <value>Audio input</value>
+  </data>
 </root>

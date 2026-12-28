@@ -860,3 +860,16 @@ TTEST(AttributeLeafFreeCapacityUsesFreeBytesOnly)
     EXPECT(!EvaluateAttributeLeaf(node, devices, {}));
     return true;
 }
+
+// 音频端点类型与事件映射（第 4 轮续，审计 1.3）：输出/输入的到达与移除事件
+// 必须一一对应，否则「插入耳机」会被记成麦克风事件。
+TTEST(AudioEndpointEventMapping)
+{
+    EXPECT(AudioArrivalEvent(DeviceType::Speaker) == EventType::AudioOutputArrived);
+    EXPECT(AudioRemovalEvent(DeviceType::Speaker) == EventType::AudioOutputRemoved);
+    EXPECT(AudioArrivalEvent(DeviceType::AudioInput) == EventType::AudioInputArrived);
+    EXPECT(AudioRemovalEvent(DeviceType::AudioInput) == EventType::AudioInputRemoved);
+    // 非 Speaker 的音频类型归入输入侧（防御：未知类型的端点不误报为输出）
+    EXPECT(AudioArrivalEvent(DeviceType::Microphone) == EventType::AudioInputArrived);
+    return true;
+}

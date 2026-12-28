@@ -92,7 +92,7 @@ public static class EnumText
             { DeviceType.UsbFlashDrive, DeviceType.PortableHardDrive, DeviceType.SdCard, DeviceType.Volume },
         DeviceCategory.Display => new[] { DeviceType.Display },
         DeviceCategory.Peripheral => new[]
-            { DeviceType.Mouse, DeviceType.Keyboard, DeviceType.Camera, DeviceType.Microphone, DeviceType.Usb, DeviceType.Bluetooth, DeviceType.Pnp },
+            { DeviceType.Mouse, DeviceType.Keyboard, DeviceType.Camera, DeviceType.Microphone, DeviceType.Speaker, DeviceType.AudioInput, DeviceType.Usb, DeviceType.Bluetooth, DeviceType.Pnp },
         _ => Array.Empty<DeviceType>(),
     };
 

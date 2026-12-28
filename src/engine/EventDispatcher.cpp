@@ -41,6 +41,9 @@ void EventDispatcher::dispatch(const DeviceEvent& e) {
     case DeviceType::Camera:
     case DeviceType::Microphone:
         debounceMs = s.pnpDebounceMs; break;
+    case DeviceType::Speaker:
+    case DeviceType::AudioInput:
+        debounceMs = s.pnpDebounceMs; break;
     default: debounceMs = 200; break;
     }
 
@@ -68,13 +71,17 @@ void EventDispatcher::dispatch(const DeviceEvent& e) {
             if (evType == EventType::DeviceRemove || evType == EventType::PnpRemove ||
                 evType == EventType::BluetoothDisconnected ||
                 evType == EventType::NetworkDisconnected ||
-                evType == EventType::VolumeUnmounted)
+                evType == EventType::VolumeUnmounted ||
+                evType == EventType::AudioOutputRemoved ||
+                evType == EventType::AudioInputRemoved)
                 finalType = EventType::DeviceArrival;
         } else {
             if (evType == EventType::DeviceArrival || evType == EventType::PnpArrival ||
                 evType == EventType::BluetoothConnected ||
                 evType == EventType::NetworkConnected ||
-                evType == EventType::VolumeMounted)
+                evType == EventType::VolumeMounted ||
+                evType == EventType::AudioOutputArrived ||
+                evType == EventType::AudioInputArrived)
                 finalType = EventType::DeviceRemove;
         }
 
