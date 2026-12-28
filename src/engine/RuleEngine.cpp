@@ -419,7 +419,7 @@ void RuleEngine::applyMatched(const RulePtr& entry) {
                 // 排队期间条件可能已失效（applyUnmatched 会把状态打回 Waiting）：
                 // 只有仍处于 Executing 才执行，避免启动一个既已不再需要的程序。
                 if (entry->machine->status() != RuleStatus::Executing) return;
-                executeApplications(entry, false);
+                executeApplications(entry, false, gen);
                 executeServiceActions(entry, true);
                 executeActionSteps(entry, gen);
                 entry->machine->markActive();
@@ -454,7 +454,7 @@ void RuleEngine::applyMatched(const RulePtr& entry) {
                 recordTrigger(entry);
                 enqueueAction(gen, [this, entry, gen] {
                     if (entry->machine->status() != RuleStatus::Executing) return;
-                    executeApplications(entry, false);
+                    executeApplications(entry, false, gen);
                     executeServiceActions(entry, true);
                     executeActionSteps(entry, gen);
                     entry->machine->markActive();
@@ -516,8 +516,9 @@ void RuleEngine::applyUnmatched(const RulePtr& entry) {
 }
 
 void RuleEngine::launchApplication(const RulePtr& entry, const ApplicationConfig& app,
-                                   std::optional<ProcessIndex>* procIdxCache) {
+                                   std::optional<ProcessIndex>* procIdxCache, uint64_t gen) {
     if (!app.enabled) return;   // 条目级禁用：不启动该程序
+    if (gen == 0) gen = generation_;   // 未传代次（防御）时取当前值
 
     // 一次进程快照服务本规则的全部程序条目：缓存由调用方传入（executeApplications
     // 跨程序共享；动作链 RunApplication 传入局部 cache 变量或 nullptr 各自建）。
@@ -578,6 +579,37 @@ void RuleEngine::launchApplication(const RulePtr& entry, const ApplicationConfig
         return;
     }
 
+    // waitForProcess 条目：等待本程序退出后再返回（后续程序/服务/动作链步骤自然延后）。
+    // 上限 10 分钟 + 可中断（daemon 退出 / 配置热重载），等待期间动作线程按既有设计允许阻塞。
+    if (app.waitForProcess && result.pid != 0) {
+        const HANDLE cancel = actionCancelEvent();
+        bool exited = false;
+        int remain = 600000;   // 与动作链 Wait 步骤一致的上限
+        while (remain > 0) {
+            {
+                std::lock_guard<std::mutex> lk(mu_);
+                if (gen != generation_) {   // 配置热重载：作废本次等待
+                    HL_LOG(2, EventType::Info, L"", entry->config.id, L"Launch app",
+                           app.name + L" wait aborted (config reloaded)");
+                    return;
+                }
+            }
+            const int slice = std::min(remain, 100);
+            if (ProcessLauncher::waitForExit(result.pid, slice, cancel)) {
+                exited = true;
+                break;
+            }
+            remain -= slice;
+        }
+        if (exited) {
+            HL_LOG(2, EventType::Info, L"", entry->config.id, L"Launch app",
+                   app.name + L" exited; continuing (waited for process)");
+        } else {
+            HL_LOG(1, EventType::Info, L"", entry->config.id, L"Launch app",
+                   app.name + L" wait timeout/cancelled (10 min limit); continuing");
+        }
+    }
+
     OwnedProcess owned;
     owned.ruleId = entry->config.id;
     owned.applicationId = app.id;
@@ -594,14 +626,14 @@ void RuleEngine::launchApplication(const RulePtr& entry, const ApplicationConfig
     if (procIdxCache) procIdxCache->reset();
 }
 
-void RuleEngine::executeApplications(const RulePtr& entry, bool manual) {
+void RuleEngine::executeApplications(const RulePtr& entry, bool manual, uint64_t gen) {
     (void)manual;
     // 一次进程快照服务本规则的全部程序条目（跨程序共享缓存；只有真正启动了
     // 新进程时才由 launchApplication 清空缓存，其余条目复用同一份快照）。
     std::optional<ProcessIndex> procIdx;
     for (const auto& app : entry->config.applications) {
         if (!app.enabled) continue;
-        launchApplication(entry, app, &procIdx);
+        launchApplication(entry, app, &procIdx, gen);
     }
     // 清理已退出的登记进程：仅在规则触发时低频执行，避免归属表无限增长。
     ProcessManager::instance().pruneDead();
@@ -688,7 +720,7 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
                     break;
                 }
             }
-            launchApplication(entry, *app, &procIdx);
+            launchApplication(entry, *app, &procIdx, gen);
             break;
         }
         case ActionStepKind::RunService: {
@@ -1019,7 +1051,7 @@ void RuleEngine::evaluateRule(const std::wstring& ruleId, bool manual) {
             // 否则动作线程里的 markError() 会在规则已被打回 Waiting 之后把状态改成
             // Error（永久卡死）。状态机迁移与副作用保持同一线程内的先后顺序。
             const bool queued = enqueueAction(target->generation, [this, target, ruleId, gen = target->generation] {
-                executeApplications(target, true);
+                executeApplications(target, true, gen);
                 executeServiceActions(target, true);
                 executeActionSteps(target, gen);
                 target->machine->markActive();
@@ -1075,7 +1107,7 @@ void RuleEngine::triggerRuleFromChain(const std::wstring& ruleId,
     }
     const uint64_t gen = target->generation;
     const bool queued = enqueueAction(gen, [this, target, ruleId, gen, ancestors] {
-        executeApplications(target, true);
+        executeApplications(target, true, gen);
         executeServiceActions(target, true);
         executeActionSteps(target, gen, std::move(ancestors));
         target->machine->markActive();

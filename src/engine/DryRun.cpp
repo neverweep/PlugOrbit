@@ -63,6 +63,7 @@ ActionPlan PlanApplication(const ApplicationConfig& app, const DryRunContext& ct
     if (!running) {
         plan.action = PlannedAction::Launch;
         plan.reason = L"No running instance; will launch";
+        if (app.waitForProcess) plan.reason += L" and wait for it to exit";
         return plan;
     }
 

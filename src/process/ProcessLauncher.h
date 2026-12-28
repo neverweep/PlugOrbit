@@ -21,6 +21,11 @@ public:
     // 启动程序。返回 PID 与创建时间用于进程归属登记。
     static LaunchResult launch(const ApplicationConfig& app);
 
+    // 等待指定进程退出（waitForProcess 条目语义：等待退出后再执行后续动作）。
+    // 分片等待（100ms/片），每片检查 cancelEvent（daemon 退出时置位）。
+    // 返回 true=进程已退出（或句柄打不开，无法等待，不阻塞）；false=超时或被取消。
+    static bool waitForExit(DWORD pid, int timeoutMs, HANDLE cancelEvent);
+
     // 是否为 MSIX/WindowsApps 打包应用路径（位于受保护的 WindowsApps 目录）。
     static bool IsMsixPackagedPath(const std::wstring& path);
 

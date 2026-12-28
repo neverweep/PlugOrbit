@@ -1,6 +1,7 @@
 #include "ProcessLauncher.h"
 #include "ProcessDetector.h"
 #include "Utils.h"
+#include <windows.h>
 #include <shellapi.h>
 #include <shobjidl_core.h>
 #include <sstream>
@@ -8,6 +9,7 @@
 #include <cstdio>
 #include <fstream>
 #include <vector>
+#include <algorithm>
 
 namespace hl {
 
@@ -213,6 +215,29 @@ static LaunchResult activateMsix(const std::wstring& aumid, const std::wstring& 
     r.pid = finalPid;
     r.creationTime = ct;
     return r;
+}
+
+bool ProcessLauncher::waitForExit(DWORD pid, int timeoutMs, HANDLE cancelEvent) {
+    if (pid == 0) return true;
+    const int budget = std::max(0, std::min(600000, timeoutMs));   // 上限 10 分钟，同 Wait 步骤
+    // 0x00100000 = PROCESS_SYNCHRONIZE（WIN32_LEAN_AND_MEAN + WINVER 组合下该宏
+    // 在部分 SDK 头里被条件编译裁掉，直接用数值定义，MinGW/MSVC 双工具链可用）。
+    // 权限不足打不开句柄时不视为失败（例如已提升进程），按「无法等待=不阻塞后续动作」处理。
+    constexpr DWORD kProcessSynchronize = 0x00100000L;
+    HANDLE h = OpenProcess(kProcessSynchronize | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) return true;
+    int remain = budget;
+    bool exited = false;
+    while (remain > 0) {
+        const DWORD slice = static_cast<DWORD>(std::min(remain, 100));
+        const DWORD wr = ::WaitForSingleObject(h, slice);
+        if (wr == WAIT_OBJECT_0) { exited = true; break; }
+        if (cancelEvent && ::WaitForSingleObject(cancelEvent, 0) == WAIT_OBJECT_0) break;
+        // 配置热重载代次校验在调用方（RuleEngine）循环内做，这里只管时间与取消。
+        remain -= static_cast<int>(slice);
+    }
+    CloseHandle(h);
+    return exited;
 }
 
 LaunchResult ProcessLauncher::launch(const ApplicationConfig& app) {

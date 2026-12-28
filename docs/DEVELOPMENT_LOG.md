@@ -165,3 +165,42 @@
 
 - 执行历史行右键「按此规则过滤」已实现；导出按钮 JSONL/文本双格式已实现，尚未在实机点击验证（SaveFileDialog 交互）。
 - 执行历史暂无 daemon 主动推送（log.created 同类机制），页签数据在进入时拉取；长时间驻留页签不自动刷新（与事件日志推送刷新不同，属有意取舍——历史只增不改，进入刷新足够）。
+
+## 第 4 轮：waitForProcess 引擎消费（R3 治理第一项，2026-12-28）
+
+### 用户价值与场景
+
+规则编辑器程序表单的「等待进程」复选框（Tip：等待本程序退出后再执行本规则的后续程序/服务）自 v4 起可配置并随配置持久化，但引擎零消费——用户勾选后毫无效果，属于审计 R3 标注的「误导用户」三字段之一，且 README 文案超出实现。本轮让该语义真实生效：多程序规则可表达「先跑 A 等它退出，再跑 B」的顺序编排。
+
+### 源码现状证据
+
+- 字段链路完整但执行零消费：`Types.h:375`（bool waitForProcess）、`ModelJson.cpp:431,562`（wait_for_process 序列化）、UI `RuleEditorPage.xaml.cs:2178,2292`；`grep -r waitForProcess src/engine src/process` 零命中。
+- 执行编排在单线程动作队列（`RuleEngine.h:113-124` 注释明示确认框已可阻塞该线程），等待进程沿用同一阻塞语义安全。
+- 动作链 Wait 步骤已有「分片 100ms + cancelEvent 中断 + 600000ms 上限」成熟模式（`RuleEngine.cpp:646-663`）。
+
+### 设计要点
+
+- `ProcessLauncher::waitForExit(pid, timeoutMs, cancelEvent)`（新增，`ProcessLauncher.h/.cpp`）：`OpenProcess(PROCESS_SYNCHRONIZE|QUERY_LIMITED)`；分片 100ms 等待 + 每片检查取消事件；上限钳制 [0, 600000]；**句柄打不开（如已提升进程）返回 true=不阻塞**——等待是尽力而为，不能因权限让规则卡死。
+- `RuleEngine::launchApplication` 增 `gen` 形参（代次校验）：启动成功且 `app.waitForProcess` 时，10 分钟预算内分片等待，每片先查配置热重载（`gen != generation_` 立即放弃等待）再 `waitForExit`；等待结束打 Info 日志（exited / timeout 两态）。
+- `executeApplications` 链路透传 gen：4 个调用点（2 自然触发 + 2 TriggerRule 联动）全部传入 `gen`，未传时防御性取当前值。
+- DryRun 同步语义展示：`PlanApplication` reason 追加 "and wait for it to exit"（仅 Launch 分支；测试只断言 reason 非空，无破坏）。
+- 有意取舍：等待期间动作线程阻塞（同确认框），后续程序/服务/动作链步骤自然延后——这正是 UI Tip 承诺的行为。
+
+### 实施范围
+
+- `src/process/ProcessLauncher.h/.cpp`：+waitForExit（含 `#include <windows.h>` 与数值定义 `0x00100000`——`PROCESS_SYNCHRONIZE` 宏在 WIN32_LEAN_AND_MEAN+部分 SDK 组合下被条件编译裁掉，MinGW/MSVC 双工具链兼容）。
+- `src/engine/RuleEngine.h/.cpp`：launchApplication/executeApplications 签名增 gen；等待逻辑；4 调用点。
+- `src/engine/DryRun.cpp`：Launch 分支 reason 追加。
+- `tests/LauncherTests.cpp`：+2 测试（wait_for_exit_times_out_and_confirms：真实 ping 进程超时 false→等待退出 true→已退出 true→不存在 PID true→PID0 true；wait_for_exit_clamps_timeout：负数/0 预算立即 false）。
+- `scripts/probe-waitforprocess.py`（新增实机探针）：隔离档案起 daemon，规则含长任务 ping（wait=true）+ 短任务 ping（wait=false），rule.test 触发后断言日志顺序与 elapsed≥5s。
+
+### 验证结果
+
+- 单元测试：**151/151 PASS**（149 基线 + 2 新增；中途 1 次失败系测试自身用不存在 PID 走了 OpenProcess 失败路径，改用 GetCurrentProcessId 修正）。
+- 实机 IPC 探针：**PASS ×2（复跑稳定）**——`wait_for_process` 配置读取 [True, False]；日志顺序「长任务启动 → exited; continuing (waited for process) → 短任务启动」；elapsed 5.5s（= ping 5 秒等待真实发生）。
+- 探针调试发现两个方法论坑（已固化在探针脚本注释）：`rule.test` payload 键是 `id` 不是 `rule_id`（错名静默返回，同 rule_da9 教训）；`enable_logging` 默认 false，探针必须显式开启否则日志内存环为空。
+
+### 遗留
+
+- R3 剩余两字段：`priority`（存储有执行无，需引擎排序/仲裁设计）、`stateStableCount`（DeviceRegistry.stableCount 计数已存在，缺消费方接线）。
+- MSIX 激活路径启动的进程 PID 可能是代理宿主，等待可能等错进程（激活器短轮询已尽量修正为真实实例；边缘场景留观）。

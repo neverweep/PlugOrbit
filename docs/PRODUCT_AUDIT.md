@@ -67,7 +67,7 @@
 | 崩溃 / 无响应 / CPU·内存阈值事件 | 未实现 | 无 IsHungAppWindow/性能计数引用（grep 证实） |
 | 窗口管理动作（最小化/移动/虚拟桌面） | 部分 | 仅 activateWindow(pid)（`ProcessLauncher.cpp:332`）；无其它窗口动作 |
 | 全屏检测 | 未实现 | 无 |
-| 等待进程（waitForProcess 字段） | **部分（UI 有、执行无）** | 字段全链路存在：`Types.h:375`、`ModelJson.cpp:431,560`、UI `RuleEditorPage.xaml.cs:2178,2292`；但 `RuleEngine/ProcessLauncher` 无任何消费（grep 证实）。README「等待进程」文案超出实现，待接线或修文案 |
+| 等待进程（waitForProcess 字段） | **完整（第 4 轮接线）** | UI 复选框全链路 + 引擎消费（`RuleEngine::launchApplication` 启动后等待退出再继续，上限 10 分钟、分片 100ms、daemon 退出/配置热重载可中断；`ProcessLauncher::waitForExit` 权限不足不阻塞）；实机探针验证双程序顺序执行（长任务 ping 等待 ~5s 后短任务才启动）；测试 151 项含 waitForExit 2 项 |
 | 异常退出有限重启 | 未实现 | 无 |
 
 ### 1.6 服务与任务（5.6）—— `部分`
@@ -178,7 +178,7 @@
 | --- | --- | --- | --- |
 | R1 | RunCommand 依赖 PATH 解析 `cmd.exe`（劫持面）+ 无 CREATE_NO_WINDOW + 无超时/退出码 | 中 | **已修复（第 1 轮）**：显式 System32 路径 + CREATE_NO_WINDOW + Job Object 超时/取消终止进程树 + 退出码语义；146 项测试含 10 项命令执行器用例全绿 |
 | R2 | RunCommand 原样字符串语义（与「运行」对话框一致）意味着命令本身可执行任意操作 | 设计固有 | 保留语义 + askUser 可选确认 + 文档明示；不做白名单（会破坏既有用法） |
-| R3 | `priority`/`stateStableCount`/`waitForProcess` 三字段 UI 可配置但引擎不消费 | 中（误导用户） | 后续轮次逐个接线或下架；本轮不动 |
+| R3 | `priority`/`stateStableCount`/`waitForProcess` 三字段 UI 可配置但引擎不消费 | 中（误导用户） | **waitForProcess 已接线（第 4 轮）**：启动后等待退出再继续（10 分钟上限+可中断）；剩余 priority/stateStableCount 待接线 |
 | R4 | StateManager 仅内存，daemon 重启后 lastResult/maxTriggers 丢失 | 低 | 文案已提示（maxTriggers「重启后台服务后计数归零」）；持久化列入 P0 待办 |
 | R5 | 无条件/动作恢复层（快照、所有权、仲裁） | 设计缺口 | P0/P2 路线图项；音频等「可逆动作」落地前必须先建 |
 | R6 | 试运行动作链摘要未在 UI 呈现 | 低 | **已修复（第 2 轮）**：解析 + 渲染 + 双语键，L10n 1243 键对称（第 3 轮执行历史页签后增至 1264） |
@@ -194,7 +194,8 @@
 
 ## 4. 测试基线
 
-- C++ 单元测试 136 项（`build-vs\Release\PlugOrbitTests.exe` 本机 136/136 PASS）。
-- `check_l10n.py`：1239 键对称、en-US 无 CJK、源码字符串全覆盖。
+- C++ 单元测试 151 项（`build-vs\Release\PlugOrbitTests.exe` 本机 151/151 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit）。
+- `check_l10n.py`：1264 键对称、en-US 无 CJK、源码字符串全覆盖。
 - `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
 - 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。
+- 实机 IPC 探针：`scripts/probe-waitforprocess.py`（隔离档案 + 独立管道；双程序顺序执行断言，PASS×2）。

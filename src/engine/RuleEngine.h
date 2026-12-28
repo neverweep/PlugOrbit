@@ -95,11 +95,12 @@ private:
     void applyMatched(const RulePtr& entry);
     void applyUnmatched(const RulePtr& entry);
     void recordTrigger(const RulePtr& entry);
-    void executeApplications(const RulePtr& entry, bool manual);
+    void executeApplications(const RulePtr& entry, bool manual, uint64_t gen = 0);
     // 启动单个程序条目（executeApplications 与动作链 RunApplication 共用）。
     // procIdxCache 为可选的共享进程快照缓存；启动新进程后会被清空。
+    // gen 为配置代次：waitForProcess 等待期间每次分片校验，热重载后作废等待。
     void launchApplication(const RulePtr& entry, const ApplicationConfig& app,
-                           std::optional<ProcessIndex>* procIdxCache = nullptr);
+                           std::optional<ProcessIndex>* procIdxCache = nullptr, uint64_t gen = 0);
     void executeServiceActions(const RulePtr& entry, bool onConnect);
     void applyDisconnectPolicy(const RulePtr& entry);
     // v3 动作链：按顺序执行 actionSteps（Wait/RunApplication/RunService/TriggerRule/RunCommand）。

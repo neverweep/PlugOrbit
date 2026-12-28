@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 using namespace hl;
@@ -107,6 +108,40 @@ TTEST(elevated_params_exclude_exe_path) {
     EXPECT(p.find(L"demo.exe") == std::wstring::npos);
     a.arguments.clear();
     EXPECT(ProcessLauncher::BuildElevatedParameters(a).empty());
+    return true;
+}
+
+// waitForExit（waitForProcess 条目语义的引擎消费基础）：
+// 真实进程（ping -n 模拟长任务）验证「退出前超时返回 false、退出后返回 true」。
+TTEST(wait_for_exit_times_out_and_confirms) {
+    // 1) 短超时等长任务：超时返回 false（ping 3 秒 > 等待 300ms）
+    STARTUPINFOW si{}; si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
+    std::wstring cmd = L"cmd.exe /d /c ping -n 3 127.0.0.1 > NUL";
+    std::vector<wchar_t> buf(cmd.begin(), cmd.end()); buf.push_back(L'\0');
+    EXPECT(CreateProcessW(nullptr, buf.data(), nullptr, nullptr, FALSE,
+                          CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi));
+    EXPECT(!ProcessLauncher::waitForExit(pi.dwProcessId, 300, nullptr));   // 超时
+    // 2) 继续等满剩余时间：进程退出后返回 true
+    EXPECT(ProcessLauncher::waitForExit(pi.dwProcessId, 5000, nullptr));
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+
+    // 3) 已退出进程：立即 true（不阻塞）
+    EXPECT(ProcessLauncher::waitForExit(pi.dwProcessId, 200, nullptr));
+    // 4) 不存在的 PID：OpenProcess 失败 → true（无法等待=不阻塞）
+    EXPECT(ProcessLauncher::waitForExit(0x7FFFFFF0, 100, nullptr));
+    // 5) PID=0：直接 true
+    EXPECT(ProcessLauncher::waitForExit(0, 100, nullptr));
+    return true;
+}
+
+// waitForExit 超时钳制：负数/0 统一收敛到 budget=0，循环不执行 → 按「没等到」返回 false。
+// 用测试进程自身（必然存活、OpenProcess 必然成功）保证确定性；
+// 不存在 PID 走 OpenProcess 失败→true（无法等待=不阻塞）路径，已在上一用例覆盖。
+TTEST(wait_for_exit_clamps_timeout) {
+    EXPECT(!ProcessLauncher::waitForExit(GetCurrentProcessId(), -5, nullptr));
+    EXPECT(!ProcessLauncher::waitForExit(GetCurrentProcessId(), 0, nullptr));
     return true;
 }
 
