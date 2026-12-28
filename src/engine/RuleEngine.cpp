@@ -264,6 +264,17 @@ void RuleEngine::evaluateFiltered(bool initial, const std::wstring* onlyReplayDe
             else if (initial && met) toMatch.push_back(e);
         }
     }
+    // priority（规则优先级）：多条规则在同一轮求值中同时命中时，按「数值越小越先执行」
+    // 依次 applyMatched。原先 rules_ 是 unordered_map，遍历顺序不确定，UI 提示的
+    // 「priority 决定执行次序」实际未生效（R3）。这里对 toMatch/toUnmatch 稳定排序
+    // （同 priority 保持收集顺序即 unordered_map 顺序，稳定排序不打乱既有相对行为）。
+    // 注意：priority 只约束「同一轮命中的规则之间的串行投递顺序」——动作仍经
+    // 动作线程单队列执行，跨轮的先来后到不受 priority 影响。
+    std::stable_sort(toMatch.begin(), toMatch.end(),
+        [](const RulePtr& a, const RulePtr& b) { return RulePriorityLess(a->config, b->config); });
+    std::stable_sort(toUnmatch.begin(), toUnmatch.end(),
+        [](const RulePtr& a, const RulePtr& b) { return RulePriorityLess(a->config, b->config); });
+
     // 注意：不能在持锁状态下调用 applyMatched/applyUnmatched，因为它们触发的
     // 状态机回调会再次获取 mu_。这里只在每次迭代前做一次短促的代次校验。
     auto stillCurrent = [this, gen]() {

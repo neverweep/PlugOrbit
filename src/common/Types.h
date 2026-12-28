@@ -510,6 +510,12 @@ struct RuleConfig {
     std::vector<ActionStep> actionSteps;   // 动作链（v3 新增；旧配置缺省为空 = 仅原有程序/服务动作）
 };
 
+// 规则优先级比较（RuleEngine 同一轮同时命中的规则按「数值越小越先执行」排序）。
+// 内联纯函数：供引擎与单测共用，避免把 priority 语义锁死在私有实现里。
+inline bool RulePriorityLess(const RuleConfig& a, const RuleConfig& b) {
+    return a.priority < b.priority;
+}
+
 // ---------------------------------------------------------------- 进程归属
 
 // 由 Launcher 启动的进程记录。关闭时必须同时校验 PID 与创建时间，

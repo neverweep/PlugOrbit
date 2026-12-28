@@ -214,6 +214,7 @@ if(HL_BUILD_TESTS)
         tests/CommandRunnerTests.cpp
         tests/ExecutionHistoryTests.cpp
         tests/NetworkStableTests.cpp
+        tests/PriorityTests.cpp
         src/common/Utils.cpp
         src/config/ConfigManager.cpp
         src/config/ModelJson.cpp

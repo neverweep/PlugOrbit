@@ -235,3 +235,34 @@
 ### 遗留
 
 - R3 仅剩 priority（存储有、执行无，需引擎排序/仲裁设计——与条件边沿 #79 同属引擎语义层）。
+
+## 第 4 轮续：priority 引擎消费接线（R3 第三字段/收尾，2026-12-29）
+
+### 用户价值与场景
+
+规则编辑器基础信息卡片的「优先级」输入框提示「多条规则同时命中时的执行次序，数值越小越先执行」，但 `rules_` 是 `unordered_map`，同轮命中的规则按不确定顺序 applyMatched——UI 承诺与实际行为不符（R3 最后一字段）。本轮让 priority 真实生效。
+
+### 设计要点
+
+- 语义落点：`RuleEngine::evaluateFiltered` 收集的 `toMatch`/`toUnmatch` 是本轮同时命中的规则集合；对其 `std::stable_sort` 按 priority 升序（同值保持收集顺序=既有相对行为不打乱）。
+- 比较器抽成 `RulePriorityLess`（`Types.h` 内联纯函数）供引擎与 6 项单测共用。
+- 语义边界（注释明示）：priority 只约束**同一轮命中规则之间的串行投递顺序**；动作仍经动作线程单队列执行，跨轮先来后到不受 priority 影响。
+- `toUnmatch` 同排序（匹配失败时的回退顺序与正向对称）。
+
+### 实施范围
+
+- `src/common/Types.h`：+RulePriorityLess
+- `src/engine/RuleEngine.cpp`：evaluateFiltered 双向量 stable_sort
+- `tests/PriorityTests.cpp`（新增 6 测试：升序/负数优先/等值稳定/全等不动/严格弱序/默认 0）+ CMakeLists
+- `scripts/probe-priority.py`（新增实机探针）：唯一名复制 ping 常驻进程作事件源，两条规则（数组顺序 low(9) 在前、high(1) 在后）条件同为进程运行中，daemon 启动初轮同轮命中，断言 order.txt 顺序 = [high, low]
+
+### 验证结果
+
+- 单元测试：**164/164 PASS**（158 + 6）
+- daemon 构建通过
+- 实机探针：**PASS ×2**——priority 1 先于 9 执行（与配置数组顺序相反，证明排序接管了执行次序）
+
+### 遗留
+
+- R3 三字段（waitForProcess / stateStableCount / priority）全部关闭。
+- 条件边沿/持续满足（#79，审计 1.13）与 StateManager 持久化（#81，R4）待做。
