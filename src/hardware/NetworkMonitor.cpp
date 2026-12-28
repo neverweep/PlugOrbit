@@ -34,12 +34,14 @@ std::wstring NormalizeAdapterKey(const std::wstring& guid) {
     return utils::ToLower(s);
 }
 
+} // namespace (anon)
+
 // WLAN 会话 RAII 包装：查询所有无线接口的当前连接 SSID。
 // 只取 wlan_intf_opcode_current_connection —— 即「当前已连接」的网络，
 // 不会把周围扫描到的 SSID 误当作连接。
-class WlanSession {
+class NetworkMonitor::WlanSessionImpl {
 public:
-    WlanSession() {
+    WlanSessionImpl() {
         DWORD version = 2;
         const DWORD rc = ::WlanOpenHandle(version, nullptr, &version, &handle_);
         if (rc != ERROR_SUCCESS) {
@@ -47,9 +49,9 @@ public:
             LogOnce(L"WlanOpenHandle failed rc=" + std::to_wstring(rc));
         }
     }
-    ~WlanSession() { if (handle_) ::WlanCloseHandle(handle_, nullptr); }
-    WlanSession(const WlanSession&) = delete;
-    WlanSession& operator=(const WlanSession&) = delete;
+    ~WlanSessionImpl() { if (handle_) ::WlanCloseHandle(handle_, nullptr); }
+    WlanSessionImpl(const WlanSessionImpl&) = delete;
+    WlanSessionImpl& operator=(const WlanSessionImpl&) = delete;
 
     // 返回 接口GUID -> SSID（仅已关联的接口）。
     // key 是规范化形态：去大括号 + 大写（与 GetAdaptersAddresses 的 AdapterName
@@ -110,6 +112,8 @@ private:
     HANDLE handle_ = nullptr;
 };
 
+namespace {
+
 bool MacToString(const UCHAR* addr, ULONG len, std::wstring& out) {
     if (len == 0 || len > 8) return false;
     wchar_t buf[32]{};
@@ -122,11 +126,18 @@ bool MacToString(const UCHAR* addr, ULONG len, std::wstring& out) {
 
 } // namespace
 
+// 成员会话（不完整类型）的删除器：WlanSessionImpl 析构里 WlanCloseHandle。
+void NetworkMonitor::WlanDeleter::operator()(WlanSessionImpl* p) const { delete p; }
+NetworkMonitor::~NetworkMonitor() = default;
+
 std::vector<DeviceInfo> NetworkMonitor::enumerate() {
     std::vector<DeviceInfo> out;
 
     // 1) 无线接口的当前 SSID（一次性查询，供所有无线网卡共用）
-    const auto ssids = WlanSession{}.currentSsids();
+    // CPU 优化：WLAN 句柄复用成员会话（daemon 每 3 秒轮询一次，原先每轮
+    // WlanOpenHandle/WlanCloseHandle 一次，且当前 SSID 只在无线路由场景下有内容）。
+    if (!wlan_) wlan_.reset(new WlanSessionImpl());
+    const auto ssids = wlan_->currentSsids();
 
     // 2) 枚举所有适配器（含已禁用/断开的：GAA_FLAG_INCLUDE_ALL_INTERFACES）
     ULONG bytes = 32 * 1024;
@@ -225,7 +236,8 @@ std::vector<DeviceInfo> NetworkMonitor::enumerate() {
 }
 
 std::wstring NetworkMonitor::currentSsid(const std::wstring& adapterGuid) {
-    const auto ssids = WlanSession{}.currentSsids();
+    if (!wlan_) wlan_.reset(new WlanSessionImpl());
+    const auto ssids = wlan_->currentSsids();
     auto it = ssids.find(adapterGuid);
     return it != ssids.end() ? it->second : std::wstring();
 }

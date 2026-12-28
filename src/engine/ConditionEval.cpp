@@ -563,6 +563,37 @@ bool EvaluateSourceLeaf(const ConditionNode& node, const SourceContext& src,
         }
         return false;
     }
+    case EventSourceType::Service: {
+        // 服务状态事件（第 5 轮续，审计 1.6）：按 daemon 采集的服务快照求值。
+        // 服务名大小写不敏感（与 Windows 服务名一致）；快照里没有该服务（未采集/
+        // 服务不存在）时按「未运行」处理并写 detail 说明，避免误触发 Running。
+        const std::wstring want = utils::ToLower(s.serviceName);
+        bool found = false;
+        bool running = false;
+        for (const auto& kv : src.services.running) {
+            if (kv.first == want) {
+                found = true;
+                running = kv.second;
+                break;
+            }
+        }
+        if (s.serviceName.empty()) {
+            if (detail) *detail = L"Service name is empty: not met";
+            return false;
+        }
+        if (!found) {
+            if (detail) *detail = L"Service " + s.serviceName + L" not enumerated: not met";
+            return false;
+        }
+        const bool wantRunning = s.serviceCond == ServiceConditionType::Running;
+        const bool met = wantRunning ? running : !running;
+        if (detail) {
+            *detail = L"Service " + s.serviceName +
+                      (wantRunning ? L" running: " : L" stopped: ") +
+                      (met ? L"met" : (running ? L"not met (running)" : L"not met (stopped)"));
+        }
+        return met;
+    }
     default:
         if (detail) *detail = L"Unknown event source: not met";
         return false;

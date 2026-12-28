@@ -688,6 +688,12 @@ public sealed partial class RulePage : Page
         WorkingDirectory = s.WorkingDirectory,
         WaitCompletion = s.WaitCompletion,
         TimeoutMs = s.TimeoutMs,
+        CaptureOutput = s.CaptureOutput,
+        UsePowerShell = s.UsePowerShell,
+        AudioEndpointId = s.AudioEndpointId,
+        AudioRender = s.AudioRender,
+        AudioMute = s.AudioMute,
+        AudioVolumePercent = s.AudioVolumePercent,
         AskUser = s.AskUser,
     };
 
@@ -704,6 +710,12 @@ public sealed partial class RulePage : Page
             WindowEvent = s.WindowEvent,
             ScheduleMinute = s.ScheduleMinute,
             ScheduleDaysMask = s.ScheduleDaysMask,
+            // 第 4 轮续：电源/会话字段；第 5 轮续：服务字段
+            PowerCond = s.PowerCond,
+            BatteryPercent = s.BatteryPercent,
+            SessionCond = s.SessionCond,
+            ServiceName = s.ServiceName,
+            ServiceCond = s.ServiceCond,
         };
 
     private static DisconnectPolicy CloneDisconnect(DisconnectPolicy? d) => d is null

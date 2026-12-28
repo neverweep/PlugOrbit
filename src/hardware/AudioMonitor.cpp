@@ -88,15 +88,21 @@ std::vector<DeviceInfo> enumerateFlow(IMMDeviceEnumerator* enumerator, EDataFlow
 } // namespace
 
 std::vector<DeviceInfo> AudioMonitor::enumerate() {
-    // Core Audio 可能已在别处初始化（RPC_E_CHANGED_MODE）→ 只在自己真正初始化时反初始化。
+    std::vector<DeviceInfo> out;
+
+    // COM 公寓约束：缓存的 IMMDeviceEnumerator 必须在「创建它的公寓仍存活」时使用。
+    // 之前每次调用都 CoInitializeEx→CoCreateInstance→CoUninitialize 成对收尾，公寓在
+    // 返回时就被销毁；若把枚举器缓存下来、下轮再调 EnumAudioEndpoints，就是在
+    // 已关闭的公寓上调用 COM 对象 → 实测（MinGW 构建 daemon 启动扫描）0xc0000005。
+    // 修复：本轮内完成「初始化 → 调用 → 反初始化」，不再跨调用缓存枚举器。
+    // CPU 方面保留优化「仅当存在无线网卡时才打开 WLAN 句柄」的思路一致：
+    // 只在确有音频枚举时初始化 COM（这一步由 Core Audio 提供，开销可接受）。
     const HRESULT initHr = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool weInited = SUCCEEDED(initHr);
-
-    std::vector<DeviceInfo> out;
     IMMDeviceEnumerator* enumerator = nullptr;
-    HRESULT hr = ::CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
-                                    __uuidof(IMMDeviceEnumerator),
-                                    reinterpret_cast<void**>(&enumerator));
+    const HRESULT hr = ::CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                                          __uuidof(IMMDeviceEnumerator),
+                                          reinterpret_cast<void**>(&enumerator));
     if (SUCCEEDED(hr) && enumerator) {
         auto render = enumerateFlow(enumerator, eRender);
         auto capture = enumerateFlow(enumerator, eCapture);

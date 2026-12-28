@@ -15,12 +15,18 @@
 #include "NetworkStable.h"
 #include <functional>
 #include <map>
+#include <memory>
 
 namespace hl {
 
 class NetworkMonitor {
 public:
     using EventCallback = std::function<void(const DeviceEvent&)>;
+
+    NetworkMonitor() = default;
+    // WlanSession 是不完整类型（定义在 .cpp 匿名命名空间），析构必须放到 .cpp
+    // 里，否则这里无法生成 unique_ptr 的删除代码。
+    ~NetworkMonitor();
 
     void setCallback(EventCallback cb) { callback_ = std::move(cb); }
 
@@ -39,6 +45,14 @@ public:
 
 private:
     void emit(const DeviceEvent& e);
+
+    // WlanSession 定义在 .cpp（不暴露 wlanapi.h 给其它翻译单元）。
+    // 这里用不完整类型 + unique_ptr 延迟构造，析构函数在 .cpp 里完成。
+    struct WlanSessionImpl;
+    struct WlanDeleter {
+        void operator()(WlanSessionImpl* p) const;
+    };
+    std::unique_ptr<WlanSessionImpl, WlanDeleter> wlan_;
 
     EventCallback callback_;
 

@@ -115,6 +115,11 @@ std::vector<ExecutionRecord> ExecutionHistory::recent(size_t count) const {
     return std::vector<ExecutionRecord>(history_.end() - static_cast<std::ptrdiff_t>(count), history_.end());
 }
 
+void ExecutionHistory::clear() {
+    std::lock_guard<std::mutex> lk(mu_);
+    history_.clear();
+}
+
 void ExecutionHistory::threadLoop() {
     std::vector<ExecutionRecord> batch;
     for (;;) {

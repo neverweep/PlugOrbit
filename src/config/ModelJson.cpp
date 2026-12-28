@@ -130,6 +130,7 @@ static std::string eventSourceToString(EventSourceType t) {
     case EventSourceType::Schedule: return "schedule";
     case EventSourceType::Power: return "power";
     case EventSourceType::Session: return "session";
+    case EventSourceType::Service: return "service";
     case EventSourceType::None: break;
     }
     return "none";
@@ -142,6 +143,7 @@ static EventSourceType stringToEventSource(const std::string& s) {
     if (u == "schedule") return EventSourceType::Schedule;
     if (u == "power") return EventSourceType::Power;
     if (u == "session") return EventSourceType::Session;
+    if (u == "service") return EventSourceType::Service;
     return EventSourceType::None;
 }
 static std::string processEventToString(ProcessEventKind k) {
@@ -186,6 +188,12 @@ static SessionConditionType stringToSessionCond(const std::string& s) {
     if (s == "logged_on") return SessionConditionType::LoggedOn;
     if (s == "logged_off") return SessionConditionType::LoggedOff;
     return SessionConditionType::Locked;
+}
+static std::string serviceCondToString(ServiceConditionType c) {
+    return c == ServiceConditionType::Stopped ? "stopped" : "running";
+}
+static ServiceConditionType stringToServiceCond(const std::string& s) {
+    return s == "stopped" ? ServiceConditionType::Stopped : ServiceConditionType::Running;
 }
 static std::string actionStepToString(ActionStepKind k) {
     switch (k) {
@@ -254,6 +262,11 @@ static Json eventSourceToJson(const EventSourceCondition& src) {
         j["session_condition"] = sessionCondToString(src.sessionCond);
         break;
     }
+    case EventSourceType::Service: {
+        j["service_name"] = utils::WideToUtf8(src.serviceName);
+        j["service_condition"] = serviceCondToString(src.serviceCond);
+        break;
+    }
     default:
         break;
     }
@@ -291,6 +304,9 @@ static void jsonToEventSource(const Json& j, EventSourceCondition& src) {
         src.batteryPercent = std::max(0, std::min(100, j["battery_percent"].asInt(20)));
     } else if (src.type == EventSourceType::Session) {
         src.sessionCond = stringToSessionCond(j["session_condition"].asString("locked"));
+    } else if (src.type == EventSourceType::Service) {
+        src.serviceName = utils::Utf8ToWide(j["service_name"].asString(""));
+        src.serviceCond = stringToServiceCond(j["service_condition"].asString("running"));
     }
 }
 
@@ -541,6 +557,7 @@ Json ruleToJson(const RuleConfig& r) {
         sj["wait_completion"] = step.waitCompletion;
         sj["timeout_ms"] = std::max(0, std::min(600000, step.timeoutMs));
         sj["capture_output"] = step.captureOutput;
+        sj["use_powershell"] = step.usePowerShell;
         sj["audio_endpoint_id"] = utils::WideToUtf8(step.audioEndpointId);
         sj["audio_render"] = step.audioRender;
         sj["audio_mute"] = step.audioMute;
@@ -680,6 +697,7 @@ bool ruleFromJson(const Json& rj, RuleConfig& r, std::wstring& err) {
             step.waitCompletion = sj["wait_completion"].asBool(false);
             step.timeoutMs = std::max(0, std::min(600000, sj["timeout_ms"].asInt(30000)));
             step.captureOutput = sj["capture_output"].asBool(false);
+            step.usePowerShell = sj["use_powershell"].asBool(false);
             step.audioEndpointId = utils::Utf8ToWide(sj["audio_endpoint_id"].asString());
             step.audioRender = sj["audio_render"].asBool(true);
             step.audioMute = sj["audio_mute"].asBool(false);

@@ -8,6 +8,7 @@
 /build/
 /build-vs/
 /build-ui/
+/build-mingw/
 /release/
 /artifacts/
 /packages-cache/

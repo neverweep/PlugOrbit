@@ -306,4 +306,61 @@ TTEST(cmd_step_capture_output_json_roundtrip) {
     return true;
 }
 
+// ---------------------------------------------------------------- PowerShell 专用步骤（第 4 轮续，审计 1.12）
+
+TTEST(ps_cmdline_uses_powershell_path) {
+    const std::wstring line = CommandRunner::buildPowerShellCommandLine(L"Write-Output hi");
+    // System32\WindowsPowerShell\v1.0\powershell.exe（绝对路径，不经 PATH）
+    EXPECT(line.find(L"WindowsPowerShell") != std::wstring::npos);
+    EXPECT(line.find(L"powershell.exe") != std::wstring::npos);
+    EXPECT(line.find(L"cmd.exe") != std::wstring::npos);          // 仍由 System32 cmd /s /c 包裹
+    EXPECT(line.find(L"-NoProfile") != std::wstring::npos);
+    EXPECT(line.find(L"-Command") != std::wstring::npos);
+    EXPECT(line.find(L"Write-Output hi") != std::wstring::npos);
+    return true;
+}
+
+TTEST(ps_run_wait_exit_code_and_output) {
+    CommandOptions ok;
+    ok.commandLine = L"Write-Output 'ps-probe-ok'";
+    ok.wait = true;
+    ok.timeoutMs = 20000;
+    ok.captureOutput = true;
+    ok.usePowerShell = true;
+    const CommandResult cr = CommandRunner::run(ok);
+    EXPECT(cr.started);
+    EXPECT(cr.completed);
+    EXPECT(cr.exitCode == 0);
+    EXPECT(cr.output.find(L"ps-probe-ok") != std::wstring::npos);
+
+    CommandOptions fail;
+    fail.commandLine = L"exit 7";
+    fail.wait = true;
+    fail.timeoutMs = 20000;
+    fail.usePowerShell = true;
+    const CommandResult rf = CommandRunner::run(fail);
+    EXPECT(rf.started && rf.completed);
+    EXPECT(rf.exitCode == 7);
+    return true;
+}
+
+TTEST(cmd_step_powershell_json_roundtrip) {
+    RuleConfig r;
+    r.id = L"ps_cfg";
+    ActionStep a;
+    a.kind = ActionStepKind::RunCommand;
+    a.commandLine = L"Get-Date";
+    a.usePowerShell = true;
+    r.actionSteps.push_back(a);
+    const auto j = modeljson::ruleToJson(r);
+    RuleConfig back;
+    std::wstring err;
+    EXPECT(modeljson::ruleFromJson(j, back, err));
+    EXPECT(back.actionSteps[0].usePowerShell);
+    // 旧配置缺字段 → 缺省 false 兼容（仍走 cmd）
+    ActionStep legacy;
+    EXPECT(!legacy.usePowerShell);
+    return true;
+}
+
 void registerCommandRunnerTests() {}

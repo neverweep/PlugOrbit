@@ -3961,4 +3961,55 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   <data name="锁屏" xml:space="preserve">
     <value>Locked</value>
   </data>
+  <data name="Overview.RuleActivity.LastFailed" xml:space="preserve">
+    <value>Last run failed</value>
+  </data>
+  <data name="Overview.RuleActivity.FailedWith" xml:space="preserve">
+    <value>Last failed: </value>
+  </data>
+  <data name="Overview.RuleActivity.Executing" xml:space="preserve">
+    <value>Running actions...</value>
+  </data>
+  <data name="规则实时状态" xml:space="preserve">
+    <value>Live rule status</value>
+  </data>
+  <data name="上次执行失败" xml:space="preserve">
+    <value>Last run failed</value>
+  </data>
+  <data name="上次失败：" xml:space="preserve">
+    <value>Last failed: </value>
+  </data>
+  <data name="正在执行动作…" xml:space="preserve">
+    <value>Running actions...</value>
+  </data>
+  <data name="命令行（用 cmd.exe /c 或 PowerShell 执行）" xml:space="preserve">
+    <value>Command line (run by cmd.exe /c or PowerShell)</value>
+  </data>
+  <data name="用 PowerShell 执行（脚本可含管道/变量/Get-* 等）" xml:space="preserve">
+    <value>Run with PowerShell (scripts may use pipes, variables, Get-* cmdlets, etc.)</value>
+  </data>
+  <data name="Tip.Editor.ActionCmdScriptShell" xml:space="preserve">
+    <value>When checked the command line is run by PowerShell (-NoProfile -NonInteractive -Command); unchecked uses cmd.exe /c like the Run dialog.</value>
+  </data>
+  <data name="命令行（cmd.exe /c 或 PowerShell 执行）" xml:space="preserve">
+    <value>Command line (run by cmd.exe /c or PowerShell)</value>
+  </data>
+  <data name="服务名称（如 w32time / Spooler）" xml:space="preserve">
+    <value>Service name (e.g. w32time / Spooler)</value>
+  </data>
+  <data name="服务状态" xml:space="preserve">
+    <value>Service state</value>
+  </data>
+  <data name="服务" xml:space="preserve">
+    <value>Service</value>
+  </data>
+  <data name="请填写服务名称（如 w32time），再保存条件。" xml:space="preserve">
+    <value>Enter a service name (e.g. w32time) before saving the condition.</value>
+  </data>
+  <data name="（未指定）" xml:space="preserve">
+    <value>(unspecified)</value>
+  </data>
+  <data name="Tip.Editor.SourceServiceCond" xml:space="preserve">
+    <value>Service condition: running / stopped (by Windows service name, e.g. w32time)</value>
+  </data>
 </root>

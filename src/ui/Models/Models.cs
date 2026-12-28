@@ -60,7 +60,10 @@ public enum CountCompare
 public enum LogicOp { And = 0, Or, Not }
 
 /// <summary>条件事件源类型（v3：与 C++ EventSourceType 一一对应）。</summary>
-public enum EventSourceType { None = 0, Process = 1, Window = 2, Schedule = 3, Power = 4, Session = 5 }
+public enum EventSourceType { None = 0, Process = 1, Window = 2, Schedule = 3, Power = 4, Session = 5, Service = 6 }
+
+/// <summary>服务状态条件类型（Service 事件源）。</summary>
+public enum ServiceConditionType { Running = 0, Stopped = 1 }
 
 /// <summary>电源条件类型（Power 事件源）。</summary>
 public enum PowerConditionType { OnAcPower = 0, OnBattery = 1, BatteryBelow = 2, Charging = 3 }
@@ -266,6 +269,10 @@ public class EventSourceCondition
     // Session（第 4 轮续，审计 1.7）：会话条件类型
     public SessionConditionType SessionCond { get; set; } = SessionConditionType.Locked;
 
+    // Service（第 5 轮续，审计 1.6）：服务名 + 期望状态
+    public string ServiceName { get; set; } = "";
+    public ServiceConditionType ServiceCond { get; set; } = ServiceConditionType.Running;
+
     /// <summary>定时条件的 HH:MM 文本（编辑表单与列表展示用）。</summary>
     public string ScheduleTimeText
     {
@@ -364,6 +371,9 @@ public class RuleConfig
 
     /// <summary>动作链（v3）：按顺序执行的步骤（等待/启动程序/服务/触发规则/命令）。</summary>
     public List<ActionStep> ActionSteps { get; set; } = new();
+
+    /// <summary>运行时状态快照（rule.get_list 的 runtime 段填充；仅内存，不随规则保存）。</summary>
+    public RuleRuntime? Runtime { get; set; }
 }
 
 /// <summary>动作链步骤（v3）：有序执行的一步。</summary>
@@ -388,6 +398,8 @@ public class ActionStep
     public int TimeoutMs { get; set; } = 30000;
     // RunCommand：捕获 stdout+stderr 写入日志（上限 64KB；仅等待模式生效）
     public bool CaptureOutput { get; set; }
+    // RunCommand：用 Windows PowerShell 执行该命令（第 4 轮续，审计 1.12）
+    public bool UsePowerShell { get; set; }
     // 音频动作（第 4 轮续，审计 1.3）：端点、方向、静音、音量百分比
     public string AudioEndpointId { get; set; } = "";
     public bool AudioRender { get; set; } = true;

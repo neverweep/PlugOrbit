@@ -9,9 +9,17 @@
 #include <chrono>
 #include <thread>
 
+// C++/WinRT 投影（cppwinrt.exe 生成）面向 MSVC 的 ABI/编译器行为；MinGW/Clang 构建下
+// 运行期会崩溃（实测 daemon 启动即 0xc0000005，winrt 大栈帧激活路径）。
+// MinGW 构建退化为只用经典蓝牙 API（BluetoothGetDeviceInfo），MSVC 正式构建保留 WinRT 权威探测。
+#if !defined(__MINGW32__) && !defined(__MINGW64__)
+#define HL_BLUETOOTH_WINRT 1
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
+#else
+#define HL_BLUETOOTH_WINRT 0
+#endif
 
 // 蓝牙设备接口 GUID: {2BD67D8B-8BEB-48D5-87E0-6CDA3428040A} (Bluetooth LE)
 // 经典设备通过 DEV_BROADCAST_DEVICEINTERFACE 的 BLUETOOTH 类处理。
@@ -26,6 +34,7 @@ static const GUID BT_DEVICE_INTERFACE_GUID =
 // BluetoothLEDevice 上体现，BluetoothDevice 对其返回 null。
 // 在独立 MTA 线程执行（消息循环线程可能是 STA，阻塞 .get() 有死锁风险），
 // 2 秒超时，超时按未连接处理。
+#if HL_BLUETOOTH_WINRT
 static bool winrtDeviceConnected(uint64_t addr) {
     std::atomic<bool> done{false};
     bool connected = false;
@@ -50,6 +59,9 @@ static bool winrtDeviceConnected(uint64_t addr) {
     else worker.detach();   // 超时放行，后台线程自然结束
     return connected;
 }
+#else
+static bool winrtDeviceConnected(uint64_t) { return false; }
+#endif
 
 namespace hl {
 

@@ -296,6 +296,68 @@ public class LogRowViewModel
 /// 执行历史行（日志页「执行历史」页签）：规则名为主行，形态/动作/详情为副行，
 /// 成败决定色点与结果文字颜色。字段全部只读，构造时预计算差分键。
 /// </summary>
+public class RuleActivityRowViewModel : INotifyPropertyChanged
+{
+    private string _ruleName = "";
+    private string _detail = "";
+    private string _statusText = "";
+    private RuleStatus _status = RuleStatus.Waiting;
+    private Brush _statusDot = EnumText.BrushFor("#9E9E9E");
+    private Brush _statusBrush = EnumText.BrushFor("#9E9E9E");
+
+    public string RuleId { get; }
+
+    public RuleActivityRowViewModel(string ruleId, string ruleName, string detail, RuleStatus status)
+    {
+        RuleId = ruleId;
+        Update(ruleName, detail, status);
+    }
+
+    /// <summary>原位刷新：用另一个同模型（同 RuleId）的构造结果覆盖显示值。</summary>
+    public void Update(RuleActivityRowViewModel src) => Update(src.RuleName, src.Detail, src._status);
+
+    /// <summary>用最新状态原位刷新；值未变化时仍发通知（列表项少，代价可忽略）。</summary>
+    public void Update(string ruleName, string detail, RuleStatus status)
+    {
+        _status = status;
+        RuleName = ruleName;
+        Detail = detail;
+        RaiseDetailVisible();
+        StatusText = EnumText.RuleStatus(status);
+        // 颜色与规则页卡片同源：执行中/错误用警示色，其余中性
+        StatusBrush = EnumText.RuleStatusColor(status);
+        StatusDot = status switch
+        {
+            RuleStatus.Executing or RuleStatus.Delaying => EnumText.BrushFor("#FFA726"),
+            RuleStatus.Error => EnumText.BrushFor("#EF5350"),
+            RuleStatus.Active => EnumText.BrushFor("#66BB6A"),
+            _ => EnumText.BrushFor("#9E9E9E"),
+        };
+    }
+
+    public string RuleName { get => _ruleName; private set => Set(ref _ruleName, value); }
+    public string Detail { get => _detail; private set => Set(ref _detail, value); }
+    public string StatusText { get => _statusText; private set => Set(ref _statusText, value); }
+    public Brush StatusDot { get => _statusDot; private set => Set(ref _statusDot, value); }
+    public Brush StatusBrush { get => _statusBrush; private set => Set(ref _statusBrush, value); }
+
+    public Visibility DetailVisible =>
+        string.IsNullOrEmpty(_detail) ? Visibility.Collapsed : Visibility.Visible;
+
+    /// <summary>副行详情变化时同步刷新可见性。</summary>
+    private void RaiseDetailVisible() =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DetailVisible)));
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void Set<T>(ref T field, T value, [CallerMemberName] string name = "")
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return;
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+}
+
 public class HistoryRowViewModel
 {
     public HistoryRowViewModel(ExecutionHistoryEntry e)

@@ -430,9 +430,20 @@ void EnsureFriendlyName(DeviceIdentity& identity) {
     }
 
     // 4) 最后落到厂商 + 类别推断。
+    //    已知 VID（如 Logitech / 罗技）但产品名录里没有这个型号时，优先用
+    //    「厂商 + 原始描述」而不是仅「厂商 + 类别」——原始描述（如 HIDClass）
+    //    至少保留了设备类信息，类别推断反而把名字泛化成 HID-compliant input device。
     std::wstring vendor = VendorNameFromVid(identity.vid);
     std::wstring category = categoryOf(identity);
-    std::wstring name = vendor.empty() ? category : vendor + L" " + category;
+    std::wstring name;
+    if (!vendor.empty() && !identity.description.empty() &&
+        !LooksLikeRawDeviceId(identity.description) &&
+        !IsGenericDeviceName(identity.description) &&
+        identity.description != category) {
+        name = vendor + L" " + identity.description;
+    } else {
+        name = vendor.empty() ? category : vendor + L" " + category;
+    }
 
     // 短序列号可作为型号线索；长序列号 / 总线 ID 只放 VID/PID，避免又是一串代码。
     if (!identity.serial.empty() && identity.serial.size() <= 16 &&

@@ -30,6 +30,24 @@ std::wstring CommandRunner::buildCommandLine(const std::wstring& command) {
     return systemCmdPath() + L" /d /s /c \"" + command + L"\"";
 }
 
+std::wstring CommandRunner::systemPowerShellPath() {
+    wchar_t sysDir[MAX_PATH]{};
+    const UINT n = ::GetSystemDirectoryW(sysDir, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return L"powershell.exe";   // 极端失败兜底
+    return std::wstring(sysDir) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
+}
+
+std::wstring CommandRunner::buildPowerShellCommandLine(const std::wstring& command) {
+    // 交给 cmd /s /c 包裹：cmd 认识引号/管道/重定向，powershell 自身再解析 -Command 脚本。
+    // 引号规则同 buildCommandLine：/s 剥掉外层一对引号，内部按原样传给 powershell。
+    // -NoProfile 不加载用户配置文件（启动更快、行为可复现）；
+    // -ExecutionPolicy Bypass 仅影响本进程策略（不写注册表）；
+    // -NonInteractive 避免脚本里 Read-Host 之类阻塞等待。
+    return buildCommandLine(systemPowerShellPath() +
+                            L" -NoProfile -ExecutionPolicy Bypass -NonInteractive -Command \"" +
+                            command + L"\"");
+}
+
 bool CommandRunner::isTimeoutExpired(DWORD elapsedMs, DWORD timeoutMs) {
     return timeoutMs > 0 && elapsedMs >= timeoutMs;
 }
@@ -41,7 +59,9 @@ CommandResult CommandRunner::run(const CommandOptions& opts) {
     // 在启动前明确报错比事后解析 GetLastError 更可读。
     std::wstring cwd = opts.workingDirectory;
 
-    std::wstring cmdLine = buildCommandLine(opts.commandLine);
+    std::wstring cmdLine = opts.usePowerShell
+        ? buildPowerShellCommandLine(opts.commandLine)
+        : buildCommandLine(opts.commandLine);
     std::vector<wchar_t> cmdBuf(cmdLine.begin(), cmdLine.end());
     cmdBuf.push_back(L'\0');
 

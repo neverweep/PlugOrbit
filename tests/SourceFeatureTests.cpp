@@ -475,3 +475,67 @@ TTEST(source_power_session_json_roundtrip) {
     EXPECT(back.conditions.children[1].source.sessionCond == SessionConditionType::Unlocked);
     return true;
 }
+
+// ---------------------------------------------------------------- 服务状态（第 5 轮续，审计 1.6）
+
+TTEST(source_service_running_and_stopped) {
+    RuleConfig r = makeSourceRule(EventSourceCondition{});
+    auto& src = r.conditions.children[0].source;
+    src.type = EventSourceType::Service;
+    src.serviceName = L"w32time";
+    src.serviceCond = ServiceConditionType::Running;
+
+    SourceContext running;
+    running.services.running = {{L"w32time", true}, {L"spooler", false}};
+    EXPECT(EvaluateRuleConditions(r, {}, {}, running));
+
+    // 服务停止时「运行中」不满足
+    SourceContext stopped;
+    stopped.services.running = {{L"w32time", false}};
+    EXPECT(!EvaluateRuleConditions(r, {}, {}, stopped));
+
+    // 服务名大小写不敏感
+    src.serviceName = L"W32Time";
+    EXPECT(EvaluateRuleConditions(r, {}, {}, running));
+
+    // 「已停止」方向
+    src.serviceCond = ServiceConditionType::Stopped;
+    EXPECT(EvaluateRuleConditions(r, {}, {}, stopped));
+    EXPECT(!EvaluateRuleConditions(r, {}, {}, running));
+
+    // 快照里没有该服务（未采集/不存在）→ 一律不满足（避免 Running 误触发）
+    SourceContext missing;
+    missing.services.running = {{L"spooler", false}};
+    src.serviceName = L"w32time";
+    EXPECT(!EvaluateRuleConditions(r, {}, {}, missing));
+    return true;
+}
+
+TTEST(source_service_json_roundtrip) {
+    RuleConfig r;
+    r.id = L"svc_rule";
+    ConditionNode svc;
+    svc.source.type = EventSourceType::Service;
+    svc.source.serviceName = L"Spooler";
+    svc.source.serviceCond = ServiceConditionType::Stopped;
+    r.conditions.children.push_back(svc);
+
+    const auto j = modeljson::ruleToJson(r);
+    RuleConfig back;
+    std::wstring err;
+    EXPECT(modeljson::ruleFromJson(j, back, err));
+    EXPECT(back.conditions.children.size() == 1);
+    EXPECT(back.conditions.children[0].source.type == EventSourceType::Service);
+    EXPECT(back.conditions.children[0].source.serviceName == L"Spooler");
+    EXPECT(back.conditions.children[0].source.serviceCond == ServiceConditionType::Stopped);
+
+    // 线格式（与 C# IpcLauncherService 解析字段严格一致）：
+    //   "type":"service" + "service_name" + "service_condition"
+    const std::string dumped = j.dump();
+    EXPECT(dumped.find("\"service\"") != std::string::npos);
+    EXPECT(dumped.find("\"service_name\"") != std::string::npos);
+    EXPECT(dumped.find("\"Spooler\"") != std::string::npos);
+    EXPECT(dumped.find("\"service_condition\"") != std::string::npos);
+    EXPECT(dumped.find("\"stopped\"") != std::string::npos);
+    return true;
+}

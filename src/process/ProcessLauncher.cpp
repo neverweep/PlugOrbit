@@ -3,7 +3,13 @@
 #include "Utils.h"
 #include <windows.h>
 #include <shellapi.h>
+// MSVC 的 <shobjidl_core.h> 与 MinGW 的 <shobjidl.h> 都声明 IApplicationActivationManager；
+// 后者（ucrt llvm-mingw 头集）没有 shobjidl_core.h，按工具链择一包含。
+#if defined(__MINGW32__)
+#include <shobjidl.h>
+#else
 #include <shobjidl_core.h>
+#endif
 #include <sstream>
 #include <cwchar>
 #include <cstdio>

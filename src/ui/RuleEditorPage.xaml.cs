@@ -563,6 +563,7 @@ public sealed partial class RuleEditorPage : Page
             EventSourceType.Schedule => 2,
             EventSourceType.Power => 3,
             EventSourceType.Session => 4,
+            EventSourceType.Service => 5,
             _ => 0,
         };
         RefreshSourcePanels();
@@ -608,6 +609,8 @@ public sealed partial class RuleEditorPage : Page
             SessionConditionType.LoggedOff => 3,
             _ => 0,
         };
+        TxtSourceServiceName.Text = s.ServiceName;
+        CmbSourceServiceCond.SelectedIndex = s.ServiceCond == ServiceConditionType.Stopped ? 1 : 0;
     }
 
     /// <summary>事件源类型切换：显示对应子面板（进程 / 窗口 / 定时 / 电源 / 会话）。</summary>
@@ -620,12 +623,13 @@ public sealed partial class RuleEditorPage : Page
     private void RefreshSourcePanels()
     {
         if (PanelSourceProcess is null) return;
-        int idx = Math.Clamp(CmbSourceType.SelectedIndex, 0, 4);
+        int idx = Math.Clamp(CmbSourceType.SelectedIndex, 0, 5);
         PanelSourceProcess.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
         PanelSourceWindow.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
         PanelSourceSchedule.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
         PanelSourcePower.Visibility = idx == 3 ? Visibility.Visible : Visibility.Collapsed;
         PanelSourceSession.Visibility = idx == 4 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSourceService.Visibility = idx == 5 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>把属性匹配叶子的值回填到编辑器字段。</summary>
@@ -1188,6 +1192,12 @@ public sealed partial class RuleEditorPage : Page
             ChkDayMon.IsChecked = true; ChkDayTue.IsChecked = true; ChkDayWed.IsChecked = true;
             ChkDayThu.IsChecked = true; ChkDayFri.IsChecked = true; ChkDaySat.IsChecked = true;
             ChkDaySun.IsChecked = true;
+            // 电源/会话/服务事件源表单默认值
+            CmbSourcePowerCond.SelectedIndex = 0;
+            TxtSourceBatteryPercent.Text = "20";
+            CmbSourceSessionCond.SelectedIndex = 0;
+            TxtSourceServiceName.Text = "";
+            CmbSourceServiceCond.SelectedIndex = 0;
             RefreshSourcePanels();
             CmbDevice.ItemsSource = _deviceLabels;
             CmbDevice.Text = "";
@@ -1381,7 +1391,7 @@ public sealed partial class RuleEditorPage : Page
     private ConditionNode? BuildSourceLeaf()
     {
         var node = new ConditionNode();
-        int kind = Math.Clamp(CmbSourceType.SelectedIndex, 0, 4);
+        int kind = Math.Clamp(CmbSourceType.SelectedIndex, 0, 5);
         if (kind == 0)
         {
             var pattern = TxtSourceProcess.Text.Trim();
@@ -1474,7 +1484,7 @@ public sealed partial class RuleEditorPage : Page
             }
             node.Source.BatteryPercent = pctText.Length > 0 ? int.Parse(pctText) : 20;
         }
-        else
+        else if (kind == 4)
         {
             node.Source.Type = EventSourceType.Session;
             node.Source.SessionCond = CmbSourceSessionCond.SelectedIndex switch
@@ -1484,6 +1494,21 @@ public sealed partial class RuleEditorPage : Page
                 3 => SessionConditionType.LoggedOff,
                 _ => SessionConditionType.Locked,
             };
+        }
+        else
+        {
+            // 服务状态（第 5 轮续，审计 1.6）：按 Windows 服务名称判断运行/停止
+            var svcName = TxtSourceServiceName.Text.Trim();
+            if (svcName.Length == 0)
+            {
+                ShowError("请填写服务名称（如 w32time），再保存条件。");
+                TxtSourceServiceName.Focus(FocusState.Programmatic);
+                return null;
+            }
+            node.Source.Type = EventSourceType.Service;
+            node.Source.ServiceName = svcName;
+            node.Source.ServiceCond = CmbSourceServiceCond.SelectedIndex == 1
+                ? ServiceConditionType.Stopped : ServiceConditionType.Running;
         }
         return node;
     }
@@ -3421,6 +3446,7 @@ public sealed partial class RuleEditorPage : Page
             TxtActionWorkDir.Text = "";
             ChkActionCmdWait.IsChecked = false;
             TxtActionCmdTimeout.Text = "30000";
+            ChkActionCmdPowerShell.IsChecked = false;
             ChkActionCmdCapture.IsChecked = false;
             ChkActionCmdAsk.IsChecked = false;
             TxtActionAudioEndpoint.Text = "";
@@ -3447,6 +3473,7 @@ public sealed partial class RuleEditorPage : Page
             TxtActionWorkDir.Text = step.WorkingDirectory;
             ChkActionCmdWait.IsChecked = step.WaitCompletion;
             TxtActionCmdTimeout.Text = step.TimeoutMs.ToString();
+            ChkActionCmdPowerShell.IsChecked = step.UsePowerShell;
             ChkActionCmdCapture.IsChecked = step.CaptureOutput;
             ChkActionCmdAsk.IsChecked = step.AskUser;
             TxtActionAudioEndpoint.Text = step.AudioEndpointId;
@@ -3553,6 +3580,7 @@ public sealed partial class RuleEditorPage : Page
                     return false;
                 }
                 step.WaitCompletion = ChkActionCmdWait.IsChecked == true;
+                step.UsePowerShell = ChkActionCmdPowerShell.IsChecked == true;
                 step.CaptureOutput = ChkActionCmdCapture.IsChecked == true;
                 step.AudioEndpointId = TxtActionAudioEndpoint.Text.Trim();
                 step.AudioRender = ChkActionAudioRender.IsChecked == true;

@@ -14,6 +14,7 @@
 #include "Types.h"
 #include <functional>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -23,6 +24,9 @@ namespace hl {
 class AudioMonitor {
 public:
     using EventCallback = std::function<void(const DeviceEvent&)>;
+
+    AudioMonitor() = default;
+    ~AudioMonitor() = default;
 
     void setCallback(EventCallback cb) { callback_ = std::move(cb); }
 
@@ -37,6 +41,9 @@ public:
     size_t endpointCount() const { return lastState_.size(); }
 
 private:
+    // 注意：IMMDeviceEnumerator 不能跳调用缓存——每次 enumerate() 都在自己
+    // CoInitializeEx/CoUninitialize 成对内创建并释放 COM 对象，避免在已关闭公寓上使用。
+
     // 上次快照：设备 id -> connected
     std::map<std::wstring, bool> lastState_;
     bool initialized_ = false;

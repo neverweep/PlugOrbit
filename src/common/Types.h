@@ -6,6 +6,7 @@
 #include <vector>
 #include <map>
 #include <unordered_map>
+#include <utility>
 #include <cstdint>
 #include <chrono>
 #include <ctime>
@@ -286,6 +287,14 @@ enum class EventSourceType : int {
     // ---- 电源 / 会话（第 4 轮续，审计 1.7）----
     Power = 4,     // 电源状态：交流供电 / 电池电量阈值 / 充电状态
     Session = 5,   // 会话状态：锁屏 / 解锁 / 登录 / 登出（WTS 会话通知）
+    // ---- 服务状态（第 5 轮续，审计 1.6）----
+    Service = 6,   // Windows 服务状态：运行中 / 已停止（按服务名）
+};
+
+// 服务状态条件类型（Service 事件源）
+enum class ServiceConditionType : int {
+    Running = 0,     // 服务当前处于运行状态
+    Stopped = 1,     // 服务已停止
 };
 
 // 电源条件类型（Power 事件源）
@@ -340,12 +349,20 @@ struct SessionState {
     bool loggedOn = false;       // 存在交互式用户会话
 };
 
+// 服务状态快照（Service 事件源）：服务名（小写）-> 是否运行中。
+// 只记录被规则引用的服务名，避免每轮全量枚举系统服务（几百条）。
+struct ServiceState {
+    // 服务名（小写，如 "w32time"）-> 运行中
+    std::vector<std::pair<std::wstring, bool>> running;
+};
+
 struct SourceContext {
     std::vector<ProcessEntry> processes;   // 当前系统进程快照
     std::vector<WindowEntry> windows;      // 当前前台窗口（0..1 项）
     std::time_t now = 0;                   // 求值时刻（Unix 秒；0 = 取系统当前时间）
     PowerState power;                      // 电源状态快照（第 4 轮续，审计 1.7）
     SessionState session;                  // 会话状态快照（第 4 轮续，审计 1.7）
+    ServiceState services;                 // 服务状态快照（第 5 轮续，审计 1.6）
 };
 
 // 事件源条件叶子的参数（与设备条件字段互斥；随规则持久化在 JSON: source 对象）。
@@ -366,6 +383,9 @@ struct EventSourceCondition {
     int batteryPercent = 20;        // BatteryBelow 阈值（0..100）
     // Session（第 4 轮续）：会话条件类型
     SessionConditionType sessionCond = SessionConditionType::Locked;
+    // Service（第 5 轮续，审计 1.6）：服务名 + 期望状态
+    std::wstring serviceName;                        // 如 "w32time"
+    ServiceConditionType serviceCond = ServiceConditionType::Running;
 };
 
 // ---------------------------------------------------------------- 条件（支持嵌套）
@@ -552,6 +572,7 @@ struct ActionStep {
     bool waitCompletion = false;        // RunCommand：等待命令完成并读取退出码（缺省 false=旧即发即忘语义）
     int timeoutMs = 30000;              // RunCommand：等待超时毫秒（0=不限时，仍可被退出取消；钳制 0..600000）
     bool captureOutput = false;         // RunCommand：捕获 stdout+stderr 到结果（第 4 轮续；仅 waitCompletion=true 生效，上限 64KB）
+    bool usePowerShell = false;         // RunCommand：用 Windows PowerShell 执行该命令（第 4 轮续，审计 1.12）
     // ---- 音频动作字段（第 4 轮续）----
     std::wstring audioEndpointId;       // SetDefaultAudio：目标端点 id（MMDevice 原始 id，不含 AUDIO\ 前缀）
     bool audioRender = true;            // SetDefaultAudio：true=播放 / false=录音；SetAudioVolume 同

@@ -55,14 +55,31 @@ void broadcastConfigEvent(const char* type) {
     hl::ipc::IpcServer::instance().broadcast(ev);
 }
 
+// 规则运行状态的一句话文案（rule.get_list 与 rule.diagnose 的 runtime 段共用）
+static const wchar_t* RuleStatusText(RuleStatus s) {
+    switch (s) {
+    case RuleStatus::Disabled: return L"Disabled";
+    case RuleStatus::Waiting: return L"Waiting for conditions";
+    case RuleStatus::Matched: return L"Conditions met";
+    case RuleStatus::Delaying: return L"Waiting for start delay";
+    case RuleStatus::Executing: return L"Executing actions";
+    case RuleStatus::Active: return L"Active";
+    case RuleStatus::Error: return L"Execution error";
+    }
+    return L"Unknown";
+}
+
 // 规则 + 运行状态打包（rule.get_list 用）
 Json ruleWithStateToJson(const RuleConfig& r) {
     Json j = modeljson::ruleToJson(r);
     const RuleRuntimeState st = StateManager::instance().state(r.id);
     Json runtime = Json::object();
     runtime["status"] = static_cast<int>(st.status);
+    // 与 rule.diagnose 的 runtime 段保持同一组字段（UI 概览「规则实时状态」卡片依赖它们）
+    runtime["status_text"] = utils::WideToUtf8(RuleStatusText(st.status));
     runtime["last_result_success"] = st.lastResultSuccess;
     runtime["last_result_message"] = utils::WideToUtf8(st.lastResultMessage);
+    runtime["last_executed_ms"] = modeljson::timeToJson(st.lastExecuted);
     runtime["execute_count"] = st.executeCount;
     j["runtime"] = runtime;
     return j;
@@ -393,18 +410,6 @@ bool handleRule(const Message& req, Message& resp, std::wstring& err) {
         prepareCtx(targets, ctx);
         const auto plans = BuildDryRunForRules(targets, ctx, cfg.deviceMetas);
         const auto recentLogs = Logger::instance().recent(200);
-        auto statusText = [](RuleStatus s) -> const wchar_t* {
-            switch (s) {
-            case RuleStatus::Disabled: return L"Disabled";
-            case RuleStatus::Waiting: return L"Waiting for conditions";
-            case RuleStatus::Matched: return L"Conditions met";
-            case RuleStatus::Delaying: return L"Waiting for start delay";
-            case RuleStatus::Executing: return L"Executing actions";
-            case RuleStatus::Active: return L"Active";
-            case RuleStatus::Error: return L"Execution error";
-            }
-            return L"Unknown";
-        };
 
         Json arr = Json::array();
         for (const auto& p : plans) {
@@ -412,7 +417,7 @@ bool handleRule(const Message& req, Message& resp, std::wstring& err) {
             const auto st = StateManager::instance().state(p.id);
             Json rt = Json::object();
             rt["status"] = static_cast<int>(st.status);
-            rt["status_text"] = utils::WideToUtf8(statusText(st.status));
+            rt["status_text"] = utils::WideToUtf8(RuleStatusText(st.status));
             rt["last_result_success"] = st.lastResultSuccess;
             rt["last_result_message"] = utils::WideToUtf8(st.lastResultMessage);
             rt["last_executed_ms"] = modeljson::timeToJson(st.lastExecuted);

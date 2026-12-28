@@ -17,6 +17,7 @@
 #include "StateManager.h"
 #include "DeviceRegistry.h"
 #include "ProcessDetector.h"
+#include "ServiceManager.h"
 #include "UiSettings.h"
 #include "Utils.h"
 
@@ -61,6 +62,9 @@ hl::TrayIcon g_tray;
 bool g_exiting = false;
 // 卸载退出：跳过 shutdownDaemon 的 ConfigManager::save，避免清理后的配置被写回。
 bool g_skipSaveOnExit = false;
+// 关机拦截（见 WM_QUERYENDSESSION）：只创建一次，shutdownDaemon 里销毁。
+bool g_shutdownBlocked = false;
+std::wstring g_shutdownReason;
 
 // 把监控暂停状态同步到托盘图标：IPC 会话线程上调用，需 PostMessage 回主线程
 // 由 daemonWndProc 在 WM_APP+2 里真正执行 g_tray.setState（NOTIFYICON 必须主线程）。
@@ -245,6 +249,36 @@ static hl::SourceContext collectSourceContext() {
             ctx.session.locked = true;
         }
     }
+    // ---- 服务状态（第 5 轮续，审计 1.6）：只采集被规则引用的服务名 ----
+    // 每秒轮询不为「列出全部服务」付费：先扫一遍规则里启用的 Service 事件源，
+    // 只查这些服务的 QueryServiceStatus。无服务规则时零系统调用。
+    {
+        // 取一份配置快照（加锁拷贝，避免与 UI 保存配置并发）
+        const hl::Config cfgSnap = hl::ConfigManager::instance().snapshot();
+        std::vector<std::wstring> wanted;
+        auto walk = [&](auto&& self, const hl::ConditionGroup& g) -> void {
+            for (const auto& n : g.children) {
+                if (!n.enabled) continue;
+                if (n.isGroup) { self(self, n.group); continue; }
+                if (n.source.type == hl::EventSourceType::Service && !n.source.serviceName.empty()) {
+                    const std::wstring lower = hl::utils::ToLower(n.source.serviceName);
+                    if (std::find(wanted.begin(), wanted.end(), lower) == wanted.end())
+                        wanted.push_back(lower);
+                }
+            }
+        };
+        for (const auto& r : cfgSnap.rules) {
+            if (!r.enabled) continue;
+            walk(walk, r.conditions);
+            walk(walk, r.exclusions);
+        }
+        ctx.services.running.reserve(wanted.size());
+        for (const auto& name : wanted) {
+            const int st = hl::ServiceManager::QueryState(name);
+            // 4 = SERVICE_RUNNING；2 = start_pending 视作「正在运行」（启动中）
+            ctx.services.running.emplace_back(name, st == 4 || st == 2);
+        }
+    }
     return ctx;
 }
 
@@ -259,7 +293,9 @@ static std::wstring stopMarkerPath() {
 static void markStopRequested() {
     const std::wstring path = stopMarkerPath();
     if (path.empty()) return;
-    std::ofstream ofs(path, std::ios::binary | std::ios::trunc);
+    // 显式转 filesystem::path：libc++ (MinGW/Clang) 的 basic_ofstream 不接受
+    // 直接传 std::wstring（MSVC 有扩展重载）。
+    std::ofstream ofs(std::filesystem::path(path), std::ios::binary | std::ios::trunc);
     if (ofs) ofs << "1";
 }
 
@@ -399,6 +435,30 @@ LRESULT CALLBACK daemonWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         // 第 4 轮续，审计 1.7：会话通知（锁屏/解锁/登录/登出）
         hl::RuleEngine::instance().updateSourceContext(collectSourceContext());
         return 0;
+    case WM_QUERYENDSESSION:
+    case WM_ENDSESSION:
+        // 系统关机/注销：Windows 给所有顶层窗口发 WM_QUERYENDSESSION 并等待应答，
+        // 再发 WM_ENDSESSION 收尾。daemon 是后台托盘进程（常驻、可能正执行规则动作），
+        // 默认会被系统直接 KillProcess，来不及走 shutdownDaemon（保存配置/关执行历史/
+        // 停监控/关管道）。
+        // 处理方式：query 时用 ShutdownBlockReasonCreate 声明「正在退出，请稍候」
+        // 短暂阻止关机，并置退出标志让消息循环尽快结束；shutdownDaemon 关闭前
+        // 调 ShutdownBlockReasonDestroy 解除阻止，系统随后继续关机。
+        // 约束：shutdownDaemon 必须在 5 秒关机宽限内完成（实测 ~小几百 ms）。
+        if (msg == WM_QUERYENDSESSION && !g_shutdownBlocked) {
+            g_shutdownBlocked = true;
+            if (!g_shutdownReason.empty()) {
+                // 返回 TRUE 表示允许关机；但已置退出标志 + 阻止原因，系统会等
+                // 本进程退出（或宽限超时）。宽限期系统主动 KillProcess 时也无法避免。
+                ::ShutdownBlockReasonCreate(hwnd, g_shutdownReason.c_str());
+            }
+            g_exiting = true;
+            PostQuitMessage(0);
+        } else if (msg == WM_ENDSESSION && wParam) {
+            g_exiting = true;
+            PostQuitMessage(0);
+        }
+        return TRUE;
     case WM_TIMER:
         if (wParam == kBluetoothVerifyTimerId) {
             hl::DeviceMonitor::instance().verifyBluetoothStates();
@@ -429,6 +489,7 @@ LRESULT CALLBACK daemonWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
+
 
 // ---------------------------------------------------------------- 装配
 
@@ -564,6 +625,8 @@ bool initDaemon(HINSTANCE hInst) {
     SetTimer(g_msgWnd, kSourcePollTimerId, kSourcePollIntervalMs, nullptr);
     // 第 4 轮续，审计 1.7：注册 WTS 会话通知（锁屏/解锁/登录/登出 → WM_WTSSESSION_CHANGE）
     ::WTSRegisterSessionNotification(g_msgWnd, NOTIFY_FOR_THIS_SESSION);
+    // 关机拦截原因（见 WM_QUERYENDSESSION）：用户可读的简短说明。
+    g_shutdownReason = L"PlugOrbit is saving configuration and stopping background tasks";
 
     // IPC 服务端
     auto& ipc = hl::ipc::IpcServer::instance();
@@ -589,6 +652,10 @@ void shutdownDaemon() {
         KillTimer(g_msgWnd, kUsbPnpVerifyTimerId);
         KillTimer(g_msgWnd, kSourcePollTimerId);
         ::WTSUnRegisterSessionNotification(g_msgWnd);
+        // 解除关机阻止（见 WM_QUERYENDSESSION）：必须在保存配置/关监控完成后才调用，
+        // 让系统在我们收尾结束后继续关机流程。
+        ::ShutdownBlockReasonDestroy(g_msgWnd);
+        g_shutdownBlocked = false;
     }
     // 若本次退出不是走 WM_APP+1（例如系统关机），补发一次退出事件，确保 UI 不留孤儿进程。
     // WM_APP+1 路径已广播过，这里再发一次对已断开客户端是幂等的（写失败即跳过）。

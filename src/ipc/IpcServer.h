@@ -24,6 +24,7 @@
 #include <memory>
 #include <atomic>
 #include <string>
+#include <thread>
 
 namespace hl {
 namespace ipc {

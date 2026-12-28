@@ -117,7 +117,8 @@ std::wstring ActionStepLine(const ActionStep& s, const RuleConfig& rule) {
     case ActionStepKind::TriggerRule:
         return L"Trigger rule " + (s.targetRuleId.empty() ? L"<not set>" : s.targetRuleId);
     case ActionStepKind::RunCommand:
-        return L"Run command: " + (s.commandLine.empty() ? L"<empty>" : s.commandLine) +
+        return std::wstring(s.usePowerShell ? L"Run PowerShell script: " : L"Run command: ") +
+               (s.commandLine.empty() ? L"<empty>" : s.commandLine) +
                (s.workingDirectory.empty() ? L"" : L" (in " + s.workingDirectory + L")") +
                // v6：等待/超时语义标注（试运行只读预览，与执行行为一致）
                (s.waitCompletion

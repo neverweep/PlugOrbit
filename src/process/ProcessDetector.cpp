@@ -18,17 +18,21 @@ std::vector<ProcessSnapshot> ProcessDetector::snapshot() {
             s.pid = pe.th32ProcessID;
             s.parentPid = pe.th32ParentProcessID;
             s.processName = pe.szExeFile;
-            // 获取完整路径与创建时间
-            HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
-            if (hProc) {
-                FILETIME ftCreate{}, ftExit{}, ftKernel{}, ftUser{};
-                if (GetProcessTimes(hProc, &ftCreate, &ftExit, &ftKernel, &ftUser))
-                    s.creationTime = ftCreate;
-                DWORD len = MAX_PATH;
-                wchar_t path[MAX_PATH]{};
-                if (QueryFullProcessImageNameW(hProc, 0, path, &len))
-                    s.executablePath = path;
-                CloseHandle(hProc);
+            // 获取完整路径与创建时间。
+            // CPU 优化：PID 0/4 是 System Idle Process / System，没有用户态镜像路径，
+            // 对它们 OpenProcess 必然失败（且后台轮询每秒都会重复一次系统调用）。
+            if (pe.th32ProcessID != 0 && pe.th32ProcessID != 4) {
+                HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+                if (hProc) {
+                    FILETIME ftCreate{}, ftExit{}, ftKernel{}, ftUser{};
+                    if (GetProcessTimes(hProc, &ftCreate, &ftExit, &ftKernel, &ftUser))
+                        s.creationTime = ftCreate;
+                    DWORD len = MAX_PATH;
+                    wchar_t path[MAX_PATH]{};
+                    if (QueryFullProcessImageNameW(hProc, 0, path, &len))
+                        s.executablePath = path;
+                    CloseHandle(hProc);
+                }
             }
             out.push_back(std::move(s));
         } while (Process32NextW(hSnap, &pe));

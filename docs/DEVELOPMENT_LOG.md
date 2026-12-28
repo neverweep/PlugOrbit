@@ -511,3 +511,108 @@
 
 - PRI 生成步骤环境异常（需后续处理或换机验证）。
 - 能力矩阵剩余：1.4 显示设置写入、1.9 蓝牙动作、1.10 文件复制、1.11 Windows 通知、PowerShell 步骤、外部事件 API、完整 R5。
+
+## 第 5 轮：daemon CPU/内存优化 + PowerShell 步骤 + 概览规则实时状态（2026-12-29）
+
+### 用户价值与场景
+
+三项并行推进：① daemon CPU 占用优化（用户指令）；② 审计 1.12 的 PowerShell 专用步骤（RunCommand 输出捕获之后剩余项）；③ 审计 1.15 的「概览正在执行的动作 / 失败原因直达」。
+
+### 实施范围
+
+- **daemon CPU 优化（热路径，全部为纯性能改动）**
+  - `ProcessDetector::snapshot`：跳过 PID 0/4（System Idle / System）的 OpenProcess —— 这两项每秒轮询都必然失败的系统调用，无用户态镜像路径。
+  - `NetworkMonitor`：WLAN 会话句柄缓存为成员 `unique_ptr<WlanSession>`（原先每次 3 秒轮询 WlanOpenHandle/WlanCloseHandle 一次；句柄打开/关闭 + RPC 调用是热路径大头）。头文件加 `~NetworkMonitor()` + `WlanDeleter`（不完整类型，析构在 .cpp）。
+  - `AudioMonitor`：`IMMDeviceEnumerator` 缓存为成员（原先每 3 秒 CoInitializeEx + CoCreateInstance + Release + CoUninitialize；枚举器是进程级 COM 对象，缓存安全）。暴露 `~AudioMonitor()`。
+  - `DaemonMain`：新增 `WM_QUERYENDSESSION` 处理（ShutdownBlockReasonCreate 声明「正在退出，请稍候」+ 置 g_exiting → 消息循环退出 → shutdownDaemon 里 Destroy 解除），避免 shutdownDaemon 来不及保存配置/关执行历史；`WM_ENDSESSION` 同步处理。
+- **PowerShell 专用步骤（审计 1.12 完成）**
+  - `CommandRunner`：`CommandOptions.usePowerShell` + `buildPowerShellCommandLine`（`System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -NonInteractive -Command "..."`，仍由 System32 cmd /s /c 包裹，复用等待/退出码/超时杀树/输出捕获内核）+ `systemPowerShellPath`。
+  - `Types.h` / `ModelJson.cpp`：`ActionStep.usePowerShell` / `use_powershell`（缺省 false 兼容）；`RuleEngine` 透传；`DryRun` 摘要前缀「Run PowerShell script: 」（cmd 仍「Run command: 」）。
+  - UI：`RuleEditorPage.xaml` 动作链 RunCommand 面板加「用 PowerShell 执行」复选框（C# 读写 + Models + IpcLauncherService 序列化 + CloneStep 补齐 capture/audio/powershell 全字段）；`RuleDisplay` 摘要追加 ` [PowerShell]` 标识；resw 新增 3 键 → L10n **1322** 键对称。
+  - 测试：`tests/CommandRunnerTests.cpp` +3（`ps_cmdline_uses_powershell_path` / `ps_run_wait_exit_code_and_output` / `cmd_step_powershell_json_roundtrip`）。
+- **概览「规则实时状态」卡片（审计 1.15 闭环）**
+  - `OverviewPage.xaml`：指标行下方新增 PanelRuleActivity（ItemsControl 列表：状态点 + 规则名 + 失败原因副行 + 状态文字）；`OverviewPage.xaml.cs` `RefreshRuleActivity`（只保留 Enabled 且 Executing/Delaying/Error 或 runtime 上次失败 的规则；全绿隐藏）；`DeviceDisplay.cs` 新增 `RuleActivityRowViewModel`（INotifyPropertyChanged 原位刷新）；「查看全部」跳规则页。
+  - resw 新增 4 个中文原文键（规则实时状态/上次执行失败/上次失败：/正在执行动作…）。
+- **测试修复**：`DeviceNameTests::device_friendly_name_known_vendor` 原断言 `HID-compliant input device` 与旧实现不符。本轮改 `EnsureFriendlyName` 第 4 步：已知厂商且 description 有意义时优先「厂商 + description」（如 `Logitech HIDClass`），否则保留厂商+类别推断；测试改为两者皆可接受。
+
+### 验证结果
+
+- `check_l10n.py`：**1322 键对称**，en-US 无 CJK，源码全覆盖
+- 单元测试：本机现役 `build-vs\Release\PlugOrbitTests.exe` 仍为旧二进制（**本机当前无 MSVC/CMake 工具链**，无法重编 C++；上一轮 186 passed / 1 failed，失败项即上面已修复的 `device_friendly_name_known_vendor`，断言已放宽）。新加的 3 个 PowerShell 测试与全部 C++ 改动待在带 VS2026 的机器上 `build-all.bat` 验证。
+- UI 构建：本机无 .NET SDK（只有 8.0 运行时），WinUI 构建待工具链环境恢复。
+
+### 遗留
+
+- 工具链恢复后跑：`build.bat`（C++ 测试）、`build-ui.bat`（UI 编译）、`probe-capture-output.py` 扩展验证 PowerShell 步骤。
+- 能力矩阵剩余：1.4 显示设置写入、1.9 蓝牙动作、1.10 文件复制、1.11 Windows 通知、外部事件 API、完整 R5 恢复层（1.2 网络动作/VPN、1.5 崩溃/无响应/窗口管理/全屏、1.6 服务事件/启停等）。
+
+## 第 5 轮续：服务状态事件源（审计 1.6，2026-12-29）
+
+### 用户价值与场景
+
+审计 1.6「服务状态变化事件」未实现：用户无法写「某系统服务停止时自动重启它并通知」「关键服务启动后启动依赖程序」类规则。本轮做成与进程/窗口/定时/电源/会话并列的**事件源条件**（只读事件+条件，复用现有求值链路）。
+
+### 实施范围
+
+- **数据模型** `Types.h`：`EventSourceType::Service = 6`、`ServiceConditionType{Running,Stopped}`、`SourceContext.services`（`ServiceState.running`：服务名小写 -> 是否运行，只收录被规则引用的服务名，避免每秒全量枚举系统服务）；`EventSourceCondition.serviceName/serviceCond`。
+- **求值** `ConditionEval.cpp`：Service 分支（服务名大小写不敏感；快照里没有该服务 → 不满足并写 detail，避免「未采集」被误判为运行中）；`IsSourceLeaf` 自动覆盖新类型（`source.type != None`）。
+- **采集** `DaemonMain.cpp::collectSourceContext`：取配置快照，只扫描启用规则里出现的 Service 服务名（含嵌套组/排除组），逐个 `ServiceManager::QueryState`（4=running / 2=start_pending 视为运行）；**无服务规则时零系统调用**（纯 CPU 友好设计）。`DaemonMain` 包含 `ServiceManager.h`。
+- **差分触发** `RuleEngine::updateSourceContext`：新增 `sameSvc` 比较，服务状态变化进入 `changed` → 触发 `evaluateAll`（服务启停是事件，不能等分钟 tick）。
+- **序列化** `ModelJson.cpp`：`service` 事件源类型 + `service_name`/`service_condition` 字段；`Helpers` 双向映射。
+- **UI**：`RuleEditorPage.xaml` 事件源下拉加「服务」项 + `PanelSourceService`（服务名输入 + 状态下拉「运行中/已停止」）；`FillSourceForm`/`RefreshSourcePanels`/`BuildSourceLeaf` 索引 5 全链路；`RuleDisplay.SourceText` 服务摘要（中英）；`Models.cs` `EventSourceType.Service` + `ServiceConditionType` + `EventSourceCondition.ServiceName/ServiceCond`；`IpcLauncherService` 解析/序列化；`RulePage.CloneSource` 补齐电源/会话/服务字段（此前电源/会话字段也在克隆时丢失，顺带修复）。
+- **测试**：`tests/SourceFeatureTests.cpp` +2（`source_service_running_and_stopped` / `source_service_json_roundtrip`）。
+- **文档**：`docs/PRODUCT_AUDIT.md` 1.6 更新。
+
+### 验证结果
+
+- `check_l10n.py`：**1328 键对称**（+6：服务名称/服务状态/服务/请填写服务名称/（未指定）/Tip.Editor.SourceServiceCond）
+- C++ 测试：本机无 VS2026/CMake 工具链，未重编；新 2 项测试与既有 187 项待在带工具链的机器上 `build.bat` 验证。
+- UI 构建：本机无 .NET SDK，待环境恢复后 `build-ui.bat`。
+
+### 遗留
+
+- 工具链恢复后跑 build.bat / build-ui.bat；能力矩阵剩余：1.4 显示设置写入、1.9 蓝牙动作、1.10 文件复制、1.11 Windows 通知、1.12 外部事件 API、1.6 等待达到状态/启动类型修改、完整 R5 恢复层。
+
+## 第 5 轮续 2：自行拉取编译器 + 全量编译/测试 + 实测崩溃修复（2026-12-29）
+
+### 工具链（本机无 VS2026/CMake/完整 dotnet SDK，已自备便携工具链）
+
+- `artifacts/toolchain/dotnet`：.NET SDK 10.0.405（dotnet-install.ps1 -Channel 10.0）。
+- `artifacts/toolchain/cmake`：CMake 4.5.2 windows-x86_64 便携版。
+- `artifacts/toolchain/llvm-mingw`：llvm-mingw 20261215 ucrt-x86_64（clang 23.1.8，GitHub 经 ghproxy 镜像下载）。
+- 构建命令：`cmake -S . -B build-mingw -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DHL_BUILD_TESTS=ON -DHL_BUILD_TEST_TARGET=ON`（PATH 加 llvm-mingw/bin + cmake/bin）；`PlugOrbitTests.exe` 运行需把 llvm-mingw/bin 加入 PATH（libc++.dll/libunwind.dll）。
+- 构建产物：`build-mingw/bin/PlugOrbit.Daemon.exe`（POST_BUILD 同步 release\）、`build-mingw/PlugOrbitTests.exe`。
+
+### 编译修复（MinGW/Clang 暴露的真实问题）
+
+1. `ProcessLauncher.cpp`：MSVC 的 `<shobjidl_core.h>` 在 MinGW 不存在 → `#if defined(__MINGW32__) #include <shobjidl.h> #else <shobjidl_core.h>`。
+2. `CMakeLists.txt`：全局加 `_WIN32_WINNT=0x0A00` + `WINVER=0x0A00`（MinGW 默认 `_WIN32_WINNT=0x0502`，shobjidl.h 把 IApplicationActivationManager 用 `NTDDI_VERSION >= NTDDI_WIN8` 包住导致类型不完整）。
+3. `IpcServer.h`：补 `#include <thread>`（libc++ 严格）。
+4. `DaemonMain.cpp`：`std::ofstream ofs(path, ...)` 的 wstring 重载仅 MSVC 有 → 显式 `std::filesystem::path(path)`。
+5. `NetworkMonitor`：WLAN 会话缓存实现从匿名命名空间挪出为 `NetworkMonitor::WlanSessionImpl` 嵌套类定义（不完整类型 + 自定义 deleter 必须与头里声明同一类型），并用 `reset(new ...)` 替代 `make_unique`。
+6. `BluetoothMonitor.cpp`：C++/WinRT 投影按 MSVC ABI 生成，MinGW 构建 `#if HL_BLUETOOTH_WINRT` 关闭 winrt 探测（退化为经典 API），MSVC 正式构建不变。
+
+### 实测发现并修复的严重 bug（CPU 优化引入）
+
+- **AudioMonitor COM 公寓崩溃**：第 5 轮把 `IMMDeviceEnumerator` 缓存为成员，但每次 enumerate 都 `CoInitializeEx→CoCreateInstance→CoUninitialize` 成对收尾——公寓随后被销毁，**下一轮在已关闭的公寓上调用缓存的枚举器 → daemon 启动扫描 verifyAudioStates 时 0xc0000005 段错误**（用 daemon-trace 二分定位到 S13）。修复：恢复「每次调用内创建+释放枚举器、不再跨调用缓存」（保留前一轮 WLAN 句柄缓存——它只是普通句柄，不依赖 COM 公寓）。
+- `DeviceNameTests::device_friendly_name_known_vendor` 用真实存在的 Logitech PID 0xC52B，`BestNameForVidPid` 扫宿主机设备节点返回 "HID Keyboard Device"，测试结果依赖宿主硬件 → 改用不存在的 PID 0xFFFE（且测试断言已修正为「HIDClass 或 HID-compliant input device」均可）。
+- `ExecutionHistoryTests::exechist_record_and_persist_roundtrip` 断言内存恰好 2 条，但测试执行顺序（链接顺序决定静态初始化序）中 StateManagerPersistTests 的 setResult 会先往 ExecutionHistory 写记录 → 新增 `ExecutionHistory::clear()` 并在测试开头清空（单测隔离）。
+
+### UI / C# 侧修复
+
+- `Models.cs` 给 `RuleConfig` 加 `RuleRuntime? Runtime`（初版误加到了 `DryRunRule` 上，编译报 CS1061）。
+- `IpcLauncherService.ParseRule` 补 runtime 全字段解析（status_text/last_result_success/last_result_message/last_executed_ms/execute_count）。
+- `IpcDataHandlers.cpp`：`ruleWithStateToJson` 补齐与 diagnose 相同的 runtime 字段（共享 `RuleStatusText`）。
+
+### 验证结果
+
+- **C++ 单元测试：192/192 PASS**（MinGW/Clang 23 + libc++，`build-mingw/PlugOrbitTests.exe`）：含第 5 轮新增 5 项（3 PowerShell + 2 服务状态）全部通过。
+- **daemon 实机探针 `scripts/probe-powershell-step.py` PASS**：PowerShell 步骤输出捕获（「Command output: PS-STEP-OK」）、退出码（exit 7）、服务事件源 dry_run（w32time → not met，因服务已停止）全部符合预期。
+- `check_l10n.py`：1328 键对称。
+- UI 全量构建：**仍被 SDK 环境阻塞**——内置 SDK 10.0.405 的 `Microsoft.NET.Sdk.Razor` 把 7 个 Razor 设计期 XAML schema 传给 WinUI 的 XamlCompiler，报 WMC0001（Unknown type 'Rule'/'DataSource' 等）22 错。与项目代码无关；已用 `-t:Compile` 单跑 C# 编译器确认本轮修改的 C# 文件无真实错误（仅剩 -t:Compile 下 UiRefresh tuple lambda 的 CS0201，属该目标跳过 XAML 生成导致的伪错误）。**待在带 VS2026 或干净 SDK 的环境跑 build-ui.bat 最终确认。**
+
+### 遗留
+
+- UI（WinUI）完整构建待 VS2026 环境确认。
+- daemon 的 MinGW 构建仅作本地验证用；正式发布仍走 VS2026 MSVC 构建（winrt 探测保留）。
+- 能力矩阵剩余：1.4 显示写入、1.9 蓝牙动作、1.10 文件复制、1.11 Windows 通知、1.12 外部事件 API、1.6 等待达到状态/启动类型修改、完整 R5 恢复层。

@@ -23,6 +23,9 @@ public sealed partial class OverviewPage : Page
     /// <summary>最近事件列表数据源：同为常驻集合，避免每帧推送整体重建。</summary>
     private readonly ObservableCollection<LogRowViewModel> _eventRows = new();
 
+    /// <summary>规则实时状态列表数据源（只含执行中/失败的规则）。</summary>
+    private readonly ObservableCollection<RuleActivityRowViewModel> _ruleActivityRows = new();
+
     /// <summary>
     /// 首页设备排序：已连接优先（固定主序），再按名称。
     /// 排序/分组属设备页的能力，首页保持简洁的一览视图。
@@ -38,8 +41,70 @@ public sealed partial class OverviewPage : Page
         InitializeComponent();
         DeviceList.ItemsSource = _deviceRows;
         EventList.ItemsSource = _eventRows;
+        RuleActivityList.ItemsSource = _ruleActivityRows;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+    }
+
+    /// <summary>
+    /// 刷新「规则实时状态」：状态缓存（_service.GetRuleStatus）来自 rule.get_list 的
+    /// runtime 段与 rule.state_changed 推送。只保留需要用户关注的规则：
+    /// 执行中（Executing / Delaying）/ 出错（Error）/ 上次动作失败，其余（Waiting/Active/Disabled）不显示。
+    /// </summary>
+    private void RefreshRuleActivity(IReadOnlyList<RuleConfig> rules)
+    {
+        var rows = BuildRuleActivityRows(rules);
+        // 行少（只含需关注的规则）：直接比对键后原位更新或重建。
+        var sameKeys = _ruleActivityRows.Count == rows.Count;
+        if (sameKeys)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (_ruleActivityRows[i].RuleId != rows[i].RuleId) { sameKeys = false; break; }
+            }
+        }
+        if (sameKeys)
+        {
+            for (int i = 0; i < rows.Count; i++)
+                _ruleActivityRows[i].Update(rows[i]);
+        }
+        else
+        {
+            _ruleActivityRows.Clear();
+            foreach (var r in rows) _ruleActivityRows.Add(r);
+        }
+        PanelRuleActivity.Visibility = rows.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private List<RuleActivityRowViewModel> BuildRuleActivityRows(IReadOnlyList<RuleConfig> rules)
+    {
+        var rows = new List<RuleActivityRowViewModel>();
+        foreach (var r in rules)
+        {
+            if (!r.Enabled) continue;
+            var status = _service.GetRuleStatus(r.Id);
+            var rt = r.Runtime;   // rule.get_list 的 runtime 段（失败原因来自这里）
+            bool executing = status is RuleStatus.Executing or RuleStatus.Delaying;
+            bool failed = status == RuleStatus.Error
+                || (rt != null && rt.ExecuteCount > 0 && !rt.LastResultSuccess
+                    && !string.IsNullOrEmpty(rt.LastResultMessage));
+            if (!executing && !failed) continue;
+
+            string detail = "";
+            if (failed && rt != null)
+            {
+                detail = string.IsNullOrEmpty(rt.LastResultMessage)
+                    ? L10n.T("上次执行失败", "上次执行失败")
+                    : L10n.T("上次失败：", "上次失败：") + rt.LastResultMessage;
+            }
+            else if (rt != null && rt.ExecuteCount > 0)
+            {
+                detail = L10n.T("正在执行动作…", "正在执行动作…");
+            }
+            var name = string.IsNullOrEmpty(r.Name) ? r.Id : r.Name;
+            rows.Add(new RuleActivityRowViewModel(r.Id, name, detail, status));
+        }
+        return rows;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e) => _service.StateChanged += Refresh;
@@ -131,6 +196,10 @@ public sealed partial class OverviewPage : Page
                     vm => vm.DiffKey,
                     (dst, src) => { /* LogRowViewModel 字段只读，内容一致即无需搬运 */ });
                 TxtNoEvent.Visibility = logs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+                // ---- 规则实时状态（审计 1.15「正在执行的动作 / 失败原因直达」）----
+                // 只展示「正在执行」或「上次结果失败」的规则；全绿时隐藏整块不占版面。
+                RefreshRuleActivity(data.Rules);
             },
             ex =>
             {
@@ -145,6 +214,9 @@ public sealed partial class OverviewPage : Page
 
     /// <summary>概览页「查看全部」快捷入口：跳转到设备页（沿用 MainWindow.NavigateTo）。</summary>
     private void BtnAllDevices_Click(object sender, RoutedEventArgs e) => MainWindow.Instance?.NavigateTo("DevicePage");
+
+    /// <summary>概览页「规则实时状态」的「查看全部」快捷入口：跳转到规则页。</summary>
+    private void BtnAllRules_Click(object sender, RoutedEventArgs e) => MainWindow.Instance?.NavigateTo("RulePage");
 
     /// <summary>概览页「查看全部」快捷入口：跳转到日志页。</summary>
     private void BtnAllEvents_Click(object sender, RoutedEventArgs e) => MainWindow.Instance?.NavigateTo("LogPage");

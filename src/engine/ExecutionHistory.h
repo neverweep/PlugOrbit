@@ -45,6 +45,9 @@ public:
     /// <summary>读取最近 N 条（旧→新）供 IPC 查询。</summary>
     std::vector<ExecutionRecord> recent(size_t count) const;
 
+    /// <summary>清空内存环形缓冲（测试隔离 / 无副作用清理）。不影响已落盘文件。</summary>
+    void clear();
+
     /// <summary>设置热更新（目录/保留天数/大小上限）。</summary>
     void applySettings(const std::wstring& directory, int retentionDays, int maxFileSizeKb);
 

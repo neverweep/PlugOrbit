@@ -3953,4 +3953,55 @@
   <data name="锁屏" xml:space="preserve">
     <value>锁屏</value>
   </data>
+  <data name="Overview.RuleActivity.LastFailed" xml:space="preserve">
+    <value>上次执行失败</value>
+  </data>
+  <data name="Overview.RuleActivity.FailedWith" xml:space="preserve">
+    <value>上次失败：</value>
+  </data>
+  <data name="Overview.RuleActivity.Executing" xml:space="preserve">
+    <value>正在执行动作…</value>
+  </data>
+  <data name="规则实时状态" xml:space="preserve">
+    <value>规则实时状态</value>
+  </data>
+  <data name="上次执行失败" xml:space="preserve">
+    <value>上次执行失败</value>
+  </data>
+  <data name="上次失败：" xml:space="preserve">
+    <value>上次失败：</value>
+  </data>
+  <data name="正在执行动作…" xml:space="preserve">
+    <value>正在执行动作…</value>
+  </data>
+  <data name="命令行（用 cmd.exe /c 或 PowerShell 执行）" xml:space="preserve">
+    <value>命令行（用 cmd.exe /c 或 PowerShell 执行）</value>
+  </data>
+  <data name="用 PowerShell 执行（脚本可含管道/变量/Get-* 等）" xml:space="preserve">
+    <value>用 PowerShell 执行（脚本可含管道/变量/Get-* 等）</value>
+  </data>
+  <data name="Tip.Editor.ActionCmdScriptShell" xml:space="preserve">
+    <value>勾选后命令行交给 PowerShell（-NoProfile -NonInteractive -Command）执行；不勾选则用 cmd.exe /c，与「运行」对话框一致</value>
+  </data>
+  <data name="命令行（cmd.exe /c 或 PowerShell 执行）" xml:space="preserve">
+    <value>命令行（cmd.exe /c 或 PowerShell 执行）</value>
+  </data>
+  <data name="服务名称（如 w32time / Spooler）" xml:space="preserve">
+    <value>服务名称（如 w32time / Spooler）</value>
+  </data>
+  <data name="服务状态" xml:space="preserve">
+    <value>服务状态</value>
+  </data>
+  <data name="服务" xml:space="preserve">
+    <value>服务</value>
+  </data>
+  <data name="请填写服务名称（如 w32time），再保存条件。" xml:space="preserve">
+    <value>请填写服务名称（如 w32time），再保存条件。</value>
+  </data>
+  <data name="（未指定）" xml:space="preserve">
+    <value>（未指定）</value>
+  </data>
+  <data name="Tip.Editor.SourceServiceCond" xml:space="preserve">
+    <value>Tip.Editor.SourceServiceCond</value>
+  </data>
 </root>

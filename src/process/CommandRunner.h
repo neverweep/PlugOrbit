@@ -42,6 +42,10 @@ struct CommandOptions {
     HANDLE cancelEvent = nullptr;  // 可空：置位后立即终止进程树并返回 cancelled
     // 捕获 stdout+stderr（仅 wait=true 生效；即发即忘路径不支持，见 CommandResult.output 注释）
     bool captureOutput = false;
+    // PowerShell 专用步骤（第 4 轮续，审计 1.12）：true 时把 commandLine 作为
+    // -Command 脚本交给 Windows PowerShell（System32\WindowsPowerShell\v1.0\powershell.exe，
+    // 不经 PATH），仍由 cmd /s /c 包裹以保证引号/管道/重定向语义统一。
+    bool usePowerShell = false;
 };
 
 class CommandRunner {
@@ -54,8 +58,18 @@ public:
     /// </summary>
     static std::wstring buildCommandLine(const std::wstring& command);
 
+    /// <summary>
+    /// PowerShell 专用命令行：<sys32>\WindowsPowerShell\v1.0\powershell.exe -NoProfile
+    /// -ExecutionPolicy Bypass -NonInteractive -Command "&lt;command&gt;"。
+    /// 由 cmd /s /c 包裹（与 RunCommand 共用同一执行/超时/取消/输出捕获内核）。
+    /// </summary>
+    static std::wstring buildPowerShellCommandLine(const std::wstring& command);
+
     /// <summary>System32 下 cmd.exe 的完整路径（GetSystemDirectory + "\\cmd.exe"）。</summary>
     static std::wstring systemCmdPath();
+
+    /// <summary>Windows PowerShell 的完整路径（System32\WindowsPowerShell\v1.0\powershell.exe）。</summary>
+    static std::wstring systemPowerShellPath();
 
     /// <summary>纯函数：等待是否已超时（elapsedMs >= timeoutMs 且 timeoutMs > 0）。</summary>
     static bool isTimeoutExpired(DWORD elapsedMs, DWORD timeoutMs);

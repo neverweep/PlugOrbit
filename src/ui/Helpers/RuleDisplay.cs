@@ -129,6 +129,13 @@ public static class RuleDisplay
                     Models.SessionConditionType.LoggedOff => en ? "Session: logged off" : "会话：未登录",
                     _ => en ? "Session: locked" : "会话：锁屏",
                 };
+            case Models.EventSourceType.Service:
+            {
+                var svc = string.IsNullOrEmpty(s.ServiceName) ? (en ? "(unspecified)" : "（未指定）") : s.ServiceName;
+                return s.ServiceCond == Models.ServiceConditionType.Stopped
+                    ? (en ? $"Service {svc}: stopped" : $"服务 {svc}：已停止")
+                    : (en ? $"Service {svc}: running" : $"服务 {svc}：运行中");
+            }
             default:
                 return en ? "Event source" : "事件源";
         }
@@ -164,14 +171,16 @@ public static class RuleDisplay
             case Models.ActionStepKind.RunCommand:
             {
                 var cmd = string.IsNullOrEmpty(s.CommandLine) ? "（空）" : s.CommandLine;
+                // 脚本引擎步骤（审计 1.12）：摘要加上引擎标识，便于和 cmd 步骤区分
+                var engine = s.UsePowerShell ? " [PowerShell]" : "";
                 if (L10n.IsEnglish)
                 {
                     var suffix = s.WaitCompletion
                         ? (s.TimeoutMs > 0 ? $" (wait, timeout {s.TimeoutMs} ms)" : " (wait)")
                         : "";
-                    return "Run command " + cmd + suffix;
+                    return "Run command " + cmd + suffix + engine;
                 }
-                return "执行命令 " + cmd;
+                return "执行命令 " + cmd + engine;
             }
             default:
                 return "动作";

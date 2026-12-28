@@ -70,6 +70,9 @@ TTEST(exechist_expiry_pure_function) {
 
 TTEST(exechist_record_and_persist_roundtrip) {
     const std::wstring dir = MakeTempDir(L"rt");
+    // 其他测试（StateManagerPersistTests 的 setResult 汇聚点）可能已在这之前
+    // 往 ExecutionHistory 内存环写入记录；本测试断言「恰好 2 条」，先清空。
+    ExecutionHistory::instance().clear();
     ExecutionHistory::instance().initialize(dir, 30, 0);   // 0 = 不按大小轮转
     ExecutionHistory::instance().record([] {
         ExecutionRecord r;

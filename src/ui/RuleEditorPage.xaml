@@ -481,6 +481,7 @@
                                                 <ComboBoxItem Content="定时" Tag="schedule" />
                                                 <ComboBoxItem Content="电源" Tag="power" />
                                                 <ComboBoxItem Content="会话" Tag="session" />
+                                                <ComboBoxItem Content="服务" Tag="service" />
                                             </ComboBox>
                                         </Grid>
 
@@ -635,6 +636,32 @@
                                                     <ComboBoxItem Content="解锁" Tag="unlocked" />
                                                     <ComboBoxItem Content="已登录" Tag="logged_on" />
                                                     <ComboBoxItem Content="未登录" Tag="logged_off" />
+                                                </ComboBox>
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <!-- 服务状态（第 5 轮续，审计 1.6）：按 Windows 服务名称判断运行/停止 -->
+                                        <StackPanel x:Name="PanelSourceService" Spacing="8" Visibility="Collapsed">
+                                            <Grid ColumnSpacing="16" RowSpacing="6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="220" />
+                                                    <ColumnDefinition Width="150" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="服务名称（如 w32time / Spooler）"
+                                                           Style="{StaticResource HlFieldLabel}" />
+                                                <TextBlock Grid.Row="0" Grid.Column="1" Text="服务状态"
+                                                           Style="{StaticResource HlFieldLabel}" />
+                                                <TextBox Grid.Row="1" Grid.Column="0" x:Name="TxtSourceServiceName"
+                                                         PlaceholderText="w32time" Style="{StaticResource HlTextBox}" />
+                                                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="CmbSourceServiceCond"
+                                                          HorizontalAlignment="Stretch" Style="{StaticResource HlComboBox}"
+                                                          loc:Localize.Tip="Tip.Editor.SourceServiceCond|服务条件：运行中 / 已停止">
+                                                    <ComboBoxItem Content="运行中" Tag="running" />
+                                                    <ComboBoxItem Content="已停止" Tag="stopped" />
                                                 </ComboBox>
                                             </Grid>
                                         </StackPanel>
@@ -1540,7 +1567,7 @@
                                         <!-- RunCommand -->
                                         <StackPanel x:Name="PanelActionCmd" Spacing="10" Visibility="Collapsed">
                                             <StackPanel Spacing="6">
-                                                <TextBlock Text="命令行（cmd.exe /c 执行）" Style="{StaticResource HlFieldLabel}" />
+                                                <TextBlock Text="命令行（cmd.exe /c 或 PowerShell 执行）" Style="{StaticResource HlFieldLabel}" />
                                                 <TextBox x:Name="TxtActionCommandLine" Style="{StaticResource HlTextBox}"
                                                          PlaceholderText="例如：shutdown /s /t 60" />
                                             </StackPanel>
@@ -1553,6 +1580,8 @@
                                                 <TextBlock Text="等待超时（毫秒，0 = 不限时；仅勾选等待时生效）" Style="{StaticResource HlFieldLabel}" />
                                                 <TextBox x:Name="TxtActionCmdTimeout" Style="{StaticResource HlTextBox}" PlaceholderText="30000" />
                                             </StackPanel>
+                                            <CheckBox x:Name="ChkActionCmdPowerShell" Content="用 PowerShell 执行（脚本可含管道/变量/Get-* 等）"
+                                                      loc:Localize.Tip="Tip.Editor.ActionCmdScriptShell|勾选后命令行交给 PowerShell（-NoProfile -NonInteractive -Command）执行；不勾选则用 cmd.exe /c，与「运行」对话框一致" />
                                             <CheckBox x:Name="ChkActionCmdCapture" Content="捕获命令输出（stdout+stderr 写入日志，最多 64KB；仅勾选等待时生效）" />
                                             <CheckBox x:Name="ChkActionCmdAsk" Content="执行前向用户询问确认" />
                                         </StackPanel>

@@ -162,8 +162,18 @@ void RuleEngine::updateSourceContext(const SourceContext& src) {
             }
             return true;
         };
+        auto sameSvc = [](const ServiceState& a, const ServiceState& b) {
+            if (a.running.size() != b.running.size()) return false;
+            for (size_t i = 0; i < a.running.size(); ++i) {
+                if (a.running[i].first != b.running[i].first ||
+                    a.running[i].second != b.running[i].second) return false;
+            }
+            return true;
+        };
         const bool processChanged = !sameProc(source_.processes, src.processes);
         const bool windowChanged = !sameWin(source_.windows, src.windows);
+        // 服务状态变化（第 5 轮续，审计 1.6）：服务启停是事件，必须触发重求值
+        const bool serviceChanged = !sameSvc(source_.services, src.services);
         // 时间：只关心分钟与星期（Schedule 条件的判定粒度是分钟）
         const int oldMinute = SourceMinuteOf(source_.now);
         const int newMinute = SourceMinuteOf(src.now);
@@ -186,7 +196,7 @@ void RuleEngine::updateSourceContext(const SourceContext& src) {
             };
             if (hasSrc(r.conditions) || hasSrc(r.exclusions)) { hasSourceRules = true; break; }
         }
-        changed = processChanged || windowChanged || minuteChanged;
+        changed = processChanged || windowChanged || serviceChanged || minuteChanged;
     }
     // 没有任何事件源条件时无需为源变化触发求值；但分钟变化仍可能影响时间窗策略，
     // 这里保守地只在「有事件源条件」或「进程/窗口变化」时求值（分钟由定时条件驱动）。
@@ -906,6 +916,7 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
             cmd.timeoutMs = static_cast<DWORD>(std::max(0, std::min(600000, step.timeoutMs)));
             cmd.cancelEvent = actionCancelEvent();
             cmd.captureOutput = step.captureOutput;
+            cmd.usePowerShell = step.usePowerShell;
             const CommandResult cr = CommandRunner::run(cmd);
             if (!cr.started) {
                 const std::wstring detail = L"Run command failed (CreateProcess error " +

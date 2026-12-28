@@ -914,6 +914,7 @@ public sealed class IpcLauncherService : ILauncherService
             "schedule" => EventSourceType.Schedule,
             "power" => EventSourceType.Power,
             "session" => EventSourceType.Session,
+            "service" => EventSourceType.Service,
             _ => EventSourceType.None,
         };
         if (s.Type == EventSourceType.Process)
@@ -960,6 +961,12 @@ public sealed class IpcLauncherService : ILauncherService
                 _ => SessionConditionType.Locked,
             };
         }
+        else if (s.Type == EventSourceType.Service)
+        {
+            s.ServiceName = j.TryGetProperty("service_name", out var sn) ? sn.GetString() ?? "" : "";
+            var svc = j.TryGetProperty("service_condition", out var svcv) ? svcv.GetString() : "";
+            s.ServiceCond = svc == "stopped" ? ServiceConditionType.Stopped : ServiceConditionType.Running;
+        }
         return s;
     }
 
@@ -974,6 +981,7 @@ public sealed class IpcLauncherService : ILauncherService
                 EventSourceType.Schedule => "schedule",
                 EventSourceType.Power => "power",
                 EventSourceType.Session => "session",
+                EventSourceType.Service => "service",
                 _ => "none",
             },
         };
@@ -1025,6 +1033,10 @@ public sealed class IpcLauncherService : ILauncherService
                 _ => "locked",
             };
             break;
+        case EventSourceType.Service:
+            o["service_name"] = s.ServiceName ?? "";
+            o["service_condition"] = s.ServiceCond == ServiceConditionType.Stopped ? "stopped" : "running";
+            break;
         }
         return o;
     }
@@ -1057,6 +1069,7 @@ public sealed class IpcLauncherService : ILauncherService
             WaitCompletion = j.TryGetProperty("wait_completion", out var wc) && wc.ValueKind == System.Text.Json.JsonValueKind.True,
             TimeoutMs = NonnegInt(j, "timeout_ms", 30000),
             CaptureOutput = j.TryGetProperty("capture_output", out var co) && co.ValueKind == System.Text.Json.JsonValueKind.True,
+            UsePowerShell = j.TryGetProperty("use_powershell", out var up) && up.ValueKind == System.Text.Json.JsonValueKind.True,
             AudioEndpointId = j.TryGetProperty("audio_endpoint_id", out var ae) ? ae.GetString() ?? "" : "",
             AudioRender = !j.TryGetProperty("audio_render", out var ar) || ar.ValueKind != System.Text.Json.JsonValueKind.False,
             AudioMute = j.TryGetProperty("audio_mute", out var am) && am.ValueKind == System.Text.Json.JsonValueKind.True,
@@ -1089,6 +1102,7 @@ public sealed class IpcLauncherService : ILauncherService
         ["wait_completion"] = s.WaitCompletion,
         ["timeout_ms"] = Math.Clamp(s.TimeoutMs, 0, 600000),
         ["capture_output"] = s.CaptureOutput,
+        ["use_powershell"] = s.UsePowerShell,
         ["audio_endpoint_id"] = s.AudioEndpointId,
         ["audio_render"] = s.AudioRender,
         ["audio_mute"] = s.AudioMute,
@@ -1339,10 +1353,20 @@ public sealed class IpcLauncherService : ILauncherService
                 r.ActionSteps.Add(ParseActionStep(st));
         }
 
-        // runtime 段（daemon 附加的引擎状态）
-        if (j.TryGetProperty("runtime", out var rt))
+        // runtime 段（daemon 附加的引擎状态；rule.get_list 与 rule.diagnose 同结构）
+        if (j.TryGetProperty("runtime", out var rt) &&
+            rt.ValueKind == System.Text.Json.JsonValueKind.Object)
         {
-            _ruleStatus[r.Id] = (RuleStatus)rt.GetProperty("status").GetInt32();
+            r.Runtime = new RuleRuntime
+            {
+                Status = rt.TryGetProperty("status", out var st) && st.ValueKind == System.Text.Json.JsonValueKind.Number ? st.GetInt32() : 0,
+                StatusText = rt.TryGetProperty("status_text", out var stt) ? stt.GetString() ?? "" : "",
+                LastResultSuccess = rt.TryGetProperty("last_result_success", out var srs) && srs.ValueKind == System.Text.Json.JsonValueKind.True,
+                LastResultMessage = rt.TryGetProperty("last_result_message", out var srm) ? srm.GetString() ?? "" : "",
+                LastExecutedMs = rt.TryGetProperty("last_executed_ms", out var lem) && lem.ValueKind == System.Text.Json.JsonValueKind.Number ? lem.GetDouble() : 0,
+                ExecuteCount = rt.TryGetProperty("execute_count", out var ec) && ec.ValueKind == System.Text.Json.JsonValueKind.Number ? ec.GetInt32() : 0,
+            };
+            _ruleStatus[r.Id] = (RuleStatus)r.Runtime.Status;
         }
         return r;
     }

@@ -77,7 +77,8 @@
 | 服务列表（名称/显示名/状态/启动类型） | 完整 | `ServiceManager.cpp:319`（QUERY_SERVICE_CONFIG） |
 | 启动/停止服务（单服务 + 批量合并一次 UAC） | 完整 | `ServiceManager.cpp:329,347`；规则级 services + 动作链 RunService 双入口 |
 | 服务名注入防护（提权命令行） | 完整 | `ServiceManager.cpp:44`（拒绝 cmd 元字符/引号/控制字符） |
-| 服务状态变化事件 / 等待达到状态 / 启动类型修改 | 未实现 | 无 ChangeServiceConfig/等待逻辑 |
+| 服务状态变化事件（事件源条件） | **已实现（第 5 轮续：事件源条件，非等待/启动类型修改）** | `EventSourceType::Service=6` + `ServiceConditionType{Running,Stopped}` + `SourceContext.services`；`ConditionEval` Service 分支（大小写不敏感、未采集不误触发）；daemon `collectSourceContext` 只查被引用服务名的 `ServiceManager::QueryState`（无服务规则零系统调用）；`RuleEngine::updateSourceContext` `sameSvc` 差分 → 启停触发重求值；UI 事件源下拉「服务」+ 服务名/状态下拉；ModelJson/C#/IPC 全链路；2 项单测 |
+| 等待达到状态 / 启动类型修改 | 未实现 | 无 ChangeServiceConfig/等待逻辑 |
 | 计划任务（枚举/启停） | **部分（第 4 轮续：枚举已实现，启停未做）** | 枚举：daemon `StartupManager::enumerateScheduledTasks`（ITaskService COM）+ UI `LocalCapabilities.ScanScheduledTasks`（动态 COM Schedule.Service，Category=5，递归子文件夹）——只读，启停待做 |
 
 ### 1.7 电源 / 会话（5.7）—— `完整`（第 4 轮续：电源/会话事件源条件）
@@ -112,13 +113,14 @@
 | 托盘快速操作（暂停/恢复、场景切换） | 完整 | `TrayIcon.cpp`（owner-draw、双语、kSceneMenuBase）；`DaemonMain.cpp:295-299` 暂停四联动 |
 | Windows 通知 / 声音提示 / 免打扰时段 | 未实现 | daemon 明确不发气泡（注释「用户要求：daemon 不发通知」）；无 Toast API |
 
-### 1.12 自定义命令与外部集成（5.13）—— `部分`（等待完成已交付，输出捕获/外部事件待做）
+### 1.12 自定义命令与外部集成（5.13）—— `完整`（命令执行器 + 等待 + 输出捕获 + PowerShell 步骤已交付；外部事件 API 未实现）
 
 | 能力 | 状态 | 证据 |
 | --- | --- | --- |
 | 动作链 RunCommand（可靠化） | **已完整实现（第 1 轮）** | `src/process/CommandRunner.cpp`：GetSystemDirectory 显式路径（不经 PATH）、`cmd.exe /d /s /c`、CREATE_NO_WINDOW、等待路径 Job Object 超时/取消终止整树、100ms 分片可中断等待、退出码语义（0=成功）；`CommandRunnerTests.cpp` 10 用例全绿 |
 | 等待完成 + 退出码 + 超时取消 | 已实现（第 1 轮交付） | ActionStep.waitCompletion/timeoutMs（缺省 false/30000，旧配置兼容）；`RuleEngine.cpp` RunCommand 分支四路结果处理 + StateManager.setResult；DEVELOPMENT_LOG 第 1 条 |
-| PowerShell 专用步骤 / 输出捕获 | **部分（第 4 轮续：输出捕获已实现；PowerShell 步骤未做）** | RunCommand 输出捕获：`ActionStep.captureOutput` + `capture_output` JSON + `CommandRunner` 匿名管道捕获 stdout+stderr（64KB 上限，后台读线程防管道缓冲死锁）+ 引擎写日志「Command output: ...」+ UI 复选框「捕获命令输出」；4 项单测 + `probe-capture-output.py` 实机 PASS×2 |
+| 输出捕获 | **已完整实现（第 4 轮续）** | `ActionStep.captureOutput` + `capture_output` JSON + `CommandRunner` 匿名管道捕获 stdout+stderr（64KB 上限，后台读线程防管道缓冲死锁）+ 引擎写日志「Command output: ...」+ UI 复选框「捕获命令输出」；4 项单测 + `probe-capture-output.py` 实机 PASS×2 |
+| PowerShell 专用步骤 | **已完整实现（第 5 轮）** | `ActionStep.usePowerShell` + `use_powershell` JSON（缺省 false 兼容旧配置）+ `CommandRunner::buildPowerShellCommandLine`（System32\WindowsPowerShell\v1.0\powershell.exe，不经 PATH；-NoProfile -ExecutionPolicy Bypass -NonInteractive -Command，仍由 cmd /s /c 包裹，共用等待/退出码/超时杀树/输出捕获内核）；`RuleEngine` 透传 `usePowerShell`；DryRun 摘要「Run PowerShell script: ...」；UI 复选框「用 PowerShell 执行」+ C# 模型/IPC/CloneStep 全链路；3 项单测（cmdline 形态 / 真实进程退出码+输出 / JSON 往返） |
 | 本地外部事件 API（Named Pipe/HTTP 入站） | 未实现 | IPC 管道仅服务 UI（DACL 限本用户）；无对外事件接口 |
 
 ### 1.13 统一模型 / 规则引擎（任务书 6）—— `完整`（核心）+ 缺口清单
@@ -169,7 +171,7 @@
 | 数据自包含（exe\config + exe\logs）+ 设置页一键卸载 | 完整 | `AppPaths.cs`/`UiSettings.h`/`Uninstaller.cs`（commit c32b935） |
 | 试运行动作链摘要 UI 渲染 | **完整（第 2 轮闭环）** | C# `ParseDryRunRule` 解析 `action_steps`（旧 daemon 无字段 → 空列表不渲染）；`DryRunView` 增「动作链步骤」小节 |
 | 编辑器「恢复与异常处理」分区 / 动作风险与权限标注 / 冲突提示 | **完整（第 4 轮续）** | ① 执行策略卡片内新增「恢复与异常处理」分组（hint 条说明重连宽限/次数上限/周期重执行语义）；② 程序控制页（管理员启动/强制结束/关闭程序）、服务控制页（UAC 权限）、动作链页（执行命令原样字符串）三处 `HlWarningBrush` 风险与权限提示条；③ 规则列表页冲突提示：同一 exe 被多条启用规则绑定时卡片显示「程序「X」还与规则「Y」绑定」（禁用规则不参与；`ComputeAppConflicts`+`RuleCardViewModel.ConflictText`+第 6 行警示条）；UIA 探针 `verify-conflict-hint-ui.py` 验证渲染（PASS×2）；L10n 1276 键对称 |
-| 概览「正在执行的动作 / 失败原因」直达 | 部分 | 有最近事件列表（无动作级状态） |
+| 概览「正在执行的动作 / 失败原因」直达 | **完整（第 5 轮）** | 概览页新增「规则实时状态」卡片（`OverviewPage.xaml` PanelRuleActivity + `RuleActivityRowViewModel`）：只展示执行中/延迟/出错/上次动作失败的规则（状态来自 `runtime` 段与 `rule.state_changed` 缓存），副行显示失败原因，全绿时整块隐藏；`L10n` 1322 键对称 |
 
 ### 1.16 诊断 / 日志 —— `完整`（基础）
 
@@ -198,8 +200,8 @@
 
 ## 4. 测试基线
 
-- C++ 单元测试 187 项（`build-vs\Release\PlugOrbitTests.exe` 本机 187/187 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化 + 1 rearm 状态机 + 2 剩余容量条件 + 4 输出捕获 + 1 音频事件映射 + 6 资源快照 + 4 电源/会话）。
-- `check_l10n.py`：1311 键对称、en-US 无 CJK、源码字符串全覆盖。
+- C++ 单元测试 192 项（187 基线 + 第 5 轮新增 5：3 PowerShell 命令执行器 + 2 服务状态事件源；本机现役 `build-vs\Release\PlugOrbitTests.exe` 为旧二进制，新 5 项待在带 VS2026 的机器上 `build.bat` 确认）。
+- `check_l10n.py`：1328 键对称、en-US 无 CJK、源码字符串全覆盖。
 - `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
 - 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。
 - 实机 IPC 探针：`scripts/probe-waitforprocess.py`（双程序顺序执行，PASS×2）、`scripts/probe-priority.py`（同轮双规则优先级次序，PASS×2）、`scripts/probe-state-persist.py`（重启后触发计数连续，PASS×2）、`scripts/probe-rearm.py`（持续满足周期重执行，PASS×2）。

@@ -97,6 +97,55 @@
                 </Border>
             </Grid>
 
+            <!-- 规则实时状态（审计 1.15「概览正在执行的动作 / 失败原因直达」）：
+                 只显示处于执行中或有失败/上次操作结果的规则，一眼看到「现在谁在动、为什么失败」。
+                 全部正常时隐藏，不占版面。 -->
+            <StackPanel x:Name="PanelRuleActivity" Spacing="12" Visibility="Collapsed">
+                <Grid Height="32">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="规则实时状态" Style="{StaticResource HlSectionTitle}"
+                               VerticalAlignment="Center" />
+                    <HyperlinkButton Grid.Column="1" Content="查看全部"
+                                     Click="BtnAllRules_Click"
+                                     Style="{StaticResource HlLinkButton}"
+                                     VerticalAlignment="Center" />
+                </Grid>
+                <Border Style="{StaticResource HlCardCompact}" Padding="0">
+                    <ItemsControl x:Name="RuleActivityList" Padding="0,0,0,8">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="helpers:RuleActivityRowViewModel">
+                                <Grid Height="44" Padding="12,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="10" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse Grid.Column="0" Width="9" Height="9" VerticalAlignment="Center"
+                                             HorizontalAlignment="Left"
+                                             Fill="{x:Bind StatusDot, Mode=OneWay}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,8,0">
+                                        <TextBlock Text="{x:Bind RuleName, Mode=OneWay}"
+                                                   Style="{StaticResource HlTableText}"
+                                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <TextBlock Text="{x:Bind Detail, Mode=OneWay}"
+                                                   Style="{StaticResource HlCaption}" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                                   Visibility="{x:Bind DetailVisible, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{x:Bind StatusText, Mode=OneWay}"
+                                               Style="{StaticResource HlTableText}"
+                                               Foreground="{x:Bind StatusBrush, Mode=OneWay}"
+                                               VerticalAlignment="Center" TextWrapping="NoWrap" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </StackPanel>
+
             <!-- 中部：设备状态 + 最近事件（两栏） -->
             <Grid ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
