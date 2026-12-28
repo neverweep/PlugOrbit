@@ -3868,4 +3868,25 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   <data name="音频输入" xml:space="preserve">
     <value>Audio input</value>
   </data>
+  <data name="例如：{0.0.0.00000000}.{...} 或 AUDIO\{...}" xml:space="preserve">
+    <value>e.g. {0.0.0.00000000}.{...} or AUDIO\{...}</value>
+  </data>
+  <data name="切换默认音频设备" xml:space="preserve">
+    <value>Set default audio device</value>
+  </data>
+  <data name="播放设备（不勾选 = 录音设备）" xml:space="preserve">
+    <value>Playback device (unchecked = recording device)</value>
+  </data>
+  <data name="设置音量/静音" xml:space="preserve">
+    <value>Set volume/mute</value>
+  </data>
+  <data name="静音（不勾选 = 取消静音）" xml:space="preserve">
+    <value>Mute (unchecked = unmute)</value>
+  </data>
+  <data name="音量百分比（0-100；留空或 -1 = 不改音量，仅切换静音）" xml:space="preserve">
+    <value>Volume percent (0-100; empty or -1 = leave volume unchanged, only toggle mute)</value>
+  </data>
+  <data name="音频端点 id（留空 = 当前默认播放/录音设备；也可选「音频输出/音频输入」设备）" xml:space="preserve">
+    <value>Audio endpoint id (empty = current default playback/recording device; or pick an Audio output/Audio input device)</value>
+  </data>
 </root>

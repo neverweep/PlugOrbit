@@ -43,6 +43,8 @@ set(HL_HARDWARE
     src/hardware/NetworkMonitor.cpp
     src/hardware/StorageMonitor.cpp
     src/hardware/AudioMonitor.cpp
+    src/audio/AudioControl.cpp
+    src/engine/ResourceSnapshot.cpp
 )
 set(HL_ENGINE
     src/engine/Debouncer.cpp
@@ -140,6 +142,7 @@ target_include_directories(PlugOrbit.Daemon PRIVATE
     src/startup
     src/ipc
     src/main
+    src/audio
 )
 target_link_libraries(PlugOrbit.Daemon PRIVATE
     kernel32 user32 gdi32 shell32 ole32 advapi32
@@ -217,6 +220,7 @@ if(HL_BUILD_TESTS)
         tests/NetworkStableTests.cpp
         tests/PriorityTests.cpp
         tests/StateManagerPersistTests.cpp
+        tests/ResourceSnapshotTests.cpp
         src/common/Utils.cpp
         src/config/ConfigManager.cpp
         src/config/ModelJson.cpp
@@ -228,6 +232,7 @@ if(HL_BUILD_TESTS)
         src/engine/DeviceRegistry.cpp
         src/engine/ExecutionHistory.cpp
         src/engine/StateManager.cpp
+        src/engine/ResourceSnapshot.cpp
         src/common/Logger.cpp
         src/hardware/StorageMonitor.cpp
         src/hardware/PnpMonitor.cpp

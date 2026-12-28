@@ -3307,12 +3307,13 @@ public sealed partial class RuleEditorPage : Page
     private void RefreshActionPanels()
     {
         if (PanelActionWait is null) return;
-        int idx = Math.Clamp(CmbActionKind.SelectedIndex, 0, 4);
+        int idx = Math.Clamp(CmbActionKind.SelectedIndex, 0, 6);
         PanelActionWait.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
         PanelActionApp.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
         PanelActionSvc.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
         PanelActionRule.Visibility = idx == 3 ? Visibility.Visible : Visibility.Collapsed;
         PanelActionCmd.Visibility = idx == 4 ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionAudio.Visibility = (idx == 5 || idx == 6) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>后台加载规则列表供「触发规则」下拉选择（排除当前规则自身，避免自触发循环）。</summary>
@@ -3373,6 +3374,11 @@ public sealed partial class RuleEditorPage : Page
             TxtActionCmdTimeout.Text = "30000";
             ChkActionCmdCapture.IsChecked = false;
             ChkActionCmdAsk.IsChecked = false;
+            TxtActionAudioEndpoint.Text = "";
+            ChkActionAudioRender.IsChecked = true;
+            TxtActionAudioVolume.Text = "-1";
+            ChkActionAudioMute.IsChecked = false;
+            ChkActionAudioAsk.IsChecked = false;
         }
         else
         {
@@ -3394,6 +3400,11 @@ public sealed partial class RuleEditorPage : Page
             TxtActionCmdTimeout.Text = step.TimeoutMs.ToString();
             ChkActionCmdCapture.IsChecked = step.CaptureOutput;
             ChkActionCmdAsk.IsChecked = step.AskUser;
+            TxtActionAudioEndpoint.Text = step.AudioEndpointId;
+            ChkActionAudioRender.IsChecked = step.AudioRender;
+            TxtActionAudioVolume.Text = step.AudioVolumePercent.ToString();
+            ChkActionAudioMute.IsChecked = step.AudioMute;
+            ChkActionAudioAsk.IsChecked = step.AskUser;
         }
         RefreshActionPanels();
         // 程序下拉必须在所有字段就绪后统一刷新并回填选中项：
@@ -3494,6 +3505,11 @@ public sealed partial class RuleEditorPage : Page
                 }
                 step.WaitCompletion = ChkActionCmdWait.IsChecked == true;
                 step.CaptureOutput = ChkActionCmdCapture.IsChecked == true;
+                step.AudioEndpointId = TxtActionAudioEndpoint.Text.Trim();
+                step.AudioRender = ChkActionAudioRender.IsChecked == true;
+                step.AudioMute = ChkActionAudioMute.IsChecked == true;
+                step.AudioVolumePercent = int.TryParse(TxtActionAudioVolume.Text.Trim(), out var avp)
+                    ? Math.Max(-1, Math.Min(100, avp)) : -1;
                 step.TimeoutMs = cmdTimeoutMs;
                 step.AskUser = ChkActionCmdAsk.IsChecked == true;
                 break;

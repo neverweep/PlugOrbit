@@ -11,6 +11,7 @@
 #include <memory>
 #include <functional>
 #include <vector>
+#include <set>
 
 namespace hl {
 
@@ -103,6 +104,8 @@ private:
                            std::optional<ProcessIndex>* procIdxCache = nullptr, uint64_t gen = 0);
     void executeServiceActions(const RulePtr& entry, bool onConnect);
     void applyDisconnectPolicy(const RulePtr& entry);
+    // R5 第一步：规则断开时按快照恢复它拥有且未被用户手动改过的音频资源
+    void restoreAudioSnapshots(const RulePtr& entry);
     // v6：条件持续满足期间的周期重执行（rearmIntervalMs>0 时）：
     // 规则进入 Active 后安排定时器；到期若条件仍满足（needsMet 仍 true）则
     // 清 needsMet 并触发一次重新求值，从而再次走完整匹配/执行链路。

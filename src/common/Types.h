@@ -492,6 +492,9 @@ enum class ActionStepKind : int {
     RunService = 2,      // 启动/停止指定 Windows 服务
     TriggerRule = 3,     // 触发另一条规则（规则间联动；带防循环深度限制）
     RunCommand = 4,      // 执行一段命令行（经 cmd.exe /c）
+    // ---- 音频动作（第 4 轮续，审计 1.3）----
+    SetDefaultAudio = 5, // 切换默认播放/录音设备（可逆：断开时按快照恢复）
+    SetAudioVolume = 6,  // 设置系统音量 / 静音（可逆：断开时按快照恢复）
 };
 
 // 动作链步骤：有序，随规则持久化（JSON: action_steps 数组）。
@@ -508,6 +511,11 @@ struct ActionStep {
     bool waitCompletion = false;        // RunCommand：等待命令完成并读取退出码（缺省 false=旧即发即忘语义）
     int timeoutMs = 30000;              // RunCommand：等待超时毫秒（0=不限时，仍可被退出取消；钳制 0..600000）
     bool captureOutput = false;         // RunCommand：捕获 stdout+stderr 到结果（第 4 轮续；仅 waitCompletion=true 生效，上限 64KB）
+    // ---- 音频动作字段（第 4 轮续）----
+    std::wstring audioEndpointId;       // SetDefaultAudio：目标端点 id（MMDevice 原始 id，不含 AUDIO\ 前缀）
+    bool audioRender = true;            // SetDefaultAudio：true=播放 / false=录音；SetAudioVolume 同
+    bool audioMute = false;             // SetAudioVolume：true=静音 / false=取消静音
+    int audioVolumePercent = -1;        // SetAudioVolume：0..100 音量百分比；-1=不改音量（仅静音）
     bool askUser = false;               // 执行前询问
 };
 

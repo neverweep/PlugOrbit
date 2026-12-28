@@ -458,3 +458,30 @@
 
 - 音量/静音、默认设备切换（需 State Snapshot 层先行——路线图前置条件）；IMMNotificationClient 事件驱动（替代轮询）后续再做。
 - 剩余：R5 恢复层（设计缺口）、显示设置写入 1.4、电源 1.7、蓝牙动作 1.9、文件复制 1.10、通知 1.11、PowerShell 步骤、外部事件 API。
+
+## 第 4 轮续：音频音量/静音 + 默认设备切换 + 最小快照层（审计 1.3 / R5 第一步，2026-12-29）
+
+### 用户价值与场景
+
+1.3 剩余「音量/静音、默认设备切换」是**可逆动作**，路线图明确要先有 State Snapshot 层（避免多规则互相覆盖用户设置）。本轮同时交付：最小资源快照/所有权模型 + 两个音频动作 + UI 配置面板。
+
+### 实施范围
+
+- **`src/engine/ResourceSnapshot.{h,cpp}`（R5 第一步：最小快照/所有权）**：按资源键记录 before/applied 与拥有者；「同一规则保留首次 before」「同资源新规则接管旧所有权作废」「恢复仅当当前值==applied（用户手改不覆盖）」「releaseAllForRule」；6 项单测。
+- **`src/audio/AudioControl.{h,cpp}`**：`IAudioEndpointVolume` 音量/静音（get/set scalar + get/set mute）；`IPolicyConfig`（未公开 COM，手写 vtable 声明）`SetDefaultEndpoint` 三角色（Console/Multimedia/Communications）设默认；`defaultEndpointId(render)` 读当前默认。
+- **Types.h / ModelJson**：`ActionStepKind::SetDefaultAudio=5`、`SetAudioVolume=6`；ActionStep 新增 `audioEndpointId/audioRender/audioMute/audioVolumePercent`；`set_default_audio`/`set_audio_volume` 序列化。
+- **RuleEngine**：executeActionSteps 两个新 case（端点 id 可带 `AUDIO\` 前缀自动剥离；音量 -1=仅切静音；每个动作前后记快照 + 日志 + StateManager.setResult）；`restoreAudioSnapshots(entry)` 在 applyDisconnectPolicy 末尾调用（按快照恢复默认端点/音量/静音，用户手改不覆盖）；RuleEngine.h 声明 + include set。
+- **UI**：CmbActionKind 加「切换默认音频设备 / 设置音量/静音」；`PanelActionAudio` 面板（端点 id / 播放设备勾选 / 音量百分比 / 静音 / 询问）；RefreshActionPanels 索引 5/6；C# ActionStep 模型 + IpcLauncherService 序列化 + RuleEditorPage 读写；resw +7 键（L10n 1287 对称）。
+- CMake：daemon 加 AudioControl.cpp + ResourceSnapshot.cpp + `src/audio` include；测试目标加 ResourceSnapshot.cpp；链接 mmdevapi。
+
+### 验证结果
+
+- 单元测试：**183/183 PASS**（177 + 6 快照）
+- daemon/UI 构建 0 错误；L10n 1287 键对称
+- 实机探针 `probe-audio-actions.py` **PASS ×2**：SetAudioVolume 42% → 日志「Set audio volume to 42%: {0.0.0.00000000}.{e9cef481...}」
+- 实机默认设备切换 PASS：SetDefaultAudio 切到 Soundboard 成功（日志确认）；随后切回原默认（扬声器 Realtek）恢复原状
+
+### 遗留
+
+- 完整 R5（所有权/仲裁/音视频回滚/快照持久化）仍为路线图项；本轮只交付音频域的最小快照。
+- 能力矩阵剩余：1.4 显示设置写入、1.7 电源、1.9 蓝牙动作、1.10 文件复制、1.11 Windows 通知、PowerShell 步骤、外部事件 API。

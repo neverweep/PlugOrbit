@@ -76,6 +76,8 @@ public enum ActionStepKind
     RunService = 2,     // 启停 Windows 服务
     TriggerRule = 3,    // 触发另一条规则（规则联动）
     RunCommand = 4,     // 经 cmd.exe /c 执行命令行
+    SetDefaultAudio = 5, // 切换默认播放/录音设备（可逆）
+    SetAudioVolume = 6,  // 设置系统音量/静音（可逆）
 }
 
 public enum InstancePolicy { Skip = 0, Activate, NewInstance, SingleInstance, Ask }
@@ -373,6 +375,11 @@ public class ActionStep
     public int TimeoutMs { get; set; } = 30000;
     // RunCommand：捕获 stdout+stderr 写入日志（上限 64KB；仅等待模式生效）
     public bool CaptureOutput { get; set; }
+    // 音频动作（第 4 轮续，审计 1.3）：端点、方向、静音、音量百分比
+    public string AudioEndpointId { get; set; } = "";
+    public bool AudioRender { get; set; } = true;
+    public bool AudioMute { get; set; }
+    public int AudioVolumePercent { get; set; } = -1;
     public bool AskUser { get; set; }
 }
 

@@ -996,6 +996,8 @@ public sealed class IpcLauncherService : ILauncherService
                 "run_service" => ActionStepKind.RunService,
                 "trigger_rule" => ActionStepKind.TriggerRule,
                 "run_command" => ActionStepKind.RunCommand,
+                "set_default_audio" => ActionStepKind.SetDefaultAudio,
+                "set_audio_volume" => ActionStepKind.SetAudioVolume,
                 _ => ActionStepKind.Wait,
             },
             Enabled = !j.TryGetProperty("enabled", out var en) || en.ValueKind != System.Text.Json.JsonValueKind.False,
@@ -1009,6 +1011,10 @@ public sealed class IpcLauncherService : ILauncherService
             WaitCompletion = j.TryGetProperty("wait_completion", out var wc) && wc.ValueKind == System.Text.Json.JsonValueKind.True,
             TimeoutMs = NonnegInt(j, "timeout_ms", 30000),
             CaptureOutput = j.TryGetProperty("capture_output", out var co) && co.ValueKind == System.Text.Json.JsonValueKind.True,
+            AudioEndpointId = j.TryGetProperty("audio_endpoint_id", out var ae) ? ae.GetString() ?? "" : "",
+            AudioRender = !j.TryGetProperty("audio_render", out var ar) || ar.ValueKind != System.Text.Json.JsonValueKind.False,
+            AudioMute = j.TryGetProperty("audio_mute", out var am) && am.ValueKind == System.Text.Json.JsonValueKind.True,
+            AudioVolumePercent = j.TryGetProperty("audio_volume_percent", out var av) && av.ValueKind == System.Text.Json.JsonValueKind.Number ? av.GetInt32() : -1,
             AskUser = j.TryGetProperty("ask_user", out var au) && au.ValueKind == System.Text.Json.JsonValueKind.True,
         };
         return step;
@@ -1022,6 +1028,8 @@ public sealed class IpcLauncherService : ILauncherService
             ActionStepKind.RunService => "run_service",
             ActionStepKind.TriggerRule => "trigger_rule",
             ActionStepKind.RunCommand => "run_command",
+            ActionStepKind.SetDefaultAudio => "set_default_audio",
+            ActionStepKind.SetAudioVolume => "set_audio_volume",
             _ => "wait",
         },
         ["enabled"] = s.Enabled,
@@ -1035,6 +1043,10 @@ public sealed class IpcLauncherService : ILauncherService
         ["wait_completion"] = s.WaitCompletion,
         ["timeout_ms"] = Math.Clamp(s.TimeoutMs, 0, 600000),
         ["capture_output"] = s.CaptureOutput,
+        ["audio_endpoint_id"] = s.AudioEndpointId,
+        ["audio_render"] = s.AudioRender,
+        ["audio_mute"] = s.AudioMute,
+        ["audio_volume_percent"] = s.AudioVolumePercent,
         ["ask_user"] = s.AskUser,
     };
 

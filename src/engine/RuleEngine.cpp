@@ -13,7 +13,9 @@
 #include "ProcessTerminator.h"
 #include "ProcessManager.h"
 #include "ProcessCoordinator.h"
-#include "CommandRunner.h"   // RunCommand 执行内核：System32 cmd + 等待/退出码/超时/取消
+#include "CommandRunner.h"
+#include "AudioControl.h"
+#include "ResourceSnapshot.h"   // RunCommand 执行内核：System32 cmd + 等待/退出码/超时/取消
 #include "ServiceManager.h"
 #include "UserPrompt.h"   // 「执行前询问」：确认框经独立 Prompt.exe 弹出
 #include "Utils.h"
@@ -957,6 +959,102 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
                    L"Run command: " + step.commandLine);
             break;
         }
+        case ActionStepKind::SetDefaultAudio: {
+            if (step.audioEndpointId.empty()) {
+                const std::wstring detail = L"Audio step: endpoint id is empty";
+                HL_LOG(1, EventType::Error, L"", entry->config.id, L"Audio action", detail);
+                StateManager::instance().setResult(entry->config.id, false, detail, L"Audio action");
+                break;
+            }
+            const std::wstring resourceKey = step.audioRender
+                ? L"audio.default.render" : L"audio.default.capture";
+            // 最小快照：记下切换前的当前默认设备（同一规则首次进入时记录原值）
+            const std::wstring before = AudioControl::defaultEndpointId(step.audioRender);
+            // 端点 id 允许带 AUDIO\ 前缀（与 AudioMonitor 的 id 对齐）或裸 MMDevice id
+            std::wstring target = step.audioEndpointId;
+            if (target.rfind(L"AUDIO\\", 0) == 0) target = target.substr(6);
+            if (ResourceSnapshot::instance().ownerOf(resourceKey).empty()) {
+                ResourceSnapshot::instance().recordBefore(resourceKey, entry->config.id, before);
+            }
+            std::wstring err;
+            if (AudioControl::setDefaultEndpoint(target, step.audioRender, err)) {
+                ResourceSnapshot::instance().recordApplied(resourceKey, entry->config.id, target);
+                const std::wstring detail = std::wstring(L"Set default audio endpoint (")
+                    + (step.audioRender ? L"render" : L"capture") + L"): " + target;
+                HL_LOG(2, EventType::Info, L"", entry->config.id, L"Audio action", detail);
+                StateManager::instance().setResult(entry->config.id, true, detail, L"Audio action");
+            } else {
+                const std::wstring detail = L"Set default audio endpoint failed: " + err;
+                HL_LOG(1, EventType::Error, L"", entry->config.id, L"Audio action", detail);
+                StateManager::instance().setResult(entry->config.id, false, detail, L"Audio action");
+            }
+            break;
+        }
+        case ActionStepKind::SetAudioVolume: {
+            // 目标端点：显式指定 endpoint id（可带 AUDIO\ 前缀）；空则用当前默认端点
+            std::wstring endpoint = step.audioEndpointId;
+            if (endpoint.rfind(L"AUDIO\\", 0) == 0) endpoint = endpoint.substr(6);
+            if (endpoint.empty()) endpoint = AudioControl::defaultEndpointId(step.audioRender);
+            if (endpoint.empty()) {
+                const std::wstring detail = L"Audio step: no endpoint (default unavailable)";
+                HL_LOG(1, EventType::Error, L"", entry->config.id, L"Audio action", detail);
+                StateManager::instance().setResult(entry->config.id, false, detail, L"Audio action");
+                break;
+            }
+            const std::wstring resourceKey = (step.audioRender ? L"audio.volume.render:"
+                                                              : L"audio.volume.capture:") + endpoint;
+            if (step.audioVolumePercent >= 0) {
+                // 快照：改前值（标量 0..1 的百分比文本）
+                float currentScalar = 0.f;
+                if (AudioControl::getVolume(endpoint, currentScalar)) {
+                    if (ResourceSnapshot::instance().ownerOf(resourceKey).empty()) {
+                        const int curPct = static_cast<int>(currentScalar * 100.f + 0.5f);
+                        ResourceSnapshot::instance().recordBefore(resourceKey, entry->config.id,
+                                                                  std::to_wstring(curPct));
+                    }
+                }
+                const float scalar = static_cast<float>(
+                    std::max(0, std::min(100, step.audioVolumePercent))) / 100.f;
+                if (AudioControl::setVolume(endpoint, scalar)) {
+                    ResourceSnapshot::instance().recordApplied(resourceKey, entry->config.id,
+                                                               std::to_wstring(step.audioVolumePercent));
+                    const std::wstring detail = L"Set audio volume to " +
+                        std::to_wstring(step.audioVolumePercent) + L"%: " + endpoint;
+                    HL_LOG(2, EventType::Info, L"", entry->config.id, L"Audio action", detail);
+                    StateManager::instance().setResult(entry->config.id, true, detail, L"Audio action");
+                } else {
+                    const std::wstring detail = L"Set audio volume failed: " + endpoint;
+                    HL_LOG(1, EventType::Error, L"", entry->config.id, L"Audio action", detail);
+                    StateManager::instance().setResult(entry->config.id, false, detail, L"Audio action");
+                }
+            }
+            if (step.audioVolumePercent < 0 || step.audioMute) {
+                // 静音切换（audioVolumePercent=-1 且 audioMute 指定时只用静音；
+                // 同时指定音量与静音时先设音量再切静音）
+                bool currentMuted = false;
+                if (AudioControl::getMute(endpoint, currentMuted)) {
+                    const std::wstring muteKey = L"audio.mute:" + endpoint;
+                    if (ResourceSnapshot::instance().ownerOf(muteKey).empty()) {
+                        ResourceSnapshot::instance().recordBefore(muteKey, entry->config.id,
+                                                                  currentMuted ? L"1" : L"0");
+                    }
+                }
+                if (AudioControl::setMute(endpoint, step.audioMute)) {
+                    ResourceSnapshot::instance().recordApplied(L"audio.mute:" + endpoint,
+                                                               entry->config.id,
+                                                               step.audioMute ? L"1" : L"0");
+                    const std::wstring detail = step.audioMute ? L"Mute audio: " + endpoint
+                                                               : L"Unmute audio: " + endpoint;
+                    HL_LOG(2, EventType::Info, L"", entry->config.id, L"Audio action", detail);
+                    StateManager::instance().setResult(entry->config.id, true, detail, L"Audio action");
+                } else {
+                    const std::wstring detail = L"Set audio mute failed: " + endpoint;
+                    HL_LOG(1, EventType::Error, L"", entry->config.id, L"Audio action", detail);
+                    StateManager::instance().setResult(entry->config.id, false, detail, L"Audio action");
+                }
+            }
+            break;
+        }
         }
     }
 }
@@ -1109,6 +1207,73 @@ void RuleEngine::applyDisconnectPolicy(const RulePtr& entry) {
         HL_LOG(2, EventType::AppClosed, L"", entry->config.id, L"Close app",
                utils::FileNameOf(proc.executablePath) + (ok ? L" closed" : L" close failed"));
     }
+    restoreAudioSnapshots(entry);
+}
+
+// 最小快照恢复（R5 第一步）：规则断开时，把它拥有且未被用户手动改过的音频资源恢复原值。
+// 仅当「当前值 == 我们设的值」才恢复——用户手动改过就放弃所有权（保留用户意图）。
+void RuleEngine::restoreAudioSnapshots(const RulePtr& entry) {
+    auto& snap = ResourceSnapshot::instance();
+    const std::wstring& ruleId = entry->config.id;
+
+    // 1) 默认播放/录音设备
+    for (const auto& kv : { std::make_pair(L"audio.default.render", true),
+                            std::make_pair(L"audio.default.capture", false) }) {
+        if (!snap.ownedBy(kv.first, ruleId)) continue;
+        const std::wstring current = AudioControl::defaultEndpointId(kv.second);
+        const std::wstring target = snap.restoreValue(kv.first, ruleId, current);
+        if (target.empty()) continue;   // 用户手动改过（或无可恢复值）
+        std::wstring err;
+        if (AudioControl::setDefaultEndpoint(target, kv.second, err)) {
+            HL_LOG(2, EventType::Info, L"", ruleId, L"Audio restore",
+                   std::wstring(L"Restored default audio endpoint (")
+                       + (kv.second ? L"render" : L"capture") + L"): " + target);
+        } else {
+            HL_LOG(1, EventType::Warning, L"", ruleId, L"Audio restore",
+                   L"Restore default audio endpoint failed: " + err);
+        }
+    }
+
+    // 2) 音量/静音（按「设过低或设过静音」的端点恢复，通过规则 ActionSteps 的字段推导）
+    //    注意：快照表只保存 resourceKey -> before/applied，需按规则重新枚举它设过的端点：
+    //    从规则动作链里收集 audioEndpointId（带 AUDIO\ 前缀的要剥掉）。
+    std::set<std::wstring> endpoints;
+    for (const auto& step : entry->config.actionSteps) {
+        if (step.kind != ActionStepKind::SetAudioVolume) continue;
+        std::wstring ep = step.audioEndpointId;
+        if (ep.rfind(L"AUDIO\\", 0) == 0) ep = ep.substr(6);
+        if (!ep.empty()) endpoints.insert(ep);
+    }
+    for (const auto& ep : endpoints) {
+        const std::wstring volKey = L"audio.volume.render:" + ep;
+        // 音量：先读当前，与 applied 比较
+        float cur = 0.f;
+        if (AudioControl::getVolume(ep, cur)) {
+            const int curPct = static_cast<int>(cur * 100.f + 0.5f);
+            const std::wstring before = snap.restoreValue(volKey, ruleId, std::to_wstring(curPct));
+            if (!before.empty()) {
+                const int beforePct = std::max(0, std::min(100, std::stoi(before)));
+                if (AudioControl::setVolume(ep, beforePct / 100.f)) {
+                    HL_LOG(2, EventType::Info, L"", ruleId, L"Audio restore",
+                           L"Restored audio volume to " + std::to_wstring(beforePct) + L"%: " + ep);
+                }
+            }
+        }
+        // 静音
+        bool curMuted = false;
+        if (AudioControl::getMute(ep, curMuted)) {
+            const std::wstring muteKey = L"audio.mute:" + ep;
+            const std::wstring before = snap.restoreValue(muteKey, ruleId, curMuted ? L"1" : L"0");
+            if (!before.empty()) {
+                const bool restoreMute = (before == L"1");
+                if (AudioControl::setMute(ep, restoreMute)) {
+                    HL_LOG(2, EventType::Info, L"", ruleId, L"Audio restore",
+                           std::wstring(L"Restored audio mute=") + (restoreMute ? L"1" : L"0") + L": " + ep);
+                }
+            }
+        }
+    }
+    snap.releaseAllForRule(ruleId);
 }
 
 void RuleEngine::evaluateRule(const std::wstring& ruleId, bool manual) {

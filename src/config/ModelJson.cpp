@@ -160,6 +160,8 @@ static std::string actionStepToString(ActionStepKind k) {
     case ActionStepKind::RunService: return "run_service";
     case ActionStepKind::TriggerRule: return "trigger_rule";
     case ActionStepKind::RunCommand: return "run_command";
+    case ActionStepKind::SetDefaultAudio: return "set_default_audio";
+    case ActionStepKind::SetAudioVolume: return "set_audio_volume";
     }
     return "wait";
 }
@@ -170,6 +172,8 @@ static ActionStepKind stringToActionStep(const std::string& s) {
     if (u == "run_service") return ActionStepKind::RunService;
     if (u == "trigger_rule") return ActionStepKind::TriggerRule;
     if (u == "run_command") return ActionStepKind::RunCommand;
+    if (u == "set_default_audio") return ActionStepKind::SetDefaultAudio;
+    if (u == "set_audio_volume") return ActionStepKind::SetAudioVolume;
     return ActionStepKind::Wait;
 }
 
@@ -489,6 +493,10 @@ Json ruleToJson(const RuleConfig& r) {
         sj["wait_completion"] = step.waitCompletion;
         sj["timeout_ms"] = std::max(0, std::min(600000, step.timeoutMs));
         sj["capture_output"] = step.captureOutput;
+        sj["audio_endpoint_id"] = utils::WideToUtf8(step.audioEndpointId);
+        sj["audio_render"] = step.audioRender;
+        sj["audio_mute"] = step.audioMute;
+        sj["audio_volume_percent"] = step.audioVolumePercent;
         sj["ask_user"] = step.askUser;
         steps.push_back(sj);
     }
@@ -624,6 +632,10 @@ bool ruleFromJson(const Json& rj, RuleConfig& r, std::wstring& err) {
             step.waitCompletion = sj["wait_completion"].asBool(false);
             step.timeoutMs = std::max(0, std::min(600000, sj["timeout_ms"].asInt(30000)));
             step.captureOutput = sj["capture_output"].asBool(false);
+            step.audioEndpointId = utils::Utf8ToWide(sj["audio_endpoint_id"].asString());
+            step.audioRender = sj["audio_render"].asBool(true);
+            step.audioMute = sj["audio_mute"].asBool(false);
+            step.audioVolumePercent = sj["audio_volume_percent"].asInt(-1);
             step.askUser = sj["ask_user"].asBool(false);
             r.actionSteps.push_back(step);
         }

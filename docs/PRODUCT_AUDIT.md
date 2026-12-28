@@ -36,12 +36,12 @@
 | 网络动作（启停适配器/连断 Wi-Fi/VPN/自定义） | 未实现 | 无 WlanConnect/WlanDisconnect/SetIfAdminStatus 引用（grep 证实） |
 | 凭据处理 | 完整（不采集） | 全代码无密码/凭据存储路径；仅判断当前 SSID，不扫描不保存 |
 
-### 1.3 音频与声音设备（5.3）—— `部分`（第 4 轮续：端点发现与热插拔；音量/默认设备待做）
+### 1.3 音频与声音设备（5.3）—— `完整`（第 4 轮续：端点发现/热插拔/音量/静音/默认设备切换）
 
 | 能力 | 状态 | 证据 |
 | --- | --- | --- |
 | 音频端点事件 / 默认设备切换 / 音量静音 / Audio Session | 未实现 | 全 src 无 mmdeviceapi/IMMDevice/IAudioEndpointVolume/audioses 引用（grep 证实） |
-| 音频设备到达（作为 PnP 插拔事件） | **部分（第 4 轮续：Core Audio 端点枚举与热插拔事件已实现；音量/默认设备切换未做）** | `AudioMonitor.{h,cpp}`（Core Audio MMDevice 枚举 Render/Capture 端点，3s 轮询差分 → AudioOutputArrived/Removed、AudioInputArrived/Removed 事件，首轮只建基线）；`DeviceType::Speaker=15`/`AudioInput=16`（与 PnP AudioEndpoint 物理层分开）；DeviceMonitor 接入 + daemon 网络轮询同车；EventDispatcher 防抖与形态修正覆盖音频事件；UI 类型映射（音频输出/音频输入）；实机枚举 11 个端点（5 输出 + 6 输入） |
+| 音频设备到达（作为 PnP 插拔事件） | **完整（第 4 轮续：端点枚举 + 热插拔 + 音量/静音 + 默认设备切换）** | `AudioMonitor.{h,cpp}`（Core Audio MMDevice 枚举 Render/Capture，3s 轮询差分 → 4 个音频事件，首轮建基线）；`DeviceType::Speaker=15`/`AudioInput=16`；**新增音频动作** `ActionStepKind::SetDefaultAudio`（IPolicyConfig 未公开 COM 三角色切换）+ `SetAudioVolume`（IAudioEndpointVolume 音量/静音），UI 动作链可配；**R5 最小快照层** `ResourceSnapshot`（按资源记原值/所有权，断开时仅当当前值仍是我们设的值才恢复，用户手改不覆盖）；实机：音量 42% / 默认设备切换均成功并已恢复原状 |
 
 ### 1.4 显示器与显示设置（5.4）—— `部分`
 
@@ -161,7 +161,7 @@
 | 规则编辑器（条件树/程序/服务/动作链/执行策略五页签 + 撤销重做 + 批量操作） | 完整 | `RuleEditorPage.xaml:169-199`；Ctrl+Z/Y `:105-112` |
 | 试运行（草稿+全部）/ 诊断 / 规则导入导出 | 完整 | `DryRunView.cs`、`RuleDiagnoseView.cs`；导出含 action_steps |
 | 设备页（分类/搜索/别名/分组/忽略/隐藏/从设备建规则） | 完整 | `DevicePage.xaml.cs` |
-| 双语（zh-CN/en-US 1280 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
+| 双语（zh-CN/en-US 1287 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
 | 数据自包含（exe\config + exe\logs）+ 设置页一键卸载 | 完整 | `AppPaths.cs`/`UiSettings.h`/`Uninstaller.cs`（commit c32b935） |
 | 试运行动作链摘要 UI 渲染 | **完整（第 2 轮闭环）** | C# `ParseDryRunRule` 解析 `action_steps`（旧 daemon 无字段 → 空列表不渲染）；`DryRunView` 增「动作链步骤」小节 |
 | 编辑器「恢复与异常处理」分区 / 动作风险与权限标注 / 冲突提示 | **完整（第 4 轮续）** | ① 执行策略卡片内新增「恢复与异常处理」分组（hint 条说明重连宽限/次数上限/周期重执行语义）；② 程序控制页（管理员启动/强制结束/关闭程序）、服务控制页（UAC 权限）、动作链页（执行命令原样字符串）三处 `HlWarningBrush` 风险与权限提示条；③ 规则列表页冲突提示：同一 exe 被多条启用规则绑定时卡片显示「程序「X」还与规则「Y」绑定」（禁用规则不参与；`ComputeAppConflicts`+`RuleCardViewModel.ConflictText`+第 6 行警示条）；UIA 探针 `verify-conflict-hint-ui.py` 验证渲染（PASS×2）；L10n 1276 键对称 |
@@ -194,8 +194,8 @@
 
 ## 4. 测试基线
 
-- C++ 单元测试 177 项（`build-vs\Release\PlugOrbitTests.exe` 本机 177/177 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化 + 1 rearm 状态机 + 2 剩余容量条件 + 4 输出捕获 + 1 音频事件映射）。
-- `check_l10n.py`：1280 键对称、en-US 无 CJK、源码字符串全覆盖。
+- C++ 单元测试 183 项（`build-vs\Release\PlugOrbitTests.exe` 本机 183/183 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化 + 1 rearm 状态机 + 2 剩余容量条件 + 4 输出捕获 + 1 音频事件映射 + 6 资源快照）。
+- `check_l10n.py`：1287 键对称、en-US 无 CJK、源码字符串全覆盖。
 - `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
 - 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。
 - 实机 IPC 探针：`scripts/probe-waitforprocess.py`（双程序顺序执行，PASS×2）、`scripts/probe-priority.py`（同轮双规则优先级次序，PASS×2）、`scripts/probe-state-persist.py`（重启后触发计数连续，PASS×2）、`scripts/probe-rearm.py`（持续满足周期重执行，PASS×2）。
