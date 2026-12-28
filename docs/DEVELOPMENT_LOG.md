@@ -382,3 +382,27 @@
 ### 遗留
 
 - 剩余审计项：R5 恢复层（快照/所有权/仲裁，设计缺口）；R7 PERF 重测；R8 计划任务启动项枚举。
+
+## 第 4 轮续：计划任务启动项枚举（R8，2026-12-29）
+
+### 用户价值与场景
+
+审计 R8：Windows 启动项导入只看注册表 Run / 启动文件夹 / MSIX startupTask，任务计划程序里登录触发的计划任务（任务管理器「启动」页也列）漏掉。用户无法把它们纳入设备联动。
+
+### 实施范围
+
+- **UI 侧**（启动项扫描真正入口 `LocalCapabilities.ScanStartupItems`）新增 `ScanScheduledTasks`：动态 COM `Schedule.Service`（`Type.GetTypeFromProgID` + `dynamic`，零外部依赖）递归枚举所有文件夹的任务（GetTasks + GetFolders），取 Name/Path/State（TASK_STATE_DISABLED=1），Category=5、RequiresManualDisable=true（只扫描提示，不代管启停）；权限不足静默跳过不阻塞其它来源。
+- **daemon 侧**（`StartupManager` 无 IPC 调用方，但为完整同步）新增 `enumerateScheduledTasks`：ITaskService COM（`taskschd.h` + CMake 链接 `taskschd`），递归 GetTasks/GetFolders，取 Name/Path/State。
+- 手动关闭提示文案更新：中文原文键值改为覆盖两类（MSIX → 设置，计划任务 → 任务计划程序）；resw +2 键（`任务计划程序（`/`）`，后者已有避免重复）；L10n 1277 键对称。
+- `scripts/verify-startup-tasks-ui.py`（UIA 探针）：规则页 BtnNew → 编辑器程序页 → BtnAppImport → 读导入对话框文本断言「任务计划程序」条目 + 原有类别仍在。
+
+### 验证结果
+
+- daemon 构建通过；UI 构建 0 错误；L10n 1277 键对称
+- UIA 探针 **PASS ×2**：导入对话框列出计划任务条目（Category=5）且旧来源（Run/启动文件夹）未破坏
+- 同步 build-ui → release（探针使用 release\PlugOrbit.exe）
+
+### 遗留
+
+- 计划任务启停未做（RequiresManualDisable 提示用户去任务计划程序手动禁用——与 MSIX 同类处理）。
+- 剩余审计项：R5 恢复层（设计缺口，P0/P2 路线图）。

@@ -78,7 +78,7 @@
 | 启动/停止服务（单服务 + 批量合并一次 UAC） | 完整 | `ServiceManager.cpp:329,347`；规则级 services + 动作链 RunService 双入口 |
 | 服务名注入防护（提权命令行） | 完整 | `ServiceManager.cpp:44`（拒绝 cmd 元字符/引号/控制字符） |
 | 服务状态变化事件 / 等待达到状态 / 启动类型修改 | 未实现 | 无 ChangeServiceConfig/等待逻辑 |
-| 计划任务（枚举/启停） | 未实现 | `StartupManager.cpp:281` 注释明示未实现（仅分类枚举占位） |
+| 计划任务（枚举/启停） | **部分（第 4 轮续：枚举已实现，启停未做）** | 枚举：daemon `StartupManager::enumerateScheduledTasks`（ITaskService COM）+ UI `LocalCapabilities.ScanScheduledTasks`（动态 COM Schedule.Service，Category=5，递归子文件夹）——只读，启停待做 |
 
 ### 1.7 电源 / 会话（5.7）—— `未实现`
 
@@ -161,7 +161,7 @@
 | 规则编辑器（条件树/程序/服务/动作链/执行策略五页签 + 撤销重做 + 批量操作） | 完整 | `RuleEditorPage.xaml:169-199`；Ctrl+Z/Y `:105-112` |
 | 试运行（草稿+全部）/ 诊断 / 规则导入导出 | 完整 | `DryRunView.cs`、`RuleDiagnoseView.cs`；导出含 action_steps |
 | 设备页（分类/搜索/别名/分组/忽略/隐藏/从设备建规则） | 完整 | `DevicePage.xaml.cs` |
-| 双语（zh-CN/en-US 1276 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
+| 双语（zh-CN/en-US 1277 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
 | 数据自包含（exe\config + exe\logs）+ 设置页一键卸载 | 完整 | `AppPaths.cs`/`UiSettings.h`/`Uninstaller.cs`（commit c32b935） |
 | 试运行动作链摘要 UI 渲染 | **完整（第 2 轮闭环）** | C# `ParseDryRunRule` 解析 `action_steps`（旧 daemon 无字段 → 空列表不渲染）；`DryRunView` 增「动作链步骤」小节 |
 | 编辑器「恢复与异常处理」分区 / 动作风险与权限标注 / 冲突提示 | **完整（第 4 轮续）** | ① 执行策略卡片内新增「恢复与异常处理」分组（hint 条说明重连宽限/次数上限/周期重执行语义）；② 程序控制页（管理员启动/强制结束/关闭程序）、服务控制页（UAC 权限）、动作链页（执行命令原样字符串）三处 `HlWarningBrush` 风险与权限提示条；③ 规则列表页冲突提示：同一 exe 被多条启用规则绑定时卡片显示「程序「X」还与规则「Y」绑定」（禁用规则不参与；`ComputeAppConflicts`+`RuleCardViewModel.ConflictText`+第 6 行警示条）；UIA 探针 `verify-conflict-hint-ui.py` 验证渲染（PASS×2）；L10n 1276 键对称 |
@@ -183,7 +183,7 @@
 | R5 | 无条件/动作恢复层（快照、所有权、仲裁） | 设计缺口 | P0/P2 路线图项；音频等「可逆动作」落地前必须先建 |
 | R6 | 试运行动作链摘要未在 UI 呈现 | 低 | **已修复（第 2 轮）**：解析 + 渲染 + 双语键，L10n 1243 键对称（第 3 轮执行历史页签后增至 1264） |
 | R7 | docs/TEST_REPORT.md、BUILD.md 仍写「45 个测试」；PERF_REPORT 为旧架构模板 | 低 | **已修复（第 4 轮续）**：TEST_REPORT/BUILD 计数更新为 172，新增第 4 轮验收表；PERF_REPORT 重写为当前架构——daemon 空闲实测 WS 20.9MB / Private 4.9MB / 12 线程 / 282 句柄 / CPU 0.45s·8s，UI 进程待测 |
-| R8 | 计划任务启动项枚举未实现（分类占位存在） | 低 | DEPLOY.md 已注明「暂不支持」 |
+| R8 | 计划任务启动项枚举未实现（分类占位存在） | 低 | **已修复（第 4 轮续）**：UI `LocalCapabilities.ScanScheduledTasks`（动态 COM Schedule.Service，Category=5，递归子文件夹，RequiresManualDisable，权限不足静默跳过）；daemon `StartupManager::enumerateScheduledTasks`（ITaskService COM，taskschd.lib）同步补齐；UIA 探针 `verify-startup-tasks-ui.py` 验证导入对话框列出计划任务（PASS×2） |
 
 ## 3. 已消除的历史风险（留档）
 
@@ -195,8 +195,8 @@
 ## 4. 测试基线
 
 - C++ 单元测试 172 项（`build-vs\Release\PlugOrbitTests.exe` 本机 172/172 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化 + 1 rearm 状态机 + 2 剩余容量条件）。
-- `check_l10n.py`：1276 键对称、en-US 无 CJK、源码字符串全覆盖。
+- `check_l10n.py`：1277 键对称、en-US 无 CJK、源码字符串全覆盖。
 - `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
 - 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。
 - 实机 IPC 探针：`scripts/probe-waitforprocess.py`（双程序顺序执行，PASS×2）、`scripts/probe-priority.py`（同轮双规则优先级次序，PASS×2）、`scripts/probe-state-persist.py`（重启后触发计数连续，PASS×2）、`scripts/probe-rearm.py`（持续满足周期重执行，PASS×2）。
-- 实机 UIA 探针：`scripts/verify-conflict-hint-ui.py`（规则页冲突提示渲染，PASS×2）。
+- 实机 UIA 探针：`scripts/verify-conflict-hint-ui.py`（规则页冲突提示渲染，PASS×2）、`scripts/verify-startup-tasks-ui.py`（启动项导入列出计划任务，PASS×2）。

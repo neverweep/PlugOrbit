@@ -206,7 +206,7 @@
     <value> 项</value>
   </data>
   <data name=" 项 MSIX 应用自启动需在「设置 → 应用 → 启动」中手动关闭。" xml:space="preserve">
-    <value> 项 MSIX 应用自启动需在「设置 → 应用 → 启动」中手动关闭。</value>
+    <value> 项需手动关闭（MSIX 应用自启动到「设置 → 应用 → 启动」；任务计划程序到「任务计划程序」中禁用）。</value>
   </data>
   <data name=" 项省略" xml:space="preserve">
     <value> 项省略</value>
@@ -3847,5 +3847,8 @@
   </data>
   <data name="」绑定" xml:space="preserve">
     <value>」绑定</value>
+  </data>
+  <data name="任务计划程序（" xml:space="preserve">
+    <value>任务计划程序（</value>
   </data>
 </root>

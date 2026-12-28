@@ -3856,4 +3856,7 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   <data name="」绑定" xml:space="preserve">
     <value>」</value>
   </data>
+  <data name="任务计划程序（" xml:space="preserve">
+    <value>Task Scheduler (</value>
+  </data>
 </root>

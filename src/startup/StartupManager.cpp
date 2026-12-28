@@ -5,6 +5,8 @@
 #include <shlobj.h>
 #include <algorithm>
 #include <cstring>
+#include <taskschd.h>
+#include <comdef.h>
 
 namespace hl {
 
@@ -272,14 +274,85 @@ static void enumerateStartupFolder(std::vector<StartupItem>& out) {
     if (hApproved) RegCloseKey(hApproved);
 }
 
+// ---------------------------------------------------------------- 任务计划程序枚举（R8）
+// 用 COM ITaskService（taskschd.lib，系统自带）枚举所有计划任务。
+// 只读：取名称、路径、启用状态；不解析动作命令行（避免 COM 复杂类型转换，
+// 且启动项 UI 只需「名称 + 位置 + 启用状态」即可展示）。失败时静默返回空——
+// 权限不足（非管理员看不到部分系统任务）不阻塞其它类别枚举。
+static void collectTaskFolder(ITaskFolder* folder, std::vector<StartupItem>& out, int depth) {
+    if (!folder || depth > 8) return;   // 防御异常深的目录
+    IRegisteredTaskCollection* tasks = nullptr;
+    if (SUCCEEDED(folder->GetTasks(0, &tasks)) && tasks) {
+        LONG count = 0;
+        tasks->get_Count(&count);
+        for (LONG i = 1; i <= count; ++i) {
+            IRegisteredTask* t = nullptr;
+            if (FAILED(tasks->get_Item(_variant_t(i), &t)) || !t) continue;
+            BSTR name = nullptr, path = nullptr;
+            TASK_STATE state = TASK_STATE_UNKNOWN;
+            t->get_Name(&name);
+            t->get_Path(&path);
+            t->get_State(&state);
+            StartupItem item;
+            item.name = name ? name : L"";
+            item.location = path ? path : item.name;
+            item.command = item.location;
+            item.category = StartupCategory::ScheduledTask;
+            item.enabled = (state != TASK_STATE_DISABLED);
+            if (!item.name.empty()) out.push_back(item);
+            if (name) SysFreeString(name);
+            if (path) SysFreeString(path);
+            t->Release();
+        }
+        tasks->Release();
+    }
+    // 递归子文件夹
+    ITaskFolderCollection* subFolders = nullptr;
+    if (SUCCEEDED(folder->GetFolders(0, &subFolders)) && subFolders) {
+        LONG fcount = 0;
+        subFolders->get_Count(&fcount);
+        for (LONG i = 1; i <= fcount; ++i) {
+            ITaskFolder* sub = nullptr;
+            if (FAILED(subFolders->get_Item(_variant_t(i), &sub)) || !sub) continue;
+            collectTaskFolder(sub, out, depth + 1);
+            sub->Release();
+        }
+        subFolders->Release();
+    }
+}
+
+static void enumerateScheduledTasks(std::vector<StartupItem>& out) {
+    // COM 可能已在本线程初始化（RPC_E_CHANGED_MODE）：只在自己真正初始化时成对反初始化。
+    HRESULT initHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    const bool weInited = SUCCEEDED(initHr);
+    ITaskService* svc = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_TaskScheduler, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_ITaskService, reinterpret_cast<void**>(&svc));
+    if (SUCCEEDED(hr) && svc) {
+        VARIANT empty;
+        VariantInit(&empty);
+        // 本地任务计划服务：服务器/用户/域/密码均空变体 = 当前机器当前用户
+        hr = svc->Connect(empty, empty, empty, empty);
+        if (SUCCEEDED(hr)) {
+            ITaskFolder* root = nullptr;
+            if (SUCCEEDED(svc->GetFolder(_bstr_t(L"\\"), &root)) && root) {
+                collectTaskFolder(root, out, 0);
+                root->Release();
+            }
+        }
+        svc->Release();
+    }
+    if (weInited) CoUninitialize();
+}
+
 std::vector<StartupItem> StartupManager::enumerate(std::wstring& err) {
     std::vector<StartupItem> out;
     enumerateRunKey(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", false, out);
     enumerateRunKey(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", true, out);
     enumerateRunKey(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce", false, out);
     enumerateStartupFolder(out);
-    // 注意：任务计划程序（ScheduledTask）的枚举需要 ITaskService COM，
-    // V1.0 通过 schtasks.exe /query 的低频调用实现，避免引入额外依赖。
+    // R8：任务计划程序枚举（ITaskService COM，只读；权限不足时静默跳过）。
+    enumerateScheduledTasks(out);
     err.clear();
     return out;
 }

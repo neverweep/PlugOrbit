@@ -23,6 +23,9 @@ public static class LocalCapabilities
         // 3) MSIX / Store 应用的 windows.startupTask（如 Twinkle Tray），
         //    它们不写 Run 键也不放启动文件夹，任务管理器「启动」页能看到，旧扫描会漏掉。
         ScanMsixStartupTasks(items);
+        // 4) 任务计划程序（R8）：任务管理器「启动」页也会列出登录时触发的计划任务。
+        //    用动态 COM（Schedule.Service，Windows 自带）只读枚举，零外部依赖。
+        ScanScheduledTasks(items);
         return items;
     }
 
@@ -333,6 +336,74 @@ public static class LocalCapabilities
         {
             // PackageManager 不可用时静默跳过，Run 键与启动文件夹照常展示
         }
+    }
+
+    /// <summary>
+    /// 任务计划程序启动项（R8）：只读枚举所有计划任务（登录触发/开机触发），
+    /// 取名称、路径与启用状态（TASK_STATE_DISABLED=1）。动态 COM，零依赖；
+    /// 权限不足时静默跳过（非管理员看不到部分系统任务），不影响其它来源。
+    /// Category=5；RequiresManualDisable=true（禁用计划任务需要 Scheduler API 写权限，
+    /// 本功能只扫描提示，不代管启停）。
+    /// </summary>
+    private static void ScanScheduledTasks(List<StartupItemInfo> items)
+    {
+        try
+        {
+            var type = Type.GetTypeFromProgID("Schedule.Service");
+            if (type is null) return;
+            dynamic svc = Activator.CreateInstance(type)!;
+            svc.Connect();
+            dynamic root = svc.GetFolder("\\");
+            ScanTaskFolder(root, items, 0);
+        }
+        catch
+        {
+            // 任务计划服务不可用或权限不足：静默跳过
+        }
+    }
+
+    private static void ScanTaskFolder(dynamic folder, List<StartupItemInfo> items, int depth)
+    {
+        if (depth > 8) return;
+        try
+        {
+            dynamic tasks = folder.GetTasks(0);
+            int count = tasks.Count;
+            for (int i = 1; i <= count; i++)
+            {
+                try
+                {
+                    dynamic t = tasks.Item(i);
+                    string name = (string)t.Name;
+                    string path = (string)t.Path;
+                    int state = (int)t.State;   // 1=Disabled, 2=Queued, 3=Ready, 4=Running
+                    if (string.IsNullOrWhiteSpace(name)) continue;
+                    items.Add(new StartupItemInfo
+                    {
+                        Name = name,
+                        Command = path,
+                        Location = "任务计划程序（" + (path.Contains('\\') ? path.TrimStart('\\').Split('\\').FirstOrDefault() ?? "" : "") + "）",
+                        IsHklm = false,
+                        Category = 5,
+                        Enabled = state != 1,
+                        RequiresManualDisable = true,
+                    });
+                }
+                catch { /* 单个任务读取失败跳过 */ }
+            }
+        }
+        catch { }
+        try
+        {
+            dynamic subs = folder.GetFolders(0);
+            int fcount = subs.Count;
+            for (int i = 1; i <= fcount; i++)
+            {
+                try { ScanTaskFolder(subs.Item(i), items, depth + 1); }
+                catch { }
+            }
+        }
+        catch { }
     }
 
     // ---------------------------------------------------------------- 进程 / 自启动
