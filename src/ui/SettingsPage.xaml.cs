@@ -27,9 +27,11 @@ public sealed partial class SettingsPage : Page
     /// </summary>
     private readonly ILauncherService _service = LauncherServiceProvider.Shared;
 
-    /// <summary>配置文件所在目录（演示阶段为工程内 config/，daemon 接入后由 daemon 提供）。</summary>
-    private static string ConfigDir =>
-        System.IO.Path.Combine(Environment.CurrentDirectory, "config");
+    /// <summary>配置文件所在目录：exe 同级的 config/（与 daemon ConfigManager 一致，按程序目录而非当前工作目录）。</summary>
+    private static string ConfigDir => AppPaths.ConfigDir;
+
+    /// <summary>日志默认目录：exe 同级的 logs/（与 daemon Logger::initialize 空值语义一致）。</summary>
+    private static string DefaultLogDir => AppPaths.LogsDir;
 
     private Settings _draft = new();
     private bool _dirty;
@@ -121,9 +123,13 @@ public sealed partial class SettingsPage : Page
         // 策略值和开关本来就是两件事：可以先调好策略，再决定何时打开开关。
         CmbLogLevel.IsEnabled = true;
         TxtLogRetention.IsEnabled = true;
+        // 日志目录为空 = 默认目录（exe 同级的 logs\），与 daemon Logger 的语义一致。
+        // 以前这里错误地显示成 ConfigDir（config），看起来像日志写在配置目录里。
         TxtLogDir.Text = string.IsNullOrEmpty(_draft.LogDirectory)
-            ? ConfigDir : _draft.LogDirectory;
-        CmbLanguage.SelectedIndex = L10n.SelectedLanguage switch
+            ? DefaultLogDir : _draft.LogDirectory;
+        // 语言随设置存放在 config\rules.json；草稿为空时回退读取文件，兼容旧配置无此字段。
+        var lang = string.IsNullOrEmpty(_draft.Language) ? L10n.SelectedLanguage : _draft.Language;
+        CmbLanguage.SelectedIndex = lang switch
         {
             "zh-CN" => 1,
             "en-US" => 2,
@@ -151,7 +157,8 @@ public sealed partial class SettingsPage : Page
         _draft.LogLevel = CmbLogLevel.SelectedIndex;
         _draft.LogRetentionDays = Parse(TxtLogRetention.Text, 30);
         _draft.LogMaxFileSizeKb = Parse(TxtLogMaxSize.Text, 1024);
-        _draft.LogDirectory = TxtLogDir.Text == ConfigDir ? "" : TxtLogDir.Text;
+        _draft.LogDirectory = TxtLogDir.Text.Trim().Equals(DefaultLogDir, StringComparison.OrdinalIgnoreCase)
+            ? "" : TxtLogDir.Text;
     }
 
     private static int Parse(string text, int fallback) =>
@@ -187,6 +194,7 @@ public sealed partial class SettingsPage : Page
         a.MinimizeToTrayOnStart == b.MinimizeToTrayOnStart &&
         a.MinimizeToTrayOnClose == b.MinimizeToTrayOnClose &&
         a.Theme == b.Theme &&
+        a.Language == b.Language &&
         a.EnableLogging == b.EnableLogging &&
         a.LogLevel == b.LogLevel &&
         a.LogRetentionDays == b.LogRetentionDays &&
@@ -215,6 +223,7 @@ public sealed partial class SettingsPage : Page
         MinimizeToTrayOnStart = s.MinimizeToTrayOnStart,
         MinimizeToTrayOnClose = s.MinimizeToTrayOnClose,
         Theme = s.Theme,
+        Language = s.Language,
         EnableLogging = s.EnableLogging,
         LogLevel = s.LogLevel,
         LogRetentionDays = s.LogRetentionDays,
@@ -282,14 +291,49 @@ public sealed partial class SettingsPage : Page
 
     private void BtnRevert_Click(object sender, RoutedEventArgs e) => LoadDraft();
 
-    /// <summary>语言切换：立即写注册表并应用 override，提示重启后资源树全部生效。</summary>
+    /// <summary>语言切换：立即写入设置（config\rules.json 的 settings.language）并应用 override，提示重启后资源树全部生效。</summary>
     private void CmbLanguage_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_syncing) return;
         var tag = (CmbLanguage.SelectedItem as ComboBoxItem)?.Tag as string ?? "auto";
-        L10n.SelectedLanguage = tag;
-        L10n.ApplyLanguageOverride();
-        TxtStatus.Text = L10n.Translate("界面语言已保存，重启应用后完全生效。");
+        _draft.Language = tag;
+        _ = PersistLanguageAsync(tag);
+    }
+
+    private readonly SemaphoreSlim _languageSaveLock = new(1, 1);
+
+    /// <summary>把语言选择落盘到设置（daemon 在线走 IPC 与 daemon 内存保持一致；否则直接写配置文件）。</summary>
+    private async Task PersistLanguageAsync(string tag)
+    {
+        await _languageSaveLock.WaitAsync();
+        try
+        {
+            if (LauncherServiceProvider.UsingDaemon)
+            {
+                await Task.Run(() =>
+                {
+                    var current = LauncherServiceProvider.Ipc is { } ipc
+                        ? ipc.GetSettings(forceRefresh: true)
+                        : _service.GetSettings();
+                    current.Language = tag;
+                    _service.SaveSettings(current);
+                });
+            }
+            else
+            {
+                AppPaths.WriteSetting("language", tag);
+            }
+            L10n.ApplyLanguageOverride();
+            TxtStatus.Text = L10n.Translate("界面语言已保存，重启应用后完全生效。");
+        }
+        catch (Exception ex)
+        {
+            TxtStatus.Text = L10n.Translate("语言保存失败：" + ex.Message);
+        }
+        finally
+        {
+            _languageSaveLock.Release();
+        }
     }
 
     private void CmbTheme_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -602,6 +646,73 @@ public sealed partial class SettingsPage : Page
             MainWindow.Instance?.ApplyTheme("system");
             _ = PersistThemeAsync();   // 恢复默认主题也同步到托盘菜单与下次启动
         }
+    }
+
+    /// <summary>
+    /// 卸载：二次确认后清除自启动、后台服务、提权任务、配置、日志与注册表残留，
+    /// 并恢复被规则转移的 Windows 启动项，随后退出应用，用户可直接删除程序目录。
+    /// </summary>
+    private async void BtnUninstall_Click(object sender, RoutedEventArgs e)
+    {
+        if (!BtnUninstall.IsEnabled) return;
+
+        var confirm = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = L10n.Translate("卸载 PlugOrbit"),
+            Content = L10n.Translate("将清除以下内容并退出应用：\n· 开机自启动（含任务管理器启动审批记录）\n· 后台监控服务与托盘进程\n· 免 UAC 提权计划任务\n· 配置与备份（保留默认模板 rules.default.json）\n· 日志与诊断文件\n· 界面设置与注册表残留\n同时恢复此前被规则禁用的 Windows 启动项。\n此操作不可撤销；完成后可直接删除程序目录。"),
+            PrimaryButtonText = L10n.Translate("卸载并退出"),
+            CloseButtonText = L10n.Translate("取消"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await confirm.ShowDialogAsync() != ContentDialogResult.Primary) return;
+
+        BtnUninstall.IsEnabled = false;
+        TxtStatus.Text = L10n.Translate("正在清除自启动、配置与日志……");
+
+        Uninstaller.Result result;
+        try
+        {
+            result = await Task.Run(() => Uninstaller.Run());
+        }
+        catch (Exception ex)
+        {
+            TxtStatus.Text = L10n.Translate("卸载失败：" + ex.Message);
+            BtnUninstall.IsEnabled = true;
+            return;
+        }
+
+        if (result.ResidualPaths.Count > 0 || result.UnrestoredStartupNames.Count > 0)
+        {
+            var sb = new System.Text.StringBuilder();
+            if (result.ResidualPaths.Count > 0)
+            {
+                sb.AppendLine(L10n.Translate("以下项目未能自动清除，请手动处理："));
+                foreach (var p in result.ResidualPaths) sb.AppendLine("· " + p);
+            }
+            if (result.UnrestoredStartupNames.Count > 0)
+            {
+                if (sb.Length > 0) sb.AppendLine();
+                sb.AppendLine(L10n.Translate("以下已转移的 Windows 启动项未能恢复，请在任务管理器「启动」页手动启用："));
+                foreach (var n in result.UnrestoredStartupNames) sb.AppendLine("· " + n);
+            }
+            var residualDialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = L10n.Translate("卸载完成，但有部分残留"),
+                Content = new ScrollViewer
+                {
+                    Content = new TextBlock { Text = sb.ToString(), TextWrapping = TextWrapping.Wrap },
+                    MaxHeight = 360,
+                    HorizontalScrollMode = ScrollMode.Disabled,
+                },
+                CloseButtonText = L10n.Translate("关闭"),
+                DefaultButton = ContentDialogButton.Close,
+            };
+            await residualDialog.ShowDialogAsync();
+        }
+
+        Environment.Exit(0);
     }
 
     /// <summary>未打包应用使用文件选择器必须绑定窗口句柄。</summary>

@@ -23,12 +23,11 @@ namespace PlugOrbit;
 /// • 源码中残留的中文仅作为资源键使用，绝不作为兜底文案输出；
 /// • 所选语言文件缺失、损坏或词条缺失时，一律回退到 en-US（英文兜底），
 ///   不回退中文；en-US 自身缺失时写入 ui-l10n.log 并明确暴露缺失标记；
-/// • 语言选择存 HKCU\SOFTWARE\PlugOrbit\UI\Language，切换后重启生效。
+/// • 语言选择随配置存放在 exe 同级 config\rules.json 的 settings.language
+///   （auto / zh-CN / en-US），切换后重启生效；不再写注册表。
 /// </summary>
 public static class L10n
 {
-    private const string RegistryKey = @"SOFTWARE\PlugOrbit\UI";
-    private const string RegistryValue = "Language";
     private const string FallbackCulture = "en-US";
     private const string MissingMarker = "[Missing translation]";
 
@@ -51,22 +50,10 @@ public static class L10n
     {
         get
         {
-            try
-            {
-                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RegistryKey);
-                return key?.GetValue(RegistryValue) as string ?? "auto";
-            }
-            catch { return "auto"; }
+            var lang = PlugOrbit.Services.AppPaths.ReadSetting("language");
+            return string.IsNullOrEmpty(lang) ? "auto" : lang;
         }
-        set
-        {
-            try
-            {
-                using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RegistryKey);
-                key?.SetValue(RegistryValue, value);
-            }
-            catch { /* 注册表不可写时保持本次会话设置 */ }
-        }
+        set => PlugOrbit.Services.AppPaths.WriteSetting("language", value);
     }
 
     /// <summary>App 启动时调用：加载所选语言与英文兜底资源（绝不回退中文原文）。</summary>
@@ -175,8 +162,7 @@ public static class L10n
         }
         try
         {
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "PlugOrbit", "ui-l10n.log");
+            var path = PlugOrbit.Services.AppPaths.DiagPath("ui-l10n.log");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var fi = new FileInfo(path);
             if (fi.Exists && fi.Length > MaxLogBytes) return;

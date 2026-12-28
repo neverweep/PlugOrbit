@@ -632,6 +632,7 @@ Json settingsToJson(const Settings& s) {
     settings["minimize_to_tray"] = s.minimizeToTrayOnStart;
     settings["close_to_tray"] = s.minimizeToTrayOnClose;
     settings["theme"] = utils::WideToUtf8(s.theme);
+    settings["language"] = utils::WideToUtf8(s.language.empty() ? std::wstring(L"auto") : s.language);
     settings["enable_logging"] = s.enableLogging;
     settings["log_level"] = s.logLevel;
     settings["log_retention_days"] = s.logRetentionDays;
@@ -678,6 +679,12 @@ void settingsFromJson(const Json& s, Settings& cfg) {
         cfg.minimizeToTrayOnClose = s["close_to_tray"].asBool(cfg.minimizeToTrayOnClose);
     if (has("theme"))
         cfg.theme = utils::Utf8ToWide(s["theme"].asString("system"));
+    // 界面语言随设置存放在 rules.json（替代原先的注册表 UI\Language）。
+    // 缺键保留现值（增量覆盖语义）；空串按 auto 处理。
+    if (has("language")) {
+        const std::wstring lang = utils::Utf8ToWide(s["language"].asString("auto"));
+        cfg.language = lang.empty() ? std::wstring(L"auto") : lang;
+    }
     if (has("enable_logging"))
         cfg.enableLogging = s["enable_logging"].asBool(cfg.enableLogging);
     if (has("log_level"))

@@ -47,11 +47,11 @@
 | 命名管道 | `\\.\pipe\HardwareLauncher.Ipc` | `\\.\pipe\PlugOrbit.Ipc` | 新旧版本不能互通（同机共存会各自拉起 daemon，建议卸载旧版） |
 | 单实例互斥体 | `HardwareLauncher.Daemon.Mutex` | `PlugOrbit.Daemon.Mutex` | 无需迁移 |
 | 开机自启（注册表 Run） | 值名 `HardwareLauncher` | 值名 `PlugOrbit` | daemon 启动时一次性迁移：旧值存在且新值不存在 → 按新 exe 路径写新值并删旧值 |
-| 数据目录 | `%LOCALAPPDATA%\HardwareLauncher` | `%LOCALAPPDATA%\PlugOrbit` | 仅瞬态文件（崩溃日志、托盘退出标记），不迁移 |
+| 数据目录 | `%LOCALAPPDATA%\HardwareLauncher` / `%LOCALAPPDATA%\PlugOrbit` | exe 同级 `config\` 与 `logs\` | 运行期数据全部随 exe；旧目录仅在卸载时清理，不再写入 |
 | 配置目录 | exe 旁 `config\` | 不变 | 配置跟 exe 走，天然无迁移 |
 | 便携工具链路径 | `D:/HardwareLauncher/tools` | 首选 `D:/PlugOrbit/tools` | build.bat 保留旧路径回退，改名不破坏构建 |
 
 已知偏差登记：
 
-- 语言覆盖设置的注册表键由 `SOFTWARE\HardwareLauncher\UI` 变为 `SOFTWARE\PlugOrbit\UI`，改名后首次运行语言回退为系统默认，用户可在设置页重选。
+- 界面语言与主题现保存在 exe 同级 `config\rules.json` 的 `settings.language` / `settings.theme`，旧注册表键 `SOFTWARE\HardwareLauncher\UI` / `SOFTWARE\PlugOrbit\UI` 不再读写（缺键按 `auto`/`system` 处理，卸载时清理旧键）。
 - 旧版本自启动注册表值指向的旧 exe 在改名后不存在，若手动删除了新值又保留旧值会出现「开机自启失效」表象——daemon 的迁移逻辑会自动清理旧值。

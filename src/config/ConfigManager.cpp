@@ -117,6 +117,7 @@ const wchar_t* SettingLabel(const std::string& key) {
         {"minimize_to_tray", L"Minimize to tray on startup"},
         {"close_to_tray", L"Minimize to tray on close"},
         {"theme", L"Theme"},
+        {"language", L"Language"},
         {"enable_logging", L"Enable logging"},
         {"log_level", L"Log level"},
         {"log_retention_days", L"Log retention days"},

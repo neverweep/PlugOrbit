@@ -17,6 +17,7 @@
 #include <shellapi.h>   // CommandLineToArgvW（WIN32_LEAN_AND_MEAN 下 windows.h 不带 shellapi）
 #include <algorithm>
 #include <string>
+#include "../common/UiSettings.h"
 
 #ifndef GET_X_LPARAM
 #define GET_X_LPARAM(lp) static_cast<int>(static_cast<short>(LOWORD(lp)))
@@ -36,60 +37,17 @@ bool ReadArg(int argc, wchar_t** argv, const wchar_t* name, std::wstring& out) {
     return false;
 }
 
-// ===== 语言：与 UI L10n.SelectedLanguage / 托盘菜单共用的注册表键 =====
+// ===== 语言：与 UI / 托盘菜单共用 exe 同级 config\rules.json 的 settings.language =====
 bool useChinese() {
-    wchar_t buf[32]{};
-    DWORD n = GetEnvironmentVariableW(L"HL_TRAY_LANG", buf, 32);
-    std::wstring sel;
-    if (n > 0 && n < 32) {
-        sel = buf;
-    } else {
-        wchar_t reg[32]{};
-        DWORD size = sizeof(reg);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"SOFTWARE\\PlugOrbit\\UI", L"Language",
-                         RRF_RT_REG_SZ, nullptr, reg, &size) == ERROR_SUCCESS) {
-            sel = reg;
-        }
-    }
-    if (sel == L"zh-CN") return true;
-    if (sel == L"en-US") return false;
-    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
+    return hl::uiprefs::uiChinese();
 }
 
-// ===== 主题：读同目录 config/settings.json 的 theme（system/light/dark） =====
+// ===== 主题：读同目录 config\rules.json 的 settings.theme（system/light/dark） =====
 bool useDarkTheme() {
-    wchar_t overrideTheme[32]{};
-    DWORD n = GetEnvironmentVariableW(L"HL_TRAY_THEME", overrideTheme, 32);
-    if (n > 0 && n < 32) {
-        if (wcscmp(overrideTheme, L"dark") == 0) return true;
-        if (wcscmp(overrideTheme, L"light") == 0) return false;
-    }
+    const std::wstring theme = hl::uiprefs::uiTheme();
+    if (theme == L"dark") return true;
+    if (theme == L"light") return false;
 
-    wchar_t exePath[MAX_PATH]{};
-    if (GetModuleFileNameW(nullptr, exePath, MAX_PATH) > 0) {
-        std::wstring p(exePath);
-        size_t pos = p.find_last_of(L"\\/");
-        if (pos != std::wstring::npos) {
-            p.resize(pos + 1);
-            p += L"config\\settings.json";
-            FILE* f = nullptr;
-            if (_wfopen_s(&f, p.c_str(), L"rb") == 0 && f) {
-                std::string content;
-                char buf[4096];
-                size_t got = 0;
-                while ((got = fread(buf, 1, sizeof(buf), f)) > 0) content.append(buf, got);
-                fclose(f);
-                auto findTheme = [](const std::string& s, const char* val) {
-                    size_t k = s.find("\"theme\"");
-                    if (k == std::string::npos) return false;
-                    size_t v = s.find(val, k);
-                    return v != std::string::npos && v - k < 64;
-                };
-                if (findTheme(content, "\"dark\"")) return true;
-                if (findTheme(content, "\"light\"")) return false;
-            }
-        }
-    }
     DWORD light = 1, size = sizeof(light);
     RegGetValueW(HKEY_CURRENT_USER,
                  L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",

@@ -16,10 +16,8 @@ public static class DaemonLauncher
     public static string DaemonPath =>
         Path.Combine(AppContext.BaseDirectory, "PlugOrbit.Daemon.exe");
 
-    /// <summary>托盘主动退出标记；看门狗看到它时不再重启 daemon。</summary>
-    private static string StopMarkerPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "PlugOrbit", "daemon.stop-requested");
+    /// <summary>托盘主动退出标记（exe 同级 logs\daemon.stop-requested）；看门狗看到它时不再重启 daemon。</summary>
+    private static string StopMarkerPath => AppPaths.DiagPath("daemon.stop-requested");
 
     /// <summary>用户主动打开主界面：撤销托盘退出标记，允许重新拉起 daemon。</summary>
     public static void ClearStopMarker()

@@ -16,6 +16,7 @@
 #include "StateManager.h"
 #include "DeviceRegistry.h"
 #include "ProcessDetector.h"
+#include "UiSettings.h"
 #include "Utils.h"
 
 #include <windows.h>
@@ -56,6 +57,8 @@ constexpr UINT kSourcePollIntervalMs = 1000;
 HWND g_msgWnd = nullptr;      // 仅消息窗口：承载设备通知与托盘回调
 hl::TrayIcon g_tray;
 bool g_exiting = false;
+// 卸载退出：跳过 shutdownDaemon 的 ConfigManager::save，避免清理后的配置被写回。
+bool g_skipSaveOnExit = false;
 
 // 把监控暂停状态同步到托盘图标：IPC 会话线程上调用，需 PostMessage 回主线程
 // 由 daemonWndProc 在 WM_APP+2 里真正执行 g_tray.setState（NOTIFYICON 必须主线程）。
@@ -67,18 +70,12 @@ void postTrayPaused(bool paused) {
 
 // ---------------------------------------------------------------- 唤起主程序
 
-// 托盘链路的诊断痕迹：无论日志开关如何，都写一份到 %LOCALAPPDATA%\PlugOrbit\tray-trace.log。
+// 托盘链路的诊断痕迹：无论日志开关如何，都写一份到 exe 同级 logs\tray-trace.log。
 // 理由：托盘点击失败对用户完全静默（没有提示、没有异常），
 // 若诊断也依赖可能被关闭的日志开关，就永远查不出原因。
 static void writeLaunchTrace(const std::wstring& text) {
-    wchar_t buf[MAX_PATH]{};
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) return;
-    std::wstring dir(buf, n);
-    dir += L"\\PlugOrbit";
-    std::filesystem::create_directories(std::filesystem::path(dir));
-    std::wstring path = dir + L"\\tray-trace.log";
-    std::ofstream ofs(path, std::ios::binary | std::ios::app);
+    const std::wstring path = hl::uiprefs::diagPath(L"tray-trace.log");
+    std::ofstream ofs(std::filesystem::path(path), std::ios::binary | std::ios::app);
     if (!ofs) return;
     // 时间戳便于对照用户操作时刻
     SYSTEMTIME st{};
@@ -222,13 +219,7 @@ static hl::SourceContext collectSourceContext() {
 // 托盘「退出程序」是用户主动行为；写入标记，避免 UI 看门狗将其误判为崩溃并重启。
 // 下次 daemon 正常启动时清除，UI 主动打开主界面时也会清除（见 DaemonLauncher.cs）。
 static std::wstring stopMarkerPath() {
-    wchar_t buf[MAX_PATH]{};
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) return {};
-    std::wstring dir(buf, n);
-    dir += L"\\PlugOrbit";
-    std::filesystem::create_directories(std::filesystem::path(dir));
-    return dir + L"\\daemon.stop-requested";
+    return hl::uiprefs::diagPath(L"daemon.stop-requested");
 }
 
 static void markStopRequested() {
@@ -262,6 +253,14 @@ bool handleIpcRequest(const hl::ipc::Message& req, hl::ipc::Message& resp) {
             StateManager::instance().monitoringPaused() != false;
         resp.payload["rule_count"] = static_cast<int>(
             ConfigManager::instance().snapshot().rules.size());
+        return true;
+    }
+    if (req.type == msg::kQuit) {
+        // 卸载/主动退出：按请求决定退出时是否把内存配置写回磁盘。
+        g_skipSaveOnExit = !req.payload["save_config"].asBool(true);
+        resp.type = msg::kQuitResult;
+        resp.payload["ok"] = true;
+        if (g_msgWnd) PostMessageW(g_msgWnd, WM_APP + 1, 0, 0);
         return true;
     }
     if (hl::daemonipc::handleDataRequest(req, resp)) return true;
@@ -538,7 +537,8 @@ void shutdownDaemon() {
     }
     hl::ipc::IpcServer::instance().stop();
     std::wstring err;
-    hl::ConfigManager::instance().save(err);
+    // 卸载等「不保存退出」路径跳过写盘：清理后的 rules.json 不能被退出流程重建。
+    if (!g_skipSaveOnExit) hl::ConfigManager::instance().save(err);
     hl::DeviceMonitor::instance().shutdown();
     hl::EventDispatcher::instance().setHandler(nullptr);
     hl::RuleEngine::instance().shutdown();

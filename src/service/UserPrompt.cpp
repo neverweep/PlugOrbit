@@ -1,4 +1,5 @@
 #include "UserPrompt.h"
+#include "../common/UiSettings.h"
 
 namespace hl {
 
@@ -24,24 +25,9 @@ std::wstring sanitize(const std::wstring& s) {
     return out;
 }
 
-/// <summary>与 UI L10n.SelectedLanguage / 托盘菜单共用的语言判定。</summary>
+/// <summary>与 UI / 托盘菜单共用 exe 同级 config\rules.json 的语言判定。</summary>
 bool promptChinese() {
-    wchar_t buf[32]{};
-    DWORD n = GetEnvironmentVariableW(L"HL_TRAY_LANG", buf, 32);
-    std::wstring sel;
-    if (n > 0 && n < 32) {
-        sel = buf;
-    } else {
-        wchar_t reg[32]{};
-        DWORD size = sizeof(reg);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"SOFTWARE\\PlugOrbit\\UI", L"Language",
-                         RRF_RT_REG_SZ, nullptr, reg, &size) == ERROR_SUCCESS) {
-            sel = reg;
-        }
-    }
-    if (sel == L"zh-CN") return true;
-    if (sel == L"en-US") return false;
-    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
+    return hl::uiprefs::uiChinese();
 }
 
 } // namespace

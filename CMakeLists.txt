@@ -162,6 +162,7 @@ add_executable(PlugOrbit.Prompt WIN32
     src/prompt/PromptMain.cpp
     "${CMAKE_BINARY_DIR}/app-prompt.rc"
 )
+target_include_directories(PlugOrbit.Prompt PRIVATE src/common)
 set_target_properties(PlugOrbit.Prompt PROPERTIES
     OUTPUT_NAME "PlugOrbit.Prompt"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")

@@ -1,4 +1,5 @@
 #include "IpcServer.h"
+#include "../common/UiSettings.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -20,14 +21,9 @@ void ipcLog(const char* what, const char* detail = nullptr) {
     std::lock_guard<std::mutex> lk(logMu);
     static FILE* f = nullptr;
     if (!f) {
-        char path[MAX_PATH];
-        const char* local = std::getenv("LOCALAPPDATA");
-        if (!local) return;
-        snprintf(path, sizeof(path), "%s\\PlugOrbit", local);
-        ::CreateDirectoryA(path, nullptr);
-        char file[MAX_PATH];
-        snprintf(file, sizeof(file), "%s\\daemon-ipc.log", path);
-        if (fopen_s(&f, file, "a") != 0) { f = nullptr; return; }
+        // 诊断文件跟随 exe：logs\daemon-ipc.log（不再写 %LOCALAPPDATA%\PlugOrbit）
+        const std::wstring wpath = hl::uiprefs::diagPath(L"daemon-ipc.log");
+        if (_wfopen_s(&f, wpath.c_str(), L"a") != 0) { f = nullptr; return; }
     }
     SYSTEMTIME st;
     ::GetLocalTime(&st);

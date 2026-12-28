@@ -3,7 +3,7 @@ using System.Text;
 namespace PlugOrbit.Helpers;
 
 /// <summary>
-/// UI 侧诊断日志（写 <c>%LOCALAPPDATA%\PlugOrbit\ui-diag.log</c>）。
+/// UI 侧诊断日志（写 exe 同级 <c>logs\ui-diag.log</c>）。
 ///
 /// 为什么不复用 App.OnLaunched 里那个 Trace：那是局部函数，只在启动流程里有效；
 /// 而这里要记录的是「运行期页面刷新失败」。这类失败原先完全静默 ——
@@ -57,9 +57,7 @@ public static class Diag
 
     private static void Append(string message)
     {
-        var path = _path ??= Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "PlugOrbit", "ui-diag.log");
+        var path = _path ??= PlugOrbit.Services.AppPaths.DiagPath("ui-diag.log");
 
         lock (_lock)
         {

@@ -10,13 +10,21 @@
 release/
 ├── PlugOrbit.exe          # 用户入口：WinUI 3 主程序
 ├── PlugOrbit.Daemon.exe   # 后台托盘服务
+├── PlugOrbit.Prompt.exe   # 自绘确认弹窗（动作执行前询问 / 服务提权确认）
 ├── PlugOrbit.ico
 ├── PlugOrbit.pri          # XAML 资源索引，缺失会启动崩溃
 ├── WindowsAppSDK.dll 等运行时 DLL
-└── config/
-    ├── rules.json                # 用户配置（首次运行可不存在）
-    └── rules.default.json        # 回退模板
+├── config/                      # 首次运行自动创建（全部设置随 exe 同级）
+│   ├── rules.json               # 用户配置（规则 + settings；首次运行可不存在）
+│   ├── rules.json.bak*          # 自动备份（轮转保留 3 份）
+│   └── rules.default.json       # 回退模板（卸载时保留）
+└── logs/                        # 首次运行自动创建（运行日志与诊断文件）
+    ├── hardware-launcher-YYYYMMDD.log   # daemon 运行日志（设置页可改目录；留空即此目录）
+    ├── tray-trace.log / daemon-ipc.log  # 托盘与 IPC 诊断
+    └── ui-*.log / ui.takeover / daemon.stop-requested
 ```
+
+界面语言与主题保存在 `config\rules.json` 的 `settings.language`（`auto` / `zh-CN` / `en-US`）与 `settings.theme`，不再读写注册表；诊断文件同样落在 `logs\`，不再写 `%LOCALAPPDATA%\PlugOrbit`。
 
 主程序为自包含（self-contained）WinUI 3 应用，不需要目标机器安装 .NET 或 Windows App SDK 运行时。仍然依赖 Windows 系统 DLL 与 WinUI 3 的系统组件。
 
@@ -36,10 +44,10 @@ release/
 
 ```text
 HKCU\Software\Microsoft\Windows\CurrentVersion\Run
-    PlugOrbit = "<release>\PlugOrbit.Daemon.exe"
+    PlugOrbit = "<release>\PlugOrbit.exe" --minimized
 ```
 
-写入的是 daemon 路径，因此登录后就地建立设备监控与 IPC 服务，需要界面时再从托盘打开。关闭该开关会删除此值。
+写入的是主程序路径并以 `--minimized` 启动：登录后静默常驻托盘，不弹主窗口；主程序再探测/拉起同目录的 daemon。关闭该开关会删除此值。该值只管理「指向当前 exe」的自启动项，另一安装实例仍存在时不改写。
 
 转移现有启动项时，规则编辑器会把原启动项禁用，由设备规则接管；取消编辑或点击「恢复 Windows 启动项」时还原。
 
@@ -71,7 +79,22 @@ HKCU\Software\Microsoft\Windows\CurrentVersion\Run
 
 ## 卸载
 
-1. daemon 托盘菜单 → 退出程序。
-2. 若开启过自启动，删除 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\PlugOrbit`。
-3. 若转移过启动项，在规则编辑器中逐条恢复，或清除 `Explorer\StartupApproved` 下对应的禁用标记（首字节改为 `02`）。
-4. 删除整个 `release\` 目录即可；配置与日志随目录一起移除。
+推荐使用设置页「数据与维护」→「卸载」按钮（需二次确认）：
+
+1. 先让 daemon 以「不保存配置」的方式退出（`system.quit` 携带 `save_config=false`，退出流程跳过写盘），未退出时按进程可执行路径匹配本目录的 `PlugOrbit.Daemon.exe` 强制结束。
+2. 恢复被规则转移（处于禁用状态）的 Windows 启动项，写回 `StartupApproved` 启用标记（MSIX 启动项不代管，需到系统「设置 → 应用 → 启动」开启）。
+3. 删除自身自启动：只清指向当前 exe 的 `Run\PlugOrbit`、旧值 `Run\HardwareLauncher`（指向本目录或已失效时）以及 `StartupApproved\Run\PlugOrbit`。
+4. 删除免 UAC 提权计划任务 `PlugOrbit.AdminLaunch`（若存在）。
+5. 删除 `config\` 下的 `rules.json` 及 `.bak*` / `.tmp` / 损坏副本 / 旧 `settings.json`（保留 `rules.default.json`）。
+6. 删除 `logs\` 下所有 `.log` 与标记文件（`daemon.stop-requested`、`ui.takeover`），以及自定义日志目录中的 `hardware-launcher-*.log`；清理旧版 `%LOCALAPPDATA%\PlugOrbit`。
+7. 删除旧注册表键 `HKCU\SOFTWARE\PlugOrbit`。
+8. 应用退出。任何无法删除/恢复的项会在退出前弹窗列出，随后可直接删除整个程序文件夹。
+
+手工兜底（按钮不可用时按顺序执行）：
+
+1. daemon 托盘菜单 → 退出程序（结束所有 `PlugOrbit*.exe`）。
+2. 删除 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\PlugOrbit`（以及 `StartupApproved\Run\PlugOrbit`）。
+3. 若转移过启动项，在规则编辑器中逐条恢复，或清除 `Explorer\StartupApproved` 下对应禁用标记（首字节改为 `02`）。
+4. 删除 `%USERPROFILE%\AppData\Local\PlugOrbit`（旧版诊断目录）与 `HKCU\SOFTWARE\PlugOrbit`。
+5. 若开启过「以管理员身份运行」，在设置页关闭开关，或在注册计划任务中删除 `PlugOrbit.AdminLaunch`。
+6. 删除整个 `release\` 目录即可；配置与日志随目录一起移除。

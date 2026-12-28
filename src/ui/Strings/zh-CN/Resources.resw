@@ -746,7 +746,7 @@
     <value>随 Windows 登录自动启动应用与后台服务</value>
   </data>
   <data name="Tip.Settings.BrowseLogDir" xml:space="preserve">
-    <value>选择日志文件的存放目录</value>
+    <value>选择日志文件的存放目录；默认是程序（exe）同级的 logs 目录（留空即用默认）</value>
   </data>
   <data name="Tip.Settings.Debounce" xml:space="preserve">
     <value>设备状态变化后等待多少毫秒再确认，过滤瞬时抖动</value>
@@ -3681,5 +3681,60 @@
   </data>
   <data name="Scene.ItemFmt" xml:space="preserve">
     <value>{0}（{1} 条）</value>
+  </data>
+  <data name="卸载" xml:space="preserve">
+    <value>卸载</value>
+  </data>
+  <data name="Tip.Settings.Uninstall" xml:space="preserve">
+    <value>清除开机自启动、后台服务、提权任务、配置、备份、日志与界面设置，随后退出应用；完成后可直接删除程序目录</value>
+  </data>
+  <data name="配置与日志默认位于程序（exe）同级的 config 与 logs 目录；卸载按钮会清除自启动、配置与日志等系统残留。" xml:space="preserve">
+    <value>配置与日志默认位于程序（exe）同级的 config 与 logs 目录；卸载按钮会清除自启动、配置与日志等系统残留。</value>
+  </data>
+  <data name="语言保存失败：" xml:space="preserve">
+    <value>语言保存失败：</value>
+  </data>
+  <data name="卸载 PlugOrbit" xml:space="preserve">
+    <value>卸载 PlugOrbit</value>
+  </data>
+  <data name="卸载并退出" xml:space="preserve">
+    <value>卸载并退出</value>
+  </data>
+  <data name="正在清除自启动、配置与日志……" xml:space="preserve">
+    <value>正在清除自启动、配置与日志……</value>
+  </data>
+  <data name="卸载失败：" xml:space="preserve">
+    <value>卸载失败：</value>
+  </data>
+  <data name="以下项目未能自动清除，请手动处理：" xml:space="preserve">
+    <value>以下项目未能自动清除，请手动处理：</value>
+  </data>
+  <data name="以下已转移的 Windows 启动项未能恢复，请在任务管理器「启动」页手动启用：" xml:space="preserve">
+    <value>以下已转移的 Windows 启动项未能恢复，请在任务管理器「启动」页手动启用：</value>
+  </data>
+  <data name="卸载完成，但有部分残留" xml:space="preserve">
+    <value>卸载完成，但有部分残留</value>
+  </data>
+  <data name="将清除以下内容并退出应用：&#10;· 开机自启动（含任务管理器启动审批记录）&#10;· 后台监控服务与托盘进程&#10;· 免 UAC 提权计划任务&#10;· 配置与备份（保留默认模板 rules.default.json）&#10;· 日志与诊断文件&#10;· 界面设置与注册表残留&#10;同时恢复此前被规则禁用的 Windows 启动项。&#10;此操作不可撤销；完成后可直接删除程序目录。" xml:space="preserve">
+    <value>将清除以下内容并退出应用：
+· 开机自启动（含任务管理器启动审批记录）
+· 后台监控服务与托盘进程
+· 免 UAC 提权计划任务
+· 配置与备份（保留默认模板 rules.default.json）
+· 日志与诊断文件
+· 界面设置与注册表残留
+同时恢复此前被规则禁用的 Windows 启动项。
+此操作不可撤销；完成后可直接删除程序目录。</value>
+  </data>
+  <data name="将清除以下内容并退出应用：\n· 开机自启动（含任务管理器启动审批记录）\n· 后台监控服务与托盘进程\n· 免 UAC 提权计划任务\n· 配置与备份（保留默认模板 rules.default.json）\n· 日志与诊断文件\n· 界面设置与注册表残留\n同时恢复此前被规则禁用的 Windows 启动项。\n此操作不可撤销；完成后可直接删除程序目录。" xml:space="preserve">
+    <value>将清除以下内容并退出应用：
+· 开机自启动（含任务管理器启动审批记录）
+· 后台监控服务与托盘进程
+· 免 UAC 提权计划任务
+· 配置与备份（保留默认模板 rules.default.json）
+· 日志与诊断文件
+· 界面设置与注册表残留
+同时恢复此前被规则禁用的 Windows 启动项。
+此操作不可撤销；完成后可直接删除程序目录。</value>
   </data>
 </root>

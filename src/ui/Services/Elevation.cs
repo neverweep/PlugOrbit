@@ -19,7 +19,7 @@ namespace PlugOrbit.Services;
 /// 程序路径不一致时视为失效（旧目录残留），按未开启处理，重新开启会覆盖注册。
 ///
 /// 重启交接：新实例启动时旧实例可能尚未退出（单实例互斥体未释放），
-/// 通过 %LOCALAPPDATA%\PlugOrbit\ui.takeover 标记文件握手 —— 旧实例写标记后
+/// 通过 exe 同级 logs\ui.takeover 标记文件握手 —— 旧实例写标记后
 /// 立即退出，新实例见到 15 秒内的新鲜标记时改为「等待互斥体」而不是
 /// 「激活旧实例后退出」，避免交接失败导致应用整个关闭。
 /// </summary>
@@ -31,9 +31,7 @@ public static class Elevation
     /// <summary>提权后的首个实例注册/更新计划任务时带的命令行参数。</summary>
     private const string RegisterTaskArg = "--plugorbit-register-task";
 
-    private static string TakeoverMarkerPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "PlugOrbit", "ui.takeover");
+    private static string TakeoverMarkerPath => AppPaths.DiagPath("ui.takeover");
 
     // ================================================================ 基础查询
 

@@ -750,7 +750,7 @@ Unsaved setting changes will be lost.</value>
     <value>Start the app and background service when signing in to Windows</value>
   </data>
   <data name="Tip.Settings.BrowseLogDir" xml:space="preserve">
-    <value>Choose the folder where log files are stored</value>
+    <value>Choose the folder where log files are stored; defaults to the logs directory next to the executable (leave empty to use the default)</value>
   </data>
   <data name="Tip.Settings.Debounce" xml:space="preserve">
     <value>How many milliseconds to wait after a state change to filter out brief flapping</value>
@@ -3689,5 +3689,60 @@ Unsaved setting changes will be lost.</value>
   </data>
   <data name="Scene.ItemFmt" xml:space="preserve">
     <value>{0} ({1} rules)</value>
+  </data>
+  <data name="卸载" xml:space="preserve">
+    <value>Uninstall</value>
+  </data>
+  <data name="Tip.Settings.Uninstall" xml:space="preserve">
+    <value>Clear startup entry, background service, elevation task, configuration, backups, logs and UI settings, then exit; you can delete the program folder afterwards</value>
+  </data>
+  <data name="配置与日志默认位于程序（exe）同级的 config 与 logs 目录；卸载按钮会清除自启动、配置与日志等系统残留。" xml:space="preserve">
+    <value>Configuration and logs live by default in the config and logs folders next to the program (exe); the Uninstall button clears startup, configuration, logs and other system leftovers.</value>
+  </data>
+  <data name="语言保存失败：" xml:space="preserve">
+    <value>Failed to save language: </value>
+  </data>
+  <data name="卸载 PlugOrbit" xml:space="preserve">
+    <value>Uninstall PlugOrbit</value>
+  </data>
+  <data name="卸载并退出" xml:space="preserve">
+    <value>Uninstall and exit</value>
+  </data>
+  <data name="正在清除自启动、配置与日志……" xml:space="preserve">
+    <value>Clearing startup, configuration and logs...</value>
+  </data>
+  <data name="卸载失败：" xml:space="preserve">
+    <value>Uninstall failed: </value>
+  </data>
+  <data name="以下项目未能自动清除，请手动处理：" xml:space="preserve">
+    <value>The following items could not be removed automatically; please handle them manually:</value>
+  </data>
+  <data name="以下已转移的 Windows 启动项未能恢复，请在任务管理器「启动」页手动启用：" xml:space="preserve">
+    <value>The following transferred Windows startup items could not be restored; please re-enable them in Task Manager &gt; Startup:</value>
+  </data>
+  <data name="卸载完成，但有部分残留" xml:space="preserve">
+    <value>Uninstalled, with some leftovers</value>
+  </data>
+  <data name="将清除以下内容并退出应用：&#10;· 开机自启动（含任务管理器启动审批记录）&#10;· 后台监控服务与托盘进程&#10;· 免 UAC 提权计划任务&#10;· 配置与备份（保留默认模板 rules.default.json）&#10;· 日志与诊断文件&#10;· 界面设置与注册表残留&#10;同时恢复此前被规则禁用的 Windows 启动项。&#10;此操作不可撤销；完成后可直接删除程序目录。" xml:space="preserve">
+    <value>The following will be removed and the app will exit:
+· Startup with Windows (including Task Manager startup approval records)
+· Background monitoring service and tray process
+· Elevation scheduled task (UAC-free launch)
+· Configuration and backups (default template rules.default.json is kept)
+· Logs and diagnostic files
+· UI settings and registry leftovers
+Windows startup items previously disabled by rules will also be restored.
+This cannot be undone. You can delete the program folder afterwards.</value>
+  </data>
+  <data name="将清除以下内容并退出应用：\n· 开机自启动（含任务管理器启动审批记录）\n· 后台监控服务与托盘进程\n· 免 UAC 提权计划任务\n· 配置与备份（保留默认模板 rules.default.json）\n· 日志与诊断文件\n· 界面设置与注册表残留\n同时恢复此前被规则禁用的 Windows 启动项。\n此操作不可撤销；完成后可直接删除程序目录。" xml:space="preserve">
+    <value>The following will be removed and the app will exit:
+· Startup with Windows (including Task Manager startup approval records)
+· Background monitoring service and tray process
+· Elevation scheduled task (UAC-free launch)
+· Configuration and backups (default template rules.default.json is kept)
+· Logs and diagnostic files
+· UI settings and registry leftovers
+Windows startup items previously disabled by rules will also be restored.
+This cannot be undone. You can delete the program folder afterwards.</value>
   </data>
 </root>

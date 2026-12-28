@@ -212,6 +212,8 @@
                     <StackPanel Spacing="12" Margin="4,12">
                         <TextBlock Text="配置备份自动轮转，保留最近 3 份；可从备份还原完整配置。"
                                    Style="{StaticResource HlCaption}" TextWrapping="Wrap" />
+                        <TextBlock Text="配置与日志默认位于程序（exe）同级的 config 与 logs 目录；卸载按钮会清除自启动、配置与日志等系统残留。"
+                                   Style="{StaticResource HlCaption}" TextWrapping="Wrap" />
                         <helpers:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                             <Button x:Name="BtnImport" Content="导入配置" Click="BtnImport_Click" Style="{StaticResource HlCompactButton}"
                                     loc:Localize.Tip="Tip.Settings.Import|选择 JSON 配置文件，先预览与当前配置的差异，确认后才覆盖并写盘" />
@@ -223,6 +225,8 @@
                                     loc:Localize.Tip="Tip.Settings.OpenDir|在资源管理器中打开配置文件所在目录" />
                             <Button Content="恢复默认" Click="BtnReset_Click" Style="{StaticResource HlDangerButton}"
                                     loc:Localize.Tip="Tip.Settings.Reset|把本页所有设置恢复为默认值（需再点「保存设置」写入）" />
+                            <Button x:Name="BtnUninstall" Content="卸载" Click="BtnUninstall_Click" Style="{StaticResource HlDangerButton}"
+                                    loc:Localize.Tip="Tip.Settings.Uninstall|清除开机自启动、后台服务、提权任务、配置、备份、日志与界面设置，随后退出应用；完成后可直接删除程序目录" />
                         </helpers:WrapPanel>
                     </StackPanel>
                 </Expander>

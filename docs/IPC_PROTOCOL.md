@@ -60,6 +60,7 @@ Daemon 与 UI 通过 **Windows Named Pipe** 通信，不使用 TCP/HTTP/本地 W
 | --- | --- | --- |
 | `system.ping` | 连通性探测，payload 可含 `echo` | 阶段一已实现 |
 | `system.get_status` | 取运行状态快照 | 已实现（阶段二扩展 device_count/clients） |
+| `system.quit` | 请求 daemon 退出；payload 可带 `save_config`（bool，缺省 `true`）。`false` 时退出流程跳过 `ConfigManager::save`（卸载等「不保存退出」场景），并通知已连接 UI 一起退出；响应 `system.quit_result`（`{ok:true}`）后 daemon 经主线程统一退出 | 已实现 |
 | `device.get_list` | 设备列表，支持可选筛选（见 4.2） | 已实现（真实设备名/状态 + 筛选） |
 | `device.rescan` | 重新扫描 | 阶段二已实现 |
 | `device.resolve` | 解析设备标识 | 阶段三已实现（VID&PID/实例 ID/序列号/友好名 → 真实设备） |
@@ -144,6 +145,8 @@ UI 侧「导入配置」与「从备份还原」均先调用 `config.preview` �
 | --- | --- | --- |
 | `system.pong` | ping 响应，回显 `echo` | 阶段一已实现 |
 | `system.status` | 状态快照：`running` / `paused` / `uptime_seconds` / `pid` | 阶段一已实现 |
+| `system.quit_result` | `system.quit` 的响应：`payload.ok=true`（随后广播 `daemon.exiting`） | 已实现 |
+| `daemon.exiting` | daemon 退出前广播的推送；前端收到后关闭主窗口并退出（卸载流程会预置「退出中」状态而不触发自动退出） | 已实现 |
 | `error.invalid_message` | 协议校验失败，payload 含 `detail` | 阶段一已实现 |
 | `error.unknown_type` | 未知类型，payload 含 `requested` | 阶段一已实现 |
 | `device.connected` / `device.disconnected` / `device.updated` | 设备事件 | 阶段二 |

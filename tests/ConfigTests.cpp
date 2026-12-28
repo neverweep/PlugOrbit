@@ -622,6 +622,35 @@ TTEST(settings_log_max_file_size_kb_roundtrip) {
     return true;
 }
 
+// 界面语言随设置存放在 rules.json：JSON 往返、缺键保留现值、空串按 auto。
+TTEST(settings_language_roundtrip) {
+    Settings s;
+    s.language = L"en-US";
+    const Json j = modeljson::settingsToJson(s);
+    EXPECT(j["language"].asString("") == "en-US");
+    Settings out;
+    modeljson::settingsFromJson(j, out);
+    EXPECT(out.language == L"en-US");
+
+    // 空字符串统一归一为 auto（不把空串写进运行时状态）
+    Json empty = Json::object();
+    empty["language"] = Json(std::string(""));
+    out.language = L"zh-CN";
+    modeljson::settingsFromJson(empty, out);
+    EXPECT(out.language == L"auto");
+
+    // 缺键保留现值（增量覆盖语义）
+    Json partial = Json::object();
+    partial["theme"] = Json(std::string("dark"));
+    out.language = L"en-US";
+    modeljson::settingsFromJson(partial, out);
+    EXPECT(out.language == L"en-US");
+
+    // 默认 Settings 的 language 是 auto
+    EXPECT(Settings().language == L"auto");
+    return true;
+}
+
 // 日志按大小轮转：未超限不动、超限滚动到 -001/-002、0 表示不限。
 TTEST(logger_size_rotation) {
     wchar_t tmpDir[1024]{};

@@ -36,10 +36,8 @@ public partial class App : Application
     {
         try
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                   "PlugOrbit");
-            Directory.CreateDirectory(dir);
-            File.AppendAllText(Path.Combine(dir, "ui-entry.log"),
+            var log = AppPaths.DiagPath("ui-entry.log");
+            File.AppendAllText(log,
                                $"[{DateTime.Now:HH:mm:ss.fff}] App ctor pid={Environment.ProcessId}\n");
         }
         catch { }
@@ -172,9 +170,7 @@ public partial class App : Application
         // 记录 XAML/运行时异常到文件，便于无人值守环境下定位崩溃
         try
         {
-            var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                   "PlugOrbit", "ui-crash.log");
-            Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+            var log = AppPaths.DiagPath("ui-crash.log");
             File.AppendAllText(log, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {e.Exception}\n");
         }
         catch { }
@@ -251,9 +247,7 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                               "PlugOrbit", "ui-crash.log");
-        Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+        var log = AppPaths.DiagPath("ui-crash.log");
         void Trace(string m)
         {
             // 必须吞异常：多个实例并发启动时 AppendAllText 会因文件被占用抛 IOException，

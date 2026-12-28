@@ -1419,6 +1419,7 @@ public sealed class IpcLauncherService : ILauncherService
             MinimizeToTrayOnStart = s.GetProperty("minimize_to_tray").GetBoolean(),
             MinimizeToTrayOnClose = s.GetProperty("close_to_tray").GetBoolean(),
             Theme = s.GetProperty("theme").GetString() ?? "system",
+            Language = s.TryGetProperty("language", out var lg) ? (lg.GetString() ?? "auto") : "auto",
             EnableLogging = s.GetProperty("enable_logging").GetBoolean(),
             LogLevel = s.GetProperty("log_level").GetInt32(),
             LogRetentionDays = s.GetProperty("log_retention_days").GetInt32(),
@@ -1454,6 +1455,7 @@ public sealed class IpcLauncherService : ILauncherService
             ["minimize_to_tray"] = s.MinimizeToTrayOnStart,
             ["close_to_tray"] = s.MinimizeToTrayOnClose,
             ["theme"] = s.Theme,
+            ["language"] = s.Language,
             ["enable_logging"] = s.EnableLogging,
             ["log_level"] = s.LogLevel,
             ["log_retention_days"] = s.LogRetentionDays,
@@ -1740,6 +1742,23 @@ public sealed class IpcLauncherService : ILauncherService
         var s = ParseSettings(resp.GetProperty("payload").GetProperty("settings"));
         _settingsCache = s;
         return s;
+    }
+
+    /// <summary>
+    /// 请求 daemon 退出。saveConfig=false 时 daemon 不把内存配置写回 rules.json
+    /// （卸载流程已清理配置，不能被退出流程重建）。daemon 未响应返回 false。
+    /// </summary>
+    public bool RequestQuit(bool saveConfig)
+    {
+        try
+        {
+            Request("system.quit", Payload(o => o["save_config"] = saveConfig), 3000);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public void SaveSettings(Settings settings)

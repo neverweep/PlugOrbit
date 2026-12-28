@@ -558,6 +558,7 @@ public class Settings
     public bool MinimizeToTrayOnStart { get; set; }
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public string Theme { get; set; } = "system";   // light / dark / system
+    public string Language { get; set; } = "auto";  // auto / zh-CN / en-US（随设置存放在 config\rules.json）
     public bool EnableLogging { get; set; } = false; // 默认关闭日志，避免磁盘占用
     public int LogLevel { get; set; } = 2;          // 0=Error 1=Warning 2=Info 3=Debug
     public int LogRetentionDays { get; set; } = 1;   // 默认只保留1天日志

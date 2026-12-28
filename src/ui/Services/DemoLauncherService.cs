@@ -81,6 +81,7 @@ public class DemoLauncherService : ILauncherService
         if (s.TryGetProperty("log_level", out var v2)) d.LogLevel = v2.GetInt32();
         if (s.TryGetProperty("log_retention_days", out var v3)) d.LogRetentionDays = v3.GetInt32();
         if (s.TryGetProperty("theme", out var v4)) d.Theme = v4.GetString() ?? "system";
+        if (s.TryGetProperty("language", out var v5)) d.Language = v5.GetString() ?? "auto";
         return d;
     }
 
@@ -108,6 +109,7 @@ public class DemoLauncherService : ILauncherService
         settingsNode["log_level"] = settings.LogLevel;
         settingsNode["log_retention_days"] = settings.LogRetentionDays;
         settingsNode["theme"] = settings.Theme;
+        settingsNode["language"] = settings.Language;
         root["settings"] = settingsNode;
 
         var dir = System.IO.Path.GetDirectoryName(path);

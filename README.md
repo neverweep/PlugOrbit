@@ -32,7 +32,7 @@ PlugOrbit 是一个 Windows 桌面工具。它把「设备接入 / 断开」和�
 | **自动化规则** | 规则的列表与总开关，一键试运行全部规则、批量启用/禁用/删除，查看每条规则包含的条件与程序；顶部「场景」卡可保存并切换规则组合 |
 | **应用** | 汇总所有规则关联的程序及其运行状态，可按规则筛选 |
 | **日志** | 查看硬件事件与规则执行记录，按关键字搜索，导出日志 |
-| **设置** | 主题、界面语言、开机自启、托盘行为、防抖与执行参数、日志配置、配置备份还原、界面语言 |
+| **设置** | 主题、界面语言、开机自启、托盘行为、防抖与执行参数、日志配置、配置备份还原、卸载 |
 | **关于** | 版本信息、组件说明、项目地址与后台服务连接状态 |
 
 程序关闭主窗口后仍会在系统托盘常驻，点托盘图标即可重新打开主界面。
@@ -121,6 +121,9 @@ PlugOrbit 是一个 Windows 桌面工具。它把「设备接入 / 断开」和�
 - **设备别名与分组**：给设备起易记的名字、按用途分组、批量移动，规则里可直接引用分组。
 - **Windows 服务控制**：按规则启动或停止本机服务；权限不足时弹出一次系统确认框合并执行本条规则的全部服务动作。
 - **配置备份**：自动轮转保留最近 3 份备份，设置页可从备份还原完整配置。
+- **日志**：默认写到程序（exe）同级的 `logs` 目录，可在设置页「日志目录」改为其它位置（留空即用默认）。
+- **数据跟随程序目录**：配置与设置（含界面语言与主题）都在 exe 同级的 `config\rules.json`，日志与诊断文件都在 exe 同级的 `logs\`；不往注册表或 `%LOCALAPPDATA%` 写运行期数据。
+- **一键卸载**：设置页「数据与维护」中的「卸载」按钮会清除开机自启动、后台服务与提权任务、配置备份、日志与注册表残留，并恢复此前被规则禁用的 Windows 启动项；确认后退出应用，即可直接删除整个程序文件夹。
 - **动作链**：规则触发后按顺序执行「等待 N 毫秒 / 启动程序 / 服务启停 / 触发另一条规则 / 执行命令」；触发其它规则最多嵌套 8 层并自动拦截循环引用。
 - **日志快捷过滤**：日志页右键任意一条记录，可「按此设备过滤」或「按此规则过滤」，顶部出现过滤条件条，点「清除过滤」恢复全部。
 - **托盘菜单**：右键系统托盘图标可「显示主窗口 / 暂停·恢复监控 / 设备状态 / 切换场景 / 退出程序」，菜单语言跟随界面语言，暂停状态与主界面实时同步。
@@ -132,7 +135,7 @@ PlugOrbit 是一个 Windows 桌面工具。它把「设备接入 / 断开」和�
 2. 在「设置」中打开「开机自动启动」，以後登录 Windows 就会静默在托盘运行，不弹主窗。
 3. 到「设备」页确认需要使用的设备已出现，然后按上面的步骤建第一条规则。
 
-> 提示：英文界面与中文界面切换后需重启应用；设置页的语言选择、开机自启、主题等都会记住。
+> 提示：英文界面与中文界面切换后需重启应用；设置页的语言选择、开机自启、主题等都会记住（保存在 `config\rules.json`）。首次运行会在程序目录下生成 `config\` 与 `logs\` 两个文件夹。
 
 ---
 
@@ -164,7 +167,7 @@ Unlike ordinary "startup items" that launch everything at login, PlugOrbit start
 | **Automation rules** | Rule list and master toggle, dry-run all rules, batch enable/disable/delete, see conditions and programs per rule; the **Scenes** card at the top saves and switches rule sets |
 | **Applications** | All programs referenced by rules and their running status, filterable by rule |
 | **Logs** | Hardware events and rule execution history, keyword search, export |
-| **Settings** | Theme, UI language, auto-start, tray behavior, debounce and execution parameters, logging, config backup/restore |
+| **Settings** | Theme, UI language, auto-start, tray behavior, debounce and execution parameters, logging, config backup/restore, uninstall |
 | **About** | Version, component overview, project home and daemon connection status |
 
 Closing the main window keeps PlugOrbit resident in the system tray; click the tray icon to bring it back.
@@ -253,6 +256,9 @@ Different situations usually need only one set of rules active. A scene is a **c
 - **Device aliases & groups**: give devices friendly names, group them by purpose, move them in bulk, and reference groups directly in rules.
 - **Windows service control**: start or stop local services by rule; when elevated rights are needed, a single system confirmation prompt authorizes all service actions of that rule together.
 - **Config backups**: rotate the latest 3 backups automatically; restore a full configuration from Settings.
+- **Logs**: written by default to the `logs` folder next to the executable; change it in Settings → Log directory (leave empty to use the default).
+- **Data follows the program folder**: configuration and settings (including UI language and theme) live in `config\rules.json` next to the executable; logs and diagnostics live in `logs\` next to it. No runtime data is written to the registry or `%LOCALAPPDATA%`.
+- **One-click uninstall**: the **Uninstall** button under **Data & maintenance** in Settings removes startup entries, the background service and elevation task, configuration backups, logs and registry leftovers, and restores Windows startup items previously disabled by rules. After confirming, the app exits and you can delete the whole program folder.
 - **Action chain**: after a rule triggers, run ordered steps — wait N ms, launch a program, start/stop a service, trigger another rule, or run a command; rule-to-rule triggers nest at most 8 levels and loops are rejected.
 - **Quick log filters**: right-click any log row to filter **by this device** or **by this rule**; a filter bar appears at the top and **Clear filter** restores the full list.
 - **Tray menu**: right-click the tray icon for **Show main window / Pause·Resume monitoring / Device status / Scenes / Exit**; the menu follows the UI language and the pause state stays in sync with the main window.
@@ -264,4 +270,4 @@ Different situations usually need only one set of rules active. A scene is a **c
 2. Enable **Start automatically with Windows** in Settings so PlugOrbit silently stays in the tray at login without popping up the main window.
 3. Open the **Devices** page to confirm your hardware is listed, then create your first rule as described above.
 
-> Note: switching between English and Chinese requires restarting the app. Language, auto-start and theme choices are remembered.
+> Note: switching between English and Chinese requires restarting the app. Language, auto-start and theme choices are remembered (stored in `config\rules.json`). On first run the program creates `config\` and `logs\` next to the executable.

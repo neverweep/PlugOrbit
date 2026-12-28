@@ -2,6 +2,7 @@
 #include <shellapi.h>
 #include <shlwapi.h>
 #include "../common/Types.h"
+#include "../common/UiSettings.h"
 #include "../config/ConfigManager.h"
 #include "../engine/StateManager.h"
 #include <algorithm>
@@ -328,26 +329,10 @@ MenuColors menuColors(bool dark) {
             RGB(0x1B, 0x1B, 0x1B), RGB(0xD5, 0xD5, 0xD5)};
 }
 
-// 托盘菜单语言：与 UI 的 L10n.SelectedLanguage 保持同一注册表键
-// HKCU\SOFTWARE\PlugOrbit\UI\Language（auto / zh-CN / en-US）。
-// 每次右键实时读取，切换语言后无需重启 daemon。
+// 托盘菜单语言：与 UI 共用 exe 同级 config\rules.json 的 settings.language
+// （auto / zh-CN / en-US；旧注册表键不再参与）。每次右键实时读取，切换语言后无需重启 daemon。
 bool trayMenuChinese() {
-    wchar_t buf[32]{};
-    DWORD n = GetEnvironmentVariableW(L"HL_TRAY_LANG", buf, 32);
-    std::wstring sel;
-    if (n > 0 && n < 32) {
-        sel = buf;
-    } else {
-        wchar_t reg[32]{};
-        DWORD size = sizeof(reg);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"SOFTWARE\\PlugOrbit\\UI", L"Language",
-                         RRF_RT_REG_SZ, nullptr, reg, &size) == ERROR_SUCCESS) {
-            sel = reg;
-        }
-    }
-    if (sel == L"zh-CN") return true;
-    if (sel == L"en-US") return false;
-    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
+    return hl::uiprefs::uiChinese();
 }
 
 // 反推当前生效场景：规则启用集合与某场景 ruleIds 完全一致时即视为该场景已激活。

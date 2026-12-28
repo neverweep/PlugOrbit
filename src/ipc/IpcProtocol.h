@@ -54,6 +54,9 @@ constexpr DWORD kIoTimeoutMs = 5000;
 namespace msg {
 constexpr char kPing[] = "system.ping";
 constexpr char kGetStatus[] = "system.get_status";
+// 请求 daemon 退出（卸载用）：payload { save_config: bool }，默认 true；
+// false 时不把内存配置写回 rules.json，避免卸载清理后的配置被退出流程重新写回。
+constexpr char kQuit[] = "system.quit";
 constexpr char kDeviceList[] = "device.get_list";
 constexpr char kDeviceRescan[] = "device.rescan";
 constexpr char kDeviceResolve[] = "device.resolve";
@@ -101,6 +104,7 @@ constexpr char kConfigValidate[] = "config.validate";
 
 // Daemon -> UI 响应 / 推送
 constexpr char kPong[] = "system.pong";
+constexpr char kQuitResult[] = "system.quit_result";
 constexpr char kStatus[] = "system.status";
 constexpr char kServiceListResult[] = "service.list";
 constexpr char kServiceControlResult[] = "service.control_result";

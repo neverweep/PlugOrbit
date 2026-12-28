@@ -528,6 +528,7 @@ struct Settings {
     bool minimizeToTrayOnStart = false;
     bool minimizeToTrayOnClose = true;
     std::wstring theme = L"system";   // light / dark / system
+    std::wstring language = L"auto";  // auto / zh-CN / en-US（随设置存放在 config\rules.json）
     bool enableLogging = false;       // 默认关闭日志，避免磁盘占用
     int logLevel = 2;                 // 0=Error 1=Warning 2=Info 3=Debug
     int logRetentionDays = 1;         // 默认只保留 1 天日志

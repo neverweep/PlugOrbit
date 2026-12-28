@@ -72,7 +72,7 @@
 | 最终结果 | **生成成功，0 警告，0 错误** |
 | 界面 EXE | `release/PlugOrbit.exe` |
 | Daemon | `release/PlugOrbit.Daemon.exe` |
-| 运行验证 | 启动后进程常驻（PID 稳定，约 160MB），`ui-crash.log` 完整走完 `OnLaunched → language → service → window → activated`，无崩溃 |
+| 运行验证 | 启动后进程常驻（PID 稳定，约 160MB），`logs\ui-crash.log` 完整走完 `OnLaunched → language → service → window → activated`，无崩溃 |
 
 ### 本次修复的关键缺陷
 

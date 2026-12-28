@@ -39,6 +39,18 @@ public static class LauncherServiceProvider
     /// <summary>UI 进程需要整体退出（托盘退出联动）：App/MainWindow 订阅后关闭窗口并退出。</summary>
     public static event System.Action? DaemonExited;
 
+    /// <summary>
+    /// 卸载流程专用：先占位「退出中」并停看门狗，使随后 daemon 的 daemon.exiting
+    /// 推送不再触发 <see cref="DaemonExited"/> 自动退出（否则当前离线界面打断清理），
+    /// 由卸载流程自行完成清理后再退出界面。
+    /// </summary>
+    public static void BeginUninstallShutdown()
+    {
+        _daemonExiting = true;
+        System.Threading.Thread.MemoryBarrier();
+        StopWatchdog();
+    }
+
     /// <summary>停止看门狗定时器（UI 退出收尾、避免再拉起 daemon）。</summary>
     public static void StopWatchdog()
     {
