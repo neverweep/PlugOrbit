@@ -1083,6 +1083,18 @@
                                                    TextWrapping="Wrap"
                                                    Text="每个程序有独立的停止策略：「关闭程序」先尝试友好关闭，超过宽限期且勾选强制时结束进程；「保持运行」断开后继续运行；「不执行动作」仅记录断开事件；「自定义动作」改为启动下方指定程序。" />
                                         </Border>
+                                    <!-- 动作风险与权限标注（审计 1.15 / 任务书 4.2）：在危险动作旁显式提示其影响 -->
+                                        <Border Background="{ThemeResource HlWarningSubtleBrush}"
+                                                BorderBrush="{ThemeResource HlWarningBrush}" BorderThickness="1"
+                                                CornerRadius="6" Padding="12,10" Margin="0,8,0,0">
+                                            <StackPanel Spacing="3">
+                                                <TextBlock Text="风险与权限提示" FontSize="12" FontWeight="SemiBold"
+                                                           Foreground="{ThemeResource HlWarningBrush}" />
+                                                <TextBlock Foreground="{ThemeResource HlSecondaryTextBrush}" FontSize="12"
+                                                           TextWrapping="Wrap"
+                                                           Text="「以管理员权限启动」会触发 UAC 并让该程序获得提权（请只对可信程序勾选）；「超时强制结束」会直接终止进程、可能丢失未保存数据；「关闭程序」会结束本规则启动的程序实例。" />
+                                            </StackPanel>
+                                        </Border>
                                 </StackPanel>
                             </Expander>
 
@@ -1265,11 +1277,16 @@
                                               loc:Localize.Tip="Tip.Editor.ServiceAskUser|勾选后，规则触发要启动/停止该服务时先弹窗征求确认"
                                               Checked="SvcForm_ChangedRouted" Unchecked="SvcForm_ChangedRouted" />
                                     <!-- 高级设置内的说明：展开高级设置后一并可见，保持普通信息条样式 -->
-                                        <Border Background="{ThemeResource HlInfoSubtleBrush}"
+                                        <Border Background="{ThemeResource HlWarningSubtleBrush}"
+                                                BorderBrush="{ThemeResource HlWarningBrush}" BorderThickness="1"
                                                 CornerRadius="6" Padding="12,10" Margin="0,8,0,0">
-                                            <TextBlock Foreground="{ThemeResource HlSecondaryTextBrush}" FontSize="12"
-                                                   TextWrapping="Wrap"
-                                                   Text="权限说明：启动或停止 Windows 服务通常需要管理员授权。规则触发时若权限不足，会弹出一次系统确认框（UAC）合并执行本条规则的全部服务动作；部分服务被禁用或不接受停止指令时会在日志中说明原因。" />
+                                            <StackPanel Spacing="3">
+                                                <TextBlock Text="风险与权限提示" FontSize="12" FontWeight="SemiBold"
+                                                           Foreground="{ThemeResource HlWarningBrush}" />
+                                                <TextBlock Foreground="{ThemeResource HlSecondaryTextBrush}" FontSize="12"
+                                                           TextWrapping="Wrap"
+                                                           Text="启动或停止 Windows 服务属于需要管理员权限的操作：规则触发时若权限不足，会弹出一次系统确认框（UAC）合并执行本条规则的全部服务动作；部分服务被禁用或不接受停止指令时会在日志中说明原因。" />
+                                            </StackPanel>
                                         </Border>
                                 </StackPanel>
                             </Expander>
@@ -1288,6 +1305,18 @@
                                            TextWrapping="Wrap"
                                            Text="规则触发后，在启动程序/服务动作之后按列表顺序依次执行这些步骤。可组合等待、启动程序、服务控制、触发其它规则（带防循环保护）、执行命令。" />
                             </StackPanel>
+                            <!-- 动作风险标注（审计 1.15）：执行命令为原样字符串语义，可执行任意操作 -->
+                            <Border Background="{ThemeResource HlWarningSubtleBrush}"
+                                    BorderBrush="{ThemeResource HlWarningBrush}" BorderThickness="1"
+                                    CornerRadius="6" Padding="12,10">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="风险与权限提示" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{ThemeResource HlWarningBrush}" />
+                                    <TextBlock Foreground="{ThemeResource HlSecondaryTextBrush}" FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Text="「执行命令」按原样字符串交给系统命令行执行，与「运行」对话框语义一致，可执行任意操作——请只填写你确信安全的命令；启动程序可勾选管理员权限（会触发 UAC）、打断等待中的步骤可随规则取消而中止。" />
+                                </StackPanel>
+                            </Border>
 
                             <!-- 列表视图 -->
                             <Grid x:Name="ActionListView" RowSpacing="12">
@@ -1527,6 +1556,18 @@
                     </Grid>
                     <TextBlock FontSize="12" Foreground="{ThemeResource HlSecondaryTextBrush}" TextWrapping="Wrap"
                                Text="前五项单位为毫秒，均填 0 表示不限制；触发计数跨后台服务重启保留。" />
+
+                    <!-- 恢复与异常处理分组（审计 1.15 / 任务书 4.2）：把恢复类策略从「触发时机」中显式分离说明。
+                         不移动控件（保持 x:Name 与现有绑定/加载/保存逻辑不变），只加标题与语义说明。 -->
+                    <Border Background="{ThemeResource HlInfoSubtleBrush}"
+                            CornerRadius="6" Padding="12,10">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="恢复与异常处理" Style="{StaticResource HlFieldLabel}" />
+                            <TextBlock Foreground="{ThemeResource HlSecondaryTextBrush}" FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Text="上方「重连宽限 / 次数上限 / 周期重执行」属于恢复与异常处理策略：重连宽限=断开后短时间重连撤销断开动作（防抖动）；次数上限=累计触发次数上限（跨后台服务重启保留）；周期重执行=条件持续满足期间每隔 N 毫秒再执行一次。三项均填 0 表示不限制。" />
+                        </StackPanel>
+                    </Border>
 
                     <Rectangle Height="1" Fill="{ThemeResource HlCardBorderBrush}" />
                     <StackPanel Spacing="8">

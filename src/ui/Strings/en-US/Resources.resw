@@ -3832,4 +3832,28 @@ This cannot be undone. You can delete the program folder afterwards.</value>
 Windows startup items previously disabled by rules will also be restored.
 This cannot be undone. You can delete the program folder afterwards.</value>
   </data>
+  <data name="恢复与异常处理" xml:space="preserve">
+    <value>Recovery and error handling</value>
+  </data>
+  <data name="风险与权限提示" xml:space="preserve">
+    <value>Risk and permission notice</value>
+  </data>
+  <data name="上方「重连宽限 / 次数上限 / 周期重执行」属于恢复与异常处理策略：重连宽限=断开后短时间重连撤销断开动作（防抖动）；次数上限=累计触发次数上限（跨后台服务重启保留）；周期重执行=条件持续满足期间每隔 N 毫秒再执行一次。三项均填 0 表示不限制。" xml:space="preserve">
+    <value>The reconnect grace, trigger limit and rearm interval above belong to recovery and error-handling policy: reconnect grace cancels the disconnect action when the device reconnects shortly after (anti-jitter); trigger limit caps the cumulative trigger count (persists across daemon restarts); rearm interval re-executes every N ms while conditions stay met. 0 means no limit for all three.</value>
+  </data>
+  <data name="「以管理员权限启动」会触发 UAC 并让该程序获得提权（请只对可信程序勾选）；「超时强制结束」会直接终止进程、可能丢失未保存数据；「关闭程序」会结束本规则启动的程序实例。" xml:space="preserve">
+    <value>Run as administrator triggers UAC and elevates the app (only tick for trusted programs); force-terminate on timeout kills the process outright and may lose unsaved data; close program ends the instance launched by this rule.</value>
+  </data>
+  <data name="启动或停止 Windows 服务属于需要管理员权限的操作：规则触发时若权限不足，会弹出一次系统确认框（UAC）合并执行本条规则的全部服务动作；部分服务被禁用或不接受停止指令时会在日志中说明原因。" xml:space="preserve">
+    <value>Starting or stopping Windows services requires administrator rights: if permissions are insufficient when the rule fires, one UAC prompt combines all service actions of this rule; disabled services or ones rejecting stop commands are explained in the log.</value>
+  </data>
+  <data name="「执行命令」按原样字符串交给系统命令行执行，与「运行」对话框语义一致，可执行任意操作——请只填写你确信安全的命令；启动程序可勾选管理员权限（会触发 UAC）、打断等待中的步骤可随规则取消而中止。" xml:space="preserve">
+    <value>Run command passes the string verbatim to the system command line (same semantics as the Run dialog) and can do anything — only enter commands you are sure are safe; launching a program can request administrator rights (UAC); waiting steps abort when the rule is cancelled.</value>
+  </data>
+  <data name="」还与规则「" xml:space="preserve">
+    <value>」 is also bound to rule 「</value>
+  </data>
+  <data name="」绑定" xml:space="preserve">
+    <value>」</value>
+  </data>
 </root>

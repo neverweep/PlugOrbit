@@ -164,6 +164,7 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
                                 <!-- 行 1：开关 + 名称 + 状态徽章 -->
@@ -196,6 +197,16 @@
                                            TextTrimming="CharacterEllipsis">
                                     <Run Text="触发: " /><Run Text="{x:Bind ConditionSummary, Mode=OneWay}" />
                                 </TextBlock>
+
+                                <!-- 行 2.5：冲突提示（同一程序被多条启用规则绑定；无冲突时折叠） -->
+                                <Border Grid.Row="5" Background="{ThemeResource HlWarningSubtleBrush}"
+                                        BorderBrush="{ThemeResource HlWarningBrush}" BorderThickness="1"
+                                        CornerRadius="6" Padding="10,6"
+                                        Visibility="{x:Bind ConflictVisible, Mode=OneWay}">
+                                    <TextBlock FontSize="12" TextWrapping="Wrap"
+                                               Foreground="{ThemeResource HlWarningBrush}"
+                                               Text="{x:Bind ConflictText, Mode=OneWay}" />
+                                </Border>
 
                                 <!-- 行 3：动作链摘要（无动作链时隐藏） -->
                                 <TextBlock Grid.Row="3" Style="{StaticResource HlCaption}"

@@ -85,7 +85,12 @@ public sealed partial class RulePage : Page
                 }
 
                 var shown = q.ToList();
-                var rows = shown.Select(r => new RuleCardViewModel(r, _service)).ToList();
+                // 冲突提示（审计 1.15）：基于「全部规则」判断——同一程序（小写完整路径）
+                // 被多条启用规则绑定，运行时会互相争抢该程序实例（先启动者胜，后启动者
+                // 按实例策略处理）。仅提示不阻止；禁用规则不参与冲突判断。
+                var conflicts = ComputeAppConflicts(rules);
+                var rows = shown.Select(r => new RuleCardViewModel(r, _service,
+                    conflicts.TryGetValue(r.Id, out var c) ? c : string.Empty)).ToList();
                 // 差分更新会原地改写已有卡片；期间抑制开关回写。
                 // ListDiff.Apply 若发生插入/移动，XAML 控件重建可能是异步的，
                 // 所以仅在同步应用期间抑制，随后单个刷新周期内 Toggled 仍会走
@@ -114,6 +119,50 @@ public sealed partial class RulePage : Page
             {
                 TxtCount.Text = L10n.Translate("规则暂时无法读取：" + ex.Message);
             });
+    }
+
+    // ---------------------------------------------------------------- 冲突提示
+
+    /// <summary>
+    /// 计算「同一程序被多条启用规则绑定」的冲突提示（静态配置冲突）。
+    /// 返回：规则 Id -> 冲突说明（如「程序「Notepad」也与规则「X」绑定」）。
+    /// 只统计启用且启用的程序条目（enabled），路径按小写比较；仅提示不阻止。
+    /// </summary>
+    private static Dictionary<string, string> ComputeAppConflicts(IReadOnlyList<RuleConfig> rules)
+    {
+        // exe 路径（小写） -> 绑定该程序的启用规则名称列表
+        var byExe = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in rules)
+        {
+            if (!r.Enabled) continue;
+            foreach (var a in r.Applications)
+            {
+                if (!a.Enabled || string.IsNullOrWhiteSpace(a.Path)) continue;
+                var key = a.Path.Trim().ToLowerInvariant();
+                if (!byExe.TryGetValue(key, out var list)) byExe[key] = list = new List<string>();
+                if (!list.Contains(r.Name)) list.Add(r.Name);
+            }
+        }
+        var result = new Dictionary<string, string>();
+        foreach (var r in rules)
+        {
+            if (!r.Enabled) continue;
+            var hits = new List<string>();
+            foreach (var a in r.Applications)
+            {
+                if (!a.Enabled || string.IsNullOrWhiteSpace(a.Path)) continue;
+                var key = a.Path.Trim().ToLowerInvariant();
+                if (!byExe.TryGetValue(key, out var owners) || owners.Count < 2) continue;
+                var others = owners.Where(n => n != r.Name).ToList();
+                if (others.Count == 0) continue;
+                var appName = string.IsNullOrWhiteSpace(a.Name) ? a.Path : a.Name;
+                var sep = L10n.Translate("、");
+                hits.Add(L10n.Translate($"程序「{appName}」还与规则「{string.Join(sep, others)}」绑定"));
+            }
+            if (hits.Count > 0)
+                result[r.Id] = string.Join("；", hits.Distinct());
+        }
+        return result;
     }
 
     // ---------------------------------------------------------------- 操作
@@ -740,10 +789,16 @@ public class RuleCardViewModel : INotifyPropertyChanged
 
     private readonly ILauncherService _service;
 
-    public RuleCardViewModel(RuleConfig rule, ILauncherService service)
+    // 冲突提示（静态配置冲突：同一程序被多条启用规则绑定）——由列表页在构造时注入，
+    // 空串 = 无冲突。与运行时 ProcessCoordinator 的「多规则共享保护」不同：那是
+    // 协调器在断开时避免误关他规则程序；这里提示的是「两条规则同时会启动同一程序」。
+    public string ConflictText { get; private set; } = string.Empty;
+
+    public RuleCardViewModel(RuleConfig rule, ILauncherService service, string conflictText = "")
     {
         Rule = rule;
         _service = service;
+        ConflictText = conflictText ?? string.Empty;
     }
 
     /// <summary>
@@ -765,6 +820,7 @@ public class RuleCardViewModel : INotifyPropertyChanged
         // 放在最后：Enabled 变化触发开关控件回写 IsOn，进而触发 RuleToggle_Toggled，
         // 此时 Rule 其它字段已是新值；Handle 中会用当前 _suppressToggle 屏蔽回写。
         Rule.Enabled = s.Enabled;
+        ConflictText = src.ConflictText;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Enabled)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
@@ -774,8 +830,13 @@ public class RuleCardViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisconnectSummaryText)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActionSummary)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActionSummaryVisible)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ConflictText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ConflictVisible)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Rule"));
     }
+
+    public Visibility ConflictVisible =>
+        ConflictText.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
     public string Name => Rule.Name;
     public bool Enabled => Rule.Enabled;
