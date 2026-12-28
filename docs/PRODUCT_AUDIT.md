@@ -1,0 +1,199 @@
+# 产品能力审计（PRODUCT_AUDIT）
+
+> 审计基线：commit `c32b935`（2026-12-28），源码约 14,706 行 C++（src/*.cpp/h）+ 19,079 行 C#/XAML（src/ui），177 个受控文件，C++ 单元测试 136 项（本机实跑 136 passed / 0 failed）。
+> 审计方法：逐能力核对**调用链、数据模型与测试**；README、注释、界面占位不作为实现证据。
+> 状态标记：`完整` 已完整实现 / `体验不足` 已实现但体验不足 / `部分` 部分实现 / `未实现` / `风险` 有可靠性·安全风险。
+> 本文件随每轮任务更新。功能候选池（任务书 5.1–5.13）均为规划方向，**不代表当前版本已支持**。
+
+## 1. 能力矩阵
+
+### 1.1 设备与硬件事件（任务书 5.1）—— `完整`（基础）+ `部分`（扩展）
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| USB / PnP 设备连接断开事件（广播主通道） | 完整 | `src/hardware/UsbMonitor.cpp`、`PnpMonitor.cpp`；`DaemonMain.cpp:350` WM_DEVICECHANGE 转发 |
+| 蓝牙配对设备连接状态（轮询确认） | 完整 | `BluetoothMonitor.cpp`（enumeratePaired/verifyConnectionStates，15s 校验 `DaemonMain.cpp:38,493`） |
+| 显示器连接断开（快照差分） | 完整 | `DisplayMonitor.cpp:113-190`（EnumDisplayDevices + WM_DISPLAYCHANGE → DisplayChanged） |
+| 有线/无线网卡连接状态 + SSID | 完整 | `NetworkMonitor.cpp`（GetAdaptersAddresses+GetIfEntry2+WlanQueryInterface，3s 轮询 + SSID 两轮确认 `:216-230`） |
+| 存储物理盘/逻辑卷/卷标/盘符/容量 | 完整 | `StorageMonitor.cpp`（SetupAPI+IOCTL_STORAGE_QUERY_PROPERTY、VOL\\guid、GetVolumeInformationW、卷挂载等待重试） |
+| 设备细分类型（U盘/移动硬盘/SD卡/鼠标/键盘/摄像头/麦克风） | 完整 | `Types.h:28-36` DeviceType 0..14；`PnpMonitor.cpp:17-31` AudioEndpoint→麦克风识别 |
+| 物理设备去重（复合设备多接口） | 完整 | `Types.h:143-144` physicalId；`DeviceRegistry.cpp:103-114` connectedCount 按 physicalId 去重 |
+| 名称/卷标/SSID 通配符·正则匹配 + 排除 | 完整 | `MatchPattern.cpp`（28 测试）、条件 exclusions 组（`ConditionEval.cpp`） |
+| 设备别名 / 分组 / 忽略 / 隐藏分类 / 投屏过滤 | 完整 | `Settings.filterCastDevices/hiddenDeviceTypes`（`DevicePage.xaml.cs:232,301`；`PnpMonitor.cpp:82` IsNetworkDiscoveryDeviceId） |
+| 开机启动策略（补触发/仅快照/不处理/继承，逐规则逐设备） | 完整 | `Types.h` StartupDevicePolicy；`RuleEngine.cpp:224-258` suppressedForRule/isReplayForRule |
+| 设备属性变化 / 异常 / 重连事件 | 未实现 | 各 Monitor 仅产出状态翻转事件；无属性差分事件、无异常/重连语义 |
+| 设备身份跨接口稳定（VID/PID+序列号） | 部分 | identity.serial/vid/pid 已采集（`UsbMonitor.cpp`）；规则条件不支持「同 VID/PID 任意序列」的稳定匹配形态 |
+
+### 1.2 网络与连接（5.2）—— `部分`
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 有线/无线连接断开事件与条件 | 完整 | `NetworkMonitor.cpp:233` verifyNetworkStates 差分 → NetworkConnected/Disconnected |
+| SSID 条件（当前连接） | 完整 | SpecificCondition::WifiSsid；`ConditionEval.cpp`；SsidChanged 事件（两轮确认） |
+| 链路/网卡名/IP/MAC 属性条件 | 完整 | `NetworkMonitor.cpp:218` attributes link/ip/ssid/adapter/mac |
+| BSSID / 网络类别(公用/专用) / 网关 DNS / 默认路由 | 未实现 | NetworkMonitor 无对应采集 |
+| VPN 状态 / 可达性 / 连通性探测 / 流量 | 未实现 | 无 IcmpSendEcho/RasDial 等 API 引用（grep 证实） |
+| 网络动作（启停适配器/连断 Wi-Fi/VPN/自定义） | 未实现 | 无 WlanConnect/WlanDisconnect/SetIfAdminStatus 引用（grep 证实） |
+| 凭据处理 | 完整（不采集） | 全代码无密码/凭据存储路径；仅判断当前 SSID，不扫描不保存 |
+
+### 1.3 音频与声音设备（5.3）—— `未实现`
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 音频端点事件 / 默认设备切换 / 音量静音 / Audio Session | 未实现 | 全 src 无 mmdeviceapi/IMMDevice/IAudioEndpointVolume/audioses 引用（grep 证实） |
+| 音频设备到达（作为 PnP 插拔事件） | 部分 | `PnpMonitor.cpp:31` AudioEndpoint 类设备仅识别为麦克风或通用 PnP 参与插拔；无端点状态/音量语义 |
+
+### 1.4 显示器与显示设置（5.4）—— `部分`
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 连接/断开事件 + 设备身份（EDID 厂商/型号/序列） | 完整 | `DisplayMonitor.cpp:20-65` EDID 解析、normalizeDevicePath |
+| 数量条件 | 完整 | SpecificCondition::DeviceCount（`ConditionEval.cpp:267` 显示器计数） |
+| 主显变化 / 分辨率 / 刷新率 / 方向 / 缩放 / HDR 事件 | 未实现 | 无 QueryDisplayConfig/SetDisplayConfig 引用（grep 证实） |
+| 显示动作（切主显/改分辨率/亮度/HDR/显示模式） | 未实现 | 无任何显示设置写入 API |
+| 夜间模式/色温 | 未实现 | 无 SetDeviceGammaRamp 引用 |
+
+### 1.5 应用 / 进程 / 窗口（5.5）—— `部分`
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 程序启动（含 MSIX/UWP 激活、管理员提权、隐藏/最小化） | 完整 | `ProcessLauncher.cpp`（ResolveMsixAumid、launchElevated）；`LauncherTests.cpp` 3 测试 |
+| 实例策略（跳过/激活/新实例/单实例/询问） | 完整 | `RuleEngine.cpp:518-541`；DryRun 逐策略解释（`DryRun.cpp:69-91`） |
+| 进程归属（PID+创建时间防复用） | 完整 | `Types.h` OwnedProcess；`ProcessTerminator::closeOwned` |
+| 多规则共享保护（不误关他规则的程序） | 完整 | `ProcessCoordinator` declareNeed/releaseNeed/canClose；`RuleEngine.cpp:81-92` 热重载后重新声明 |
+| 手动启动的程序不被接管/关闭 | 完整 | ProcessManager 只登记自启进程；验收 S03 |
+| 前台窗口 / 进程运行状态作为条件 | 完整 | `ConditionEval.cpp:440-480` EvaluateSourceLeaf；1s 轮询 `DaemonMain.cpp:54-55,505` |
+| 定时（星期+分钟）条件 | 完整 | `SourceFeatureTests.cpp:141` |
+| 崩溃 / 无响应 / CPU·内存阈值事件 | 未实现 | 无 IsHungAppWindow/性能计数引用（grep 证实） |
+| 窗口管理动作（最小化/移动/虚拟桌面） | 部分 | 仅 activateWindow(pid)（`ProcessLauncher.cpp:332`）；无其它窗口动作 |
+| 全屏检测 | 未实现 | 无 |
+| 等待进程（waitForProcess 字段） | **部分（UI 有、执行无）** | 字段全链路存在：`Types.h:375`、`ModelJson.cpp:431,560`、UI `RuleEditorPage.xaml.cs:2178,2292`；但 `RuleEngine/ProcessLauncher` 无任何消费（grep 证实）。README「等待进程」文案超出实现，待接线或修文案 |
+| 异常退出有限重启 | 未实现 | 无 |
+
+### 1.6 服务与任务（5.6）—— `部分`
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 服务列表（名称/显示名/状态/启动类型） | 完整 | `ServiceManager.cpp:319`（QUERY_SERVICE_CONFIG） |
+| 启动/停止服务（单服务 + 批量合并一次 UAC） | 完整 | `ServiceManager.cpp:329,347`；规则级 services + 动作链 RunService 双入口 |
+| 服务名注入防护（提权命令行） | 完整 | `ServiceManager.cpp:44`（拒绝 cmd 元字符/引号/控制字符） |
+| 服务状态变化事件 / 等待达到状态 / 启动类型修改 | 未实现 | 无 ChangeServiceConfig/等待逻辑 |
+| 计划任务（枚举/启停） | 未实现 | `StartupManager.cpp:281` 注释明示未实现（仅分类枚举占位） |
+
+### 1.7 电源 / 会话（5.7）—— `未实现`
+
+无 WM_POWERBROADCAST / GetSystemPowerStatus / RegisterPowerSettingNotification / LockWorkStation 引用（grep 证实）。
+
+### 1.8 输入设备 / 隐私边界（5.8、5.12）—— `未实现`（合规默认）
+
+无键盘/鼠标输入采集、无剪贴板读取（grep 证实：OpenClipboard 零引用）。摄像头/麦克风仅作为插拔设备（不采集使用状态）。**符合隐私红线设计。**
+
+### 1.9 蓝牙外设（5.9）—— `部分`
+
+配对设备枚举 + 连接状态确认（事件与条件）完整；连接/断开/配对管理动作未实现。
+
+### 1.10 文件 / 存储（5.10）—— `部分`
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 卷挂载/卸载事件、卷标/盘符/容量条件 | 完整 | `StorageMonitor.cpp:350-365,464-481` |
+| 剩余空间阈值 | 未实现 | GetDiskFreeSpaceExW 已读 freeBytes 但**未存为属性**、无条件消费 |
+| 文件复制/移动/备份动作 | 未实现 | 无 CopyFileW/SHFileOperation/IFileOperation 引用（grep 证实，合规默认不做删除类） |
+
+### 1.11 通知 / 交互（5.11）—— `部分`
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 执行前询问（独立 Prompt.exe，双语+主题+60s 超时+退出取消） | 完整 | `UserPrompt.cpp`、`PromptMain.cpp`；动作链/服务/程序各入口均接入 |
+| 托盘快速操作（暂停/恢复、场景切换） | 完整 | `TrayIcon.cpp`（owner-draw、双语、kSceneMenuBase）；`DaemonMain.cpp:295-299` 暂停四联动 |
+| Windows 通知 / 声音提示 / 免打扰时段 | 未实现 | daemon 明确不发气泡（注释「用户要求：daemon 不发通知」）；无 Toast API |
+
+### 1.12 自定义命令与外部集成（5.13）—— `部分`（等待完成已交付，输出捕获/外部事件待做）
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 动作链 RunCommand（可靠化） | **已完整实现（第 1 轮）** | `src/process/CommandRunner.cpp`：GetSystemDirectory 显式路径（不经 PATH）、`cmd.exe /d /s /c`、CREATE_NO_WINDOW、等待路径 Job Object 超时/取消终止整树、100ms 分片可中断等待、退出码语义（0=成功）；`CommandRunnerTests.cpp` 10 用例全绿 |
+| 等待完成 + 退出码 + 超时取消 | 已实现（第 1 轮交付） | ActionStep.waitCompletion/timeoutMs（缺省 false/30000，旧配置兼容）；`RuleEngine.cpp` RunCommand 分支四路结果处理 + StateManager.setResult；DEVELOPMENT_LOG 第 1 条 |
+| PowerShell 专用步骤 / 输出捕获 | 未实现 | — |
+| 本地外部事件 API（Named Pipe/HTTP 入站） | 未实现 | IPC 管道仅服务 UI（DACL 限本用户）；无对外事件接口 |
+
+### 1.13 统一模型 / 规则引擎（任务书 6）—— `完整`（核心）+ 缺口清单
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 条件 AND/OR/NOT 嵌套组 + 排除组 | 完整 | `ConditionEval.cpp`；ConditionTests 8 项；空组恒 false 语义 |
+| 属性匹配（Contains/Exact/Wildcard/Regex，大小写不敏感） | 完整 | `MatchPattern.cpp`（28 测试）；非法正则降级 + 日志（`ConfigManager SanitizeRegexPatterns`） |
+| 事件源条件（进程/窗口/定时） | 完整 | SourceFeatureTests 11 项；daemon 1s 轮询差分触发 |
+| 触发延迟（延迟期失效自动取消） | 完整 | `RuleEngine.cpp:380-420` delayToken + needsMet 校验 |
+| 冷却 / 次数上限 / 重连宽限 / 时间窗+星期（跨午夜） | 完整 | `RuleEngine.cpp:334-367` applyMatched；`Types.h InTimeWindow`（昨天掩码）；RegressionTests 9 项 |
+| 防抖 / 重复抑制（按事件形态键） | 完整 | `EventDispatcher.cpp:94-110`（键含事件形态，反向事件不吞）；Settings 五类防抖热更新 |
+| 规则联动 TriggerRule（深度 8 + 环检测） | 完整 | `RuleEngine.cpp:713-742` ancestors 链 |
+| 动作代次（配置热重载作废在途动作） | 完整 | `RuleEngine.cpp:44-93` rulesUnchanged 判定 + generation_ 校验 |
+| 试运行（只读求值 + 逐条件解释） | 完整 | `DryRun.cpp`；DryRunTests 15 项；daemon rule.dry_run 支持草稿 |
+| 规则诊断（运行时状态 + 最近日志 + 一句话结论） | 完整 | rule.diagnose（`IpcDataHandlers.cpp:378-446`） |
+| **规则优先级（priority 字段）** | **部分（存储有、执行无）** | `Types.h:500`、`ModelJson.cpp:412,503`、UI `RuleEditorPage.xaml:155`（提示「数值越小越先执行」）；`grep priority src/engine src/daemon` 零命中——引擎无排序/队列/仲裁。UI 提示与实现不符 |
+| **状态稳定次数（stateStableCount）** | **部分（设置有、策略未接线）** | `Types.h:542`、设置页 `SettingsPage.xaml:156`、DeviceRegistry.stableCount 计数存在（`DeviceRegistry.cpp:42-49`）；但无任何消费方按 settings.stateStableCount 采信/拒绝事件（grep src/hardware src/engine 零命中） |
+| **条件持续满足 N 秒 / 状态边沿（false→true）** | 未实现 | 仅 triggerDelayMs 间接近似（延迟期需保持）；无显式边沿语义 |
+| 条件未知/离线策略 | 部分 | 设备不存在判 false（`ConditionEval.h:29` 空组语义）；无用户可配的「未知=满足/不满足」策略 |
+| 动作模型（超时/取消/重试/幂等/快照） | 部分 | 确认框 60s + 取消事件 + Wait 分片取消有；无通用超时/重试/补偿 |
+| **冲突 / 资源互斥 / 回声抑制 / 恢复仲裁** | 未实现 | 无资源锁、无优先级队列、无所有权模型；进程域由 ProcessCoordinator 特化解决 |
+| 执行前状态快照 / 恢复（State Snapshot 层） | 未实现 | 无 |
+| 结构化执行历史（事件→动作轨迹） | 未实现 | 日志为扁平行（`Logger.cpp FormatLogLine`）；StateManager 仅内存（daemon 重启丢失）；无动作开始/结束事件类型 |
+
+### 1.14 IPC / 配置（任务书 3.4）—— `完整`
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 协议 v1（4B 小端长度 + UTF-8 JSON、4MiB 上限、心跳） | 完整 | `IpcProtocol.h`；`docs/IPC_PROTOCOL.md` |
+| 管道安全（DACL 仅 SYSTEM/Admins/Owner） | 完整 | `IpcServer.cpp:129-144` |
+| UI 侧防冻结（5s 请求超时 + 快照缓存 + 后台取数） | 完整 | `IpcLauncherService.cs:37-51`（含实测卡死修复记录）；`UiRefresh.Post` |
+| Daemon 退出广播 + UI 单实例 + HL_IPC_PIPE 隔离 | 完整 | `IpcProtocol.h` PipeName/MutexName；`system.quit` |
+| 配置版本迁移（v1/v2→v3）+ 未知字段容忍 | 完整 | `ModelJson.cpp`（缺省默认值）；ImportTests 6 项 |
+| 配置备份轮转 3 份 + 预览 + 校验 | 完整 | ConfigTests（backup_rotation/preview_and_validate） |
+| 编码容错（BOM/UTF-16）+ 损坏保留 .corrupt | 完整 | `Utils::ReadTextFileUtf8`；`ConfigManager PreserveUnparsableConfig` |
+| C#/C++ 模型一致性 | 完整 | 手工逐字段对应（`IpcLauncherService.cs` ↔ `ModelJson.cpp`）；往返测试覆盖 settings/rules/action_steps/source/scene |
+
+### 1.15 UI / 体验（任务书 4、10）—— `完整`（当前范围）
+
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 7 页面导航（概览/设备/规则/应用/日志/设置/关于） | 完整 | `MainWindow.xaml:56-66` |
+| 规则编辑器（条件树/程序/服务/动作链/执行策略五页签 + 撤销重做 + 批量操作） | 完整 | `RuleEditorPage.xaml:169-199`；Ctrl+Z/Y `:105-112` |
+| 试运行（草稿+全部）/ 诊断 / 规则导入导出 | 完整 | `DryRunView.cs`、`RuleDiagnoseView.cs`；导出含 action_steps |
+| 设备页（分类/搜索/别名/分组/忽略/隐藏/从设备建规则） | 完整 | `DevicePage.xaml.cs` |
+| 双语（zh-CN/en-US 1239 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
+| 数据自包含（exe\config + exe\logs）+ 设置页一键卸载 | 完整 | `AppPaths.cs`/`UiSettings.h`/`Uninstaller.cs`（commit c32b935） |
+| **试运行动作链摘要 UI 渲染** | **体验不足（daemon 已产出、UI 未解析）** | daemon `rulePlanToJson` 输出 `action_steps` 摘要数组（`ModelJson.cpp:854-857`、`DryRun.cpp:197-200`）；C# `ParseDryRunRule`（`IpcLauncherService.cs:740-780`）与 `DryRunView` 均未解析/渲染该字段 |
+| 编辑器「恢复与异常处理」分区 / 动作风险与权限标注 / 冲突提示 | 未实现 | 任务书 4.2 要求，待做 |
+| 概览「正在执行的动作 / 失败原因」直达 | 部分 | 有最近事件列表（无动作级状态） |
+
+### 1.16 诊断 / 日志 —— `完整`（基础）
+
+异步批量日志 + 大小轮转(-001..-999) + 保留天数热更新 + 内存 2000 条 + log.created 推送（`Logger.cpp:121-160`）；分级标签 DEV-IN/DEV-OUT/VOL-IN/…/LAUNCH-FAIL。**缺口**：无动作开始/结束专用事件、无结构化轨迹（同 1.13）。
+
+## 2. 风险清单（当前仍开放）
+
+| # | 风险 | 等级 | 处置 |
+| --- | --- | --- | --- |
+| R1 | RunCommand 依赖 PATH 解析 `cmd.exe`（劫持面）+ 无 CREATE_NO_WINDOW + 无超时/退出码 | 中 | **已修复（第 1 轮）**：显式 System32 路径 + CREATE_NO_WINDOW + Job Object 超时/取消终止进程树 + 退出码语义；146 项测试含 10 项命令执行器用例全绿 |
+| R2 | RunCommand 原样字符串语义（与「运行」对话框一致）意味着命令本身可执行任意操作 | 设计固有 | 保留语义 + askUser 可选确认 + 文档明示；不做白名单（会破坏既有用法） |
+| R3 | `priority`/`stateStableCount`/`waitForProcess` 三字段 UI 可配置但引擎不消费 | 中（误导用户） | 后续轮次逐个接线或下架；本轮不动 |
+| R4 | StateManager 仅内存，daemon 重启后 lastResult/maxTriggers 丢失 | 低 | 文案已提示（maxTriggers「重启后台服务后计数归零」）；持久化列入 P0 待办 |
+| R5 | 无条件/动作恢复层（快照、所有权、仲裁） | 设计缺口 | P0/P2 路线图项；音频等「可逆动作」落地前必须先建 |
+| R6 | 试运行动作链摘要未在 UI 呈现 | 低 | 下一轮候选（纯 UI 补解析） |
+| R7 | docs/TEST_REPORT.md、BUILD.md 仍写「45 个测试」；PERF_REPORT 为旧架构模板 | 低 | 本轮更新 TEST_REPORT/BUILD 计数；PERF 重测列入待办 |
+| R8 | 计划任务启动项枚举未实现（分类占位存在） | 低 | DEPLOY.md 已注明「暂不支持」 |
+
+## 3. 已消除的历史风险（留档）
+
+- 设备防抖窗口反向事件被吞导致规则卡 Active → `EventDispatcher` 键含事件形态（已修，见 `EventDispatcher.cpp:33-39` 注释）。
+- UI 同步 IPC 冻结（无超时阻塞读）→ 5s 超时 + 快照缓存（`IpcLauncherService.cs` 注释含实测数据）。
+- WM_DEVICECHANGE 未转发导致规则永不触发 → `DaemonMain.cpp:350-356`（已修）。
+- 协调器热重载清空需求声明导致断开误关 → `RuleEngine.cpp:81-92`（已修）。
+
+## 4. 测试基线
+
+- C++ 单元测试 136 项（`build-vs\Release\PlugOrbitTests.exe` 本机 136/136 PASS）。
+- `check_l10n.py`：1239 键对称、en-US 无 CJK、源码字符串全覆盖。
+- `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
+- 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。

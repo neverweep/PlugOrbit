@@ -60,6 +60,7 @@ set(HL_PROCESS
     src/process/ProcessTerminator.cpp
     src/process/ProcessManager.cpp
     src/process/ProcessCoordinator.cpp
+    src/process/CommandRunner.cpp
 )
 set(HL_STARTUP
     src/startup/StartupManager.cpp
@@ -209,6 +210,7 @@ if(HL_BUILD_TESTS)
         tests/MatchTests.cpp
         tests/LauncherTests.cpp
         tests/SourceFeatureTests.cpp
+        tests/CommandRunnerTests.cpp
         src/common/Utils.cpp
         src/config/ConfigManager.cpp
         src/config/ModelJson.cpp
@@ -223,6 +225,7 @@ if(HL_BUILD_TESTS)
         src/hardware/PnpMonitor.cpp
         src/process/ProcessLauncher.cpp
         src/process/ProcessDetector.cpp
+        src/process/CommandRunner.cpp
     )
     target_include_directories(PlugOrbitTests PRIVATE
         src src/common src/config src/engine src/hardware src/process tests)

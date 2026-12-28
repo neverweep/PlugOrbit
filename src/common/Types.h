@@ -480,6 +480,8 @@ struct ActionStep {
     bool serviceStart = true;           // RunService：true=启动 / false=停止
     std::wstring commandLine;           // RunCommand：命令行
     std::wstring workingDirectory;      // RunCommand：工作目录（可空）
+    bool waitCompletion = false;        // RunCommand：等待命令完成并读取退出码（缺省 false=旧即发即忘语义）
+    int timeoutMs = 30000;              // RunCommand：等待超时毫秒（0=不限时，仍可被退出取消；钳制 0..600000）
     bool askUser = false;               // 执行前询问
 };
 

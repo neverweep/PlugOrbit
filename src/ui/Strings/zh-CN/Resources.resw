@@ -3331,6 +3331,12 @@
   <data name="例如：shutdown /s /t 60" xml:space="preserve">
     <value>例如：shutdown /s /t 60</value>
   </data>
+  <data name="等待命令完成并记录退出码（超时或规则断开时终止整个进程树）" xml:space="preserve">
+    <value>等待命令完成并记录退出码（超时或规则断开时终止整个进程树）</value>
+  </data>
+  <data name="等待超时（毫秒，0 = 不限时；仅勾选等待时生效）" xml:space="preserve">
+    <value>等待超时（毫秒，0 = 不限时；仅勾选等待时生效）</value>
+  </data>
   <data name="操作" xml:space="preserve">
     <value>操作</value>
   </data>
@@ -3414,6 +3420,9 @@
   </data>
   <data name="等待时长请输入 0~600000 的整数毫秒。" xml:space="preserve">
     <value>等待时长请输入 0~600000 的整数毫秒。</value>
+  </data>
+  <data name="等待超时请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>等待超时请输入 0~600000 的整数毫秒。</value>
   </data>
   <data name="本规则尚未绑定任何程序，请先在「程序控制」页添加程序。" xml:space="preserve">
     <value>本规则尚未绑定任何程序，请先在「程序控制」页添加程序。</value>

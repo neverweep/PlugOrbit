@@ -3366,6 +3366,8 @@ public sealed partial class RuleEditorPage : Page
             ChkActionRuleAsk.IsChecked = false;
             TxtActionCommandLine.Text = "";
             TxtActionWorkDir.Text = "";
+            ChkActionCmdWait.IsChecked = false;
+            TxtActionCmdTimeout.Text = "30000";
             ChkActionCmdAsk.IsChecked = false;
         }
         else
@@ -3384,6 +3386,8 @@ public sealed partial class RuleEditorPage : Page
             ChkActionRuleAsk.IsChecked = step.AskUser;
             TxtActionCommandLine.Text = step.CommandLine;
             TxtActionWorkDir.Text = step.WorkingDirectory;
+            ChkActionCmdWait.IsChecked = step.WaitCompletion;
+            TxtActionCmdTimeout.Text = step.TimeoutMs.ToString();
             ChkActionCmdAsk.IsChecked = step.AskUser;
         }
         RefreshActionPanels();
@@ -3477,6 +3481,14 @@ public sealed partial class RuleEditorPage : Page
                     return false;
                 }
                 step.WorkingDirectory = TxtActionWorkDir.Text.Trim();
+                if (!int.TryParse(TxtActionCmdTimeout.Text.Trim(), out var cmdTimeoutMs)
+                    || cmdTimeoutMs < 0 || cmdTimeoutMs > 600000)
+                {
+                    error = "等待超时请输入 0~600000 的整数毫秒。";
+                    return false;
+                }
+                step.WaitCompletion = ChkActionCmdWait.IsChecked == true;
+                step.TimeoutMs = cmdTimeoutMs;
                 step.AskUser = ChkActionCmdAsk.IsChecked == true;
                 break;
         }

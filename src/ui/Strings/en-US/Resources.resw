@@ -3339,6 +3339,12 @@ Unsaved setting changes will be lost.</value>
   <data name="例如：shutdown /s /t 60" xml:space="preserve">
     <value>e.g. shutdown /s /t 60</value>
   </data>
+  <data name="等待命令完成并记录退出码（超时或规则断开时终止整个进程树）" xml:space="preserve">
+    <value>Wait for completion and record exit code (timeout or rule disconnect kills the whole process tree)</value>
+  </data>
+  <data name="等待超时（毫秒，0 = 不限时；仅勾选等待时生效）" xml:space="preserve">
+    <value>Wait timeout (ms, 0 = unlimited; only applies when waiting is enabled)</value>
+  </data>
   <data name="操作" xml:space="preserve">
     <value>Action</value>
   </data>
@@ -3422,6 +3428,9 @@ Unsaved setting changes will be lost.</value>
   </data>
   <data name="等待时长请输入 0~600000 的整数毫秒。" xml:space="preserve">
     <value>Enter a wait duration as an integer from 0 to 600000 ms.</value>
+  </data>
+  <data name="等待超时请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>Enter a wait timeout as an integer from 0 to 600000 ms.</value>
   </data>
   <data name="本规则尚未绑定任何程序，请先在「程序控制」页添加程序。" xml:space="preserve">
     <value>This rule has no app bound yet. Add one on the "App control" tab first.</value>

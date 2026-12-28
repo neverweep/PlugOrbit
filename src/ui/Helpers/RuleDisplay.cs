@@ -145,7 +145,17 @@ public static class RuleDisplay
             case Models.ActionStepKind.TriggerRule:
                 return "触发规则 " + (string.IsNullOrEmpty(s.TargetRuleId) ? "（未选择）" : s.TargetRuleId);
             case Models.ActionStepKind.RunCommand:
-                return "执行命令 " + (string.IsNullOrEmpty(s.CommandLine) ? "（空）" : s.CommandLine);
+            {
+                var cmd = string.IsNullOrEmpty(s.CommandLine) ? "（空）" : s.CommandLine;
+                if (L10n.IsEnglish)
+                {
+                    var suffix = s.WaitCompletion
+                        ? (s.TimeoutMs > 0 ? $" (wait, timeout {s.TimeoutMs} ms)" : " (wait)")
+                        : "";
+                    return "Run command " + cmd + suffix;
+                }
+                return "执行命令 " + cmd;
+            }
             default:
                 return "动作";
         }

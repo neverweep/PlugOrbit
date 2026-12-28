@@ -999,6 +999,8 @@ public sealed class IpcLauncherService : ILauncherService
             ServiceStart = !j.TryGetProperty("service_start", out var ss) || ss.ValueKind != System.Text.Json.JsonValueKind.False,
             CommandLine = j.TryGetProperty("command_line", out var cl) ? cl.GetString() ?? "" : "",
             WorkingDirectory = j.TryGetProperty("working_directory", out var wd) ? wd.GetString() ?? "" : "",
+            WaitCompletion = j.TryGetProperty("wait_completion", out var wc) && wc.ValueKind == System.Text.Json.JsonValueKind.True,
+            TimeoutMs = NonnegInt(j, "timeout_ms", 30000),
             AskUser = j.TryGetProperty("ask_user", out var au) && au.ValueKind == System.Text.Json.JsonValueKind.True,
         };
         return step;
@@ -1022,6 +1024,8 @@ public sealed class IpcLauncherService : ILauncherService
         ["service_start"] = s.ServiceStart,
         ["command_line"] = s.CommandLine,
         ["working_directory"] = s.WorkingDirectory,
+        ["wait_completion"] = s.WaitCompletion,
+        ["timeout_ms"] = Math.Clamp(s.TimeoutMs, 0, 600000),
         ["ask_user"] = s.AskUser,
     };
 

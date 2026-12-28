@@ -485,6 +485,8 @@ Json ruleToJson(const RuleConfig& r) {
         sj["service_start"] = step.serviceStart;
         sj["command_line"] = utils::WideToUtf8(step.commandLine);
         sj["working_directory"] = utils::WideToUtf8(step.workingDirectory);
+        sj["wait_completion"] = step.waitCompletion;
+        sj["timeout_ms"] = std::max(0, std::min(600000, step.timeoutMs));
         sj["ask_user"] = step.askUser;
         steps.push_back(sj);
     }
@@ -615,6 +617,9 @@ bool ruleFromJson(const Json& rj, RuleConfig& r, std::wstring& err) {
             step.serviceStart = sj["service_start"].asBool(true);
             step.commandLine = utils::Utf8ToWide(sj["command_line"].asString());
             step.workingDirectory = utils::Utf8ToWide(sj["working_directory"].asString());
+            // 旧配置缺字段 → wait=false（与历史即发即忘语义一致），timeout 用默认 30s。
+            step.waitCompletion = sj["wait_completion"].asBool(false);
+            step.timeoutMs = std::max(0, std::min(600000, sj["timeout_ms"].asInt(30000)));
             step.askUser = sj["ask_user"].asBool(false);
             r.actionSteps.push_back(step);
         }

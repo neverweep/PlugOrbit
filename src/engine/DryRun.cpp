@@ -117,7 +117,13 @@ std::wstring ActionStepLine(const ActionStep& s, const RuleConfig& rule) {
         return L"Trigger rule " + (s.targetRuleId.empty() ? L"<not set>" : s.targetRuleId);
     case ActionStepKind::RunCommand:
         return L"Run command: " + (s.commandLine.empty() ? L"<empty>" : s.commandLine) +
-               (s.workingDirectory.empty() ? L"" : L" (in " + s.workingDirectory + L")");
+               (s.workingDirectory.empty() ? L"" : L" (in " + s.workingDirectory + L")") +
+               // v6：等待/超时语义标注（试运行只读预览，与执行行为一致）
+               (s.waitCompletion
+                    ? (L" (wait completion" +
+                       (s.timeoutMs > 0 ? L", timeout " + std::to_wstring(s.timeoutMs) + L" ms" : L"") +
+                       L")")
+                    : L" (fire and forget)");
     }
     return L"Unknown step";
 }

@@ -12,6 +12,7 @@
 #include "ProcessTerminator.h"
 #include "ProcessManager.h"
 #include "ProcessCoordinator.h"
+#include "CommandRunner.h"   // RunCommand 执行内核：System32 cmd + 等待/退出码/超时/取消
 #include "ServiceManager.h"
 #include "UserPrompt.h"   // 「执行前询问」：确认框经独立 Prompt.exe 弹出
 #include "Utils.h"
@@ -775,28 +776,52 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
                     break;
                 }
             }
-            // 经 cmd.exe /c 执行：命令行原样传给 cmd（与「运行」对话框语义一致）。
-            std::wstring cmdLine = L"cmd.exe /c " + step.commandLine;
-            std::vector<wchar_t> cmdBuf(cmdLine.begin(), cmdLine.end());
-            cmdBuf.push_back(L'\0');
-            STARTUPINFOW si{};
-            si.cb = sizeof(si);
-            si.dwFlags = STARTF_USESHOWWINDOW;
-            si.wShowWindow = SW_HIDE;
-            PROCESS_INFORMATION pi{};
-            const std::wstring cwd = step.workingDirectory;
-            const BOOL ok = ::CreateProcessW(nullptr, cmdBuf.data(), nullptr, nullptr, FALSE,
-                                             0, nullptr, cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
-            if (!ok) {
-                const DWORD e = ::GetLastError();
+            // 命令执行器（CommandRunner）：
+            //   cmd.exe 取自 System32（不经 PATH，消除劫持面）+ CREATE_NO_WINDOW；
+            //   waitCompletion=true 时等待退出并读取退出码，超时经 Job Object 终止
+            //   整个进程树；daemon 退出（cancelEvent）同样中止等待并杀树。
+            //   waitCompletion=false 保持旧「即发即忘」语义（兼容既有规则）。
+            // 命令语义与「运行」对话框一致：重定向 / && / 环境变量展开均可用；
+            // 可选的执行前确认由 askUser 承担，不做白名单（命令行来自用户配置）。
+            CommandOptions cmd;
+            cmd.commandLine = step.commandLine;
+            cmd.workingDirectory = step.workingDirectory;
+            cmd.wait = step.waitCompletion;
+            cmd.timeoutMs = static_cast<DWORD>(std::max(0, std::min(600000, step.timeoutMs)));
+            cmd.cancelEvent = actionCancelEvent();
+            const CommandResult cr = CommandRunner::run(cmd);
+            if (!cr.started) {
                 const std::wstring detail = L"Run command failed (CreateProcess error " +
-                                            std::to_wstring(e) + L"): " + step.commandLine;
+                                            std::to_wstring(cr.osError) + L"): " + step.commandLine;
                 HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
                 StateManager::instance().setResult(entry->config.id, false, detail);
                 break;
             }
-            ::CloseHandle(pi.hThread);
-            ::CloseHandle(pi.hProcess);
+            if (cr.completed) {
+                const std::wstring detail = L"Run command: " + step.commandLine +
+                                            L" (exit " + std::to_wstring(cr.exitCode) + L")";
+                if (cr.exitCode == 0) {
+                    HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain", detail);
+                } else {
+                    HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
+                    StateManager::instance().setResult(entry->config.id, false, detail);
+                }
+                break;
+            }
+            if (cr.timedOut) {
+                const std::wstring detail = L"Run command timed out after " +
+                                            std::to_wstring(cmd.timeoutMs) + L" ms (process tree killed): " +
+                                            step.commandLine;
+                HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
+                StateManager::instance().setResult(entry->config.id, false, detail);
+                break;
+            }
+            if (cr.cancelled) {
+                HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain",
+                       L"Run command cancelled (daemon shutting down): " + step.commandLine);
+                break;
+            }
+            // !wait 路径：与旧版一致，只记录已启动
             HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain",
                    L"Run command: " + step.commandLine);
             break;

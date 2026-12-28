@@ -365,6 +365,10 @@ public class ActionStep
     // RunCommand：命令行与工作目录
     public string CommandLine { get; set; } = "";
     public string WorkingDirectory { get; set; } = "";
+    // RunCommand：等待命令完成并读取退出码（缺省 false = 旧「即发即忘」语义）；
+    // 超时毫秒（0 = 不限时，仍可被应用退出取消；上限 600000，缺省 30000）。
+    public bool WaitCompletion { get; set; }
+    public int TimeoutMs { get; set; } = 30000;
     public bool AskUser { get; set; }
 }
 

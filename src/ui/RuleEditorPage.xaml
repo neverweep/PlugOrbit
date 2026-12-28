@@ -1464,6 +1464,11 @@
                                                 <TextBlock Text="工作目录（可留空，默认沿用程序目录）" Style="{StaticResource HlFieldLabel}" />
                                                 <TextBox x:Name="TxtActionWorkDir" Style="{StaticResource HlTextBox}" />
                                             </StackPanel>
+                                            <CheckBox x:Name="ChkActionCmdWait" Content="等待命令完成并记录退出码（超时或规则断开时终止整个进程树）" />
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="等待超时（毫秒，0 = 不限时；仅勾选等待时生效）" Style="{StaticResource HlFieldLabel}" />
+                                                <TextBox x:Name="TxtActionCmdTimeout" Style="{StaticResource HlTextBox}" PlaceholderText="30000" />
+                                            </StackPanel>
                                             <CheckBox x:Name="ChkActionCmdAsk" Content="执行前向用户询问确认" />
                                         </StackPanel>
                                     </StackPanel>

@@ -637,6 +637,8 @@ public sealed partial class RulePage : Page
         ServiceStart = s.ServiceStart,
         CommandLine = s.CommandLine,
         WorkingDirectory = s.WorkingDirectory,
+        WaitCompletion = s.WaitCompletion,
+        TimeoutMs = s.TimeoutMs,
         AskUser = s.AskUser,
     };
 
