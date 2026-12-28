@@ -149,6 +149,9 @@ public class DemoLauncherService : ILauncherService
         }
     }
 
+    /// <summary>演示模式无 daemon 执行历史，返回空列表（页签显示空态）。</summary>
+    public IReadOnlyList<ExecutionHistoryEntry> GetExecutionHistory(int count) => Array.Empty<ExecutionHistoryEntry>();
+
     public Settings GetSettings() => _settings;
 
     public void SaveSettings(Settings settings)

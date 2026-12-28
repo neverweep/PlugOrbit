@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  日志页：事件日志流
+  日志页：事件日志流 + 执行历史
   ==================================================================
   层级：标题区（标题 + 副标题）
+        → 页签（SelectorBar：事件日志 / 执行历史）
         → 工具卡（筛选：等级 + 搜索 / 计数 / 操作：导出 · 清空 + 过滤条件条）
-        → 列表卡（固定表头：时间 / 内容 / 结果 + 行模板 + 空态）
+        → 列表卡（固定表头 + 行模板 + 空态）
+  两个视图共用同一张工具卡与列表卡骨架，切换页签时换数据源与列。
 -->
 <Page
     x:Class="PlugOrbit.LogPage"
@@ -21,6 +23,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -30,8 +33,15 @@
             <TextBlock Text="硬件事件与规则执行记录" Style="{StaticResource HlPageSubtitle}" />
         </StackPanel>
 
+        <!-- 页签：事件日志 / 执行历史 -->
+        <SelectorBar Grid.Row="1" x:Name="ViewBar" Margin="0,24,0,0"
+                     SelectionChanged="ViewBar_SelectionChanged">
+            <SelectorBarItem x:Name="TabLogs" Text="事件日志" IsSelected="True" />
+            <SelectorBarItem x:Name="TabHistory" Text="执行历史" />
+        </SelectorBar>
+
         <!-- 工具卡：筛选（等级 + 搜索，占满剩余宽度）｜计数｜操作（导出 / 清空） -->
-        <Border Grid.Row="1" Style="{StaticResource HlCardCompact}" Margin="0,24,0,0">
+        <Border Grid.Row="2" Style="{StaticResource HlCardCompact}" Margin="0,16,0,0">
             <StackPanel Spacing="10">
                 <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
@@ -41,6 +51,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+                    <!-- 事件日志页签：等级筛选；执行历史页签隐藏（历史记录只有成败两态，用搜索即可） -->
                     <ComboBox x:Name="CmbFilter" Grid.Column="0" SelectionChanged="CmbFilter_SelectionChanged"
                               loc:Localize.Tip="Tip.Log.FilterLevel|按日志等级筛选（全部 / 错误 / 警告 / 信息）"
                               SelectedIndex="0" Style="{StaticResource HlComboBox}" MinWidth="120">
@@ -48,6 +59,15 @@
                         <ComboBoxItem Content="错误" />
                         <ComboBoxItem Content="警告" />
                         <ComboBoxItem Content="信息" />
+                    </ComboBox>
+                    <!-- 执行历史页签：成败筛选（全部 / 成功 / 失败） -->
+                    <ComboBox x:Name="CmbHistFilter" Grid.Column="0" SelectionChanged="CmbHistFilter_SelectionChanged"
+                              loc:Localize.Tip="Tip.Log.HistFilter|按执行结果筛选（全部 / 成功 / 失败）"
+                              SelectedIndex="0" Style="{StaticResource HlComboBox}" MinWidth="120"
+                              Visibility="Collapsed">
+                        <ComboBoxItem Content="全部" />
+                        <ComboBoxItem Content="成功" />
+                        <ComboBoxItem Content="失败" />
                     </ComboBox>
                     <TextBox x:Name="TxtSearch" Grid.Column="1" PlaceholderText="搜索事件、设备或结果"
                              loc:Localize.Tip="Tip.Log.Search|按事件内容、设备名、规则名或结果关键字筛选"
@@ -76,8 +96,8 @@
             </StackPanel>
         </Border>
 
-        <!-- 日志列表卡：固定表头（色点 / 时间 / 内容 / 结果）+ 列表；空态叠加在列表区域居中 -->
-        <Border Grid.Row="2" Style="{StaticResource HlCard}" Padding="0" Margin="0,24,0,0">
+        <!-- 列表卡：固定表头 + 列表；两个视图共用骨架，切换时换列头与行模板 -->
+        <Border Grid.Row="3" Style="{StaticResource HlCard}" Padding="0" Margin="0,16,0,0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -100,6 +120,7 @@
                                VerticalAlignment="Center" />
                 </Grid>
 
+                <!-- 事件日志列表 -->
                 <ListView Grid.Row="1" x:Name="LogList" SelectionMode="None"
                           ContextRequested="LogList_ContextRequested"
                           Padding="0,0,0,8"
@@ -164,6 +185,69 @@
                     </ListView.ItemTemplate>
                 </ListView>
 
+                <!-- 执行历史列表：时间 / 规则 + 形态动作 / 成败 -->
+                <ListView Grid.Row="1" x:Name="HistoryList" SelectionMode="None"
+                          Visibility="Collapsed"
+                          ContextRequested="HistoryList_ContextRequested"
+                          Padding="0,0,0,8"
+                          ScrollViewer.VerticalScrollBarVisibility="Visible"
+                          ScrollViewer.VerticalScrollMode="Enabled"
+                          ScrollViewer.IsVerticalRailEnabled="True"
+                          ScrollViewer.HorizontalScrollMode="Disabled"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="MinHeight" Value="0" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="helpers:HistoryRowViewModel">
+                            <Grid RowSpacing="0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Padding="16,8" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="170" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- 成败色点：成功绿 / 失败红，与规则页状态点同语义 -->
+                                    <Ellipse Grid.Column="0" Fill="{x:Bind ResultBrush}" Width="9" Height="9"
+                                             VerticalAlignment="Center" />
+
+                                    <!-- 时间 -->
+                                    <TextBlock Grid.Column="1" Text="{x:Bind TimeText}" Style="{StaticResource HlCaption}"
+                                               VerticalAlignment="Center" />
+
+                                    <!-- 内容：规则名（主行）+ 形态 · 动作 · 详情（副行） -->
+                                    <Grid Grid.Column="2" ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Spacing="2">
+                                            <TextBlock Text="{x:Bind RuleText}" Style="{StaticResource HlTableText}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{x:Bind SubText}" Style="{StaticResource HlCaption}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{x:Bind ResultText}"
+                                                   Style="{StaticResource HlCaption}"
+                                                   Foreground="{x:Bind ResultBrush}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Grid>
+                                <Rectangle Grid.Row="1" Style="{StaticResource HlDivider}" Margin="16,0,16,0" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <!-- 空态：两个列表共用，切换页签时由 code-behind 决定挂在哪个列表上 -->
                 <TextBlock Grid.Row="1" x:Name="TxtNoLog" Text="没有符合条件的日志记录"
                            Style="{StaticResource HlCaption}" HorizontalAlignment="Center"
                            VerticalAlignment="Center" Visibility="Collapsed"

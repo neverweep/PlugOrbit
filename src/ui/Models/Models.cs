@@ -593,3 +593,18 @@ public class LogEntry
     public string Action { get; set; } = "";
     public string Result { get; set; } = "";
 }
+
+/// <summary>
+/// 结构化执行历史记录（daemon ExecutionHistory 模块，history.get 返回）。
+/// 与 LogEntry（人读文本日志）互补：字段固定、机器可读，供日志页「执行历史」页签展示与导出。
+/// </summary>
+public class ExecutionHistoryEntry
+{
+    public DateTime Time { get; set; }
+    public string RuleId { get; set; } = "";
+    public string RuleName { get; set; } = "";
+    public string EventKind { get; set; } = "";
+    public string Action { get; set; } = "";
+    public bool Success { get; set; }
+    public string Detail { get; set; } = "";
+}

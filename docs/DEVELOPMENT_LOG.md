@@ -110,3 +110,58 @@
 
 - 执行历史的 UI 页签与导出（日志页加「执行历史」）→ 下一轮（IPC 已就绪，纯 UI 工作）。
 - 执行历史的导出按钮（JSONL → 用户选路径另存）随 UI 页签一起做。
+
+## 第 3 轮：执行历史 UI 页签 + 实机验证修复（2026-12-28）
+
+### 用户价值与场景
+
+第 2 轮执行历史只有 daemon 底座（JSONL 落盘 + IPC），用户看不到。本轮补全 UI：日志页新增「执行历史」页签，规则触发与动作成败可视化（成败着色、按结果筛选、关键字搜索、右键过滤/复制、JSONL 导出），与事件日志互补——事件日志回答「发生了什么」，执行历史回答「规则做了什么、做成了没有」。
+
+### 源码现状证据（实机验证发现的两个产品缺口）
+
+- `RuleEngine.cpp:1005-1032`：`evaluateRule(id, manual=true)` 手动测试路径走了 `beginExecute` + 动作线程，但**没调 `recordTrigger`**——UI「测试此规则」真实执行了动作，触发计数与执行历史却无记录。
+- `StateManager::setResult(ruleId, success, message)` 三参签名：14 个调用点旁的 HL_LOG 都带动作名（Launch app/Action chain/Service action），但 ExecutionRecord 的 `action` 字段没拿到——实机探针查回的记录 `action` 全为空串。
+
+### 设计要点
+
+- **双视图共用骨架**：`LogPage.xaml` 用 WinAppSDK 1.8 的 `SelectorBar`（TabLogs/TabHistory 两个 `SelectorBarItem`），工具卡与列表卡共用，切页签换筛选控件（等级筛选 ↔ 成败筛选）与列表（LogList ↔ HistoryList）；「清空日志」仅事件日志页签可见（执行历史由保留天数自动清理）。切页签时清空右键快捷过滤（设备过滤对历史无意义）。
+- **`HistoryRowViewModel`**（DeviceDisplay.cs）：主行规则名（空时回退 Id→「未知规则」）、副行 `event_kind · action · detail`（空段跳过、action==eventKind 去重）、成败固定色（成功 #66BB6A/失败 #EF5350，同 LogRowViewModel 的固定色策略不用 Converter）。
+- **IPC**：`ILauncherService` 增 `GetExecutionHistory(int)`；`IpcLauncherService` 发 `history.get`（count=500 拉满环形缓冲），解析 7 字段后反转（daemon 旧→新 → UI 新→旧）；`DemoLauncherService` 返回空列表（演示模式无 daemon 历史）。
+- **导出**：SaveFileDialog 双格式——`.jsonl`（与 daemon 落盘同构，每行 7 字段 JSON，手写 EscJson 转义）与 `.txt`（人读文本，同日志导出风格）。
+- **修复 1（手动测试漏记）**：`evaluateRule` manual 分支 `beginExecute` 成功后补调 `recordTrigger(target)`，与自然触发同口径。
+- **修复 2（action 字段）**：`setResult` 增第四参 `action`（默认 `L""` 向后兼容），14 个调用点补齐动作名（Launch app ×2 / Action chain ×11 / Service action ×2）。
+- **resw 双语 +21 键**（1243 → 1264）：`Log.Hist.*` 11 键 + `Log.Tab` 需求 2 键（XAML 中文原文键「事件日志/执行历史」）+ Tip 1 键 + 中文原文 fallback 键 7 个；「全部/成功/失败」复用既有键。
+
+### 实施范围
+
+| 文件 | 变更 |
+| --- | --- |
+| src/ui/LogPage.xaml | SelectorBar 双页签 + HistoryList 模板 + CmbHistFilter |
+| src/ui/LogPage.xaml.cs | 双视图分支（RefreshLogs/RefreshHistory/双导出/双右键/EscJson） |
+| src/ui/Helpers/DeviceDisplay.cs | HistoryRowViewModel 新建 |
+| src/ui/Models/Models.cs | ExecutionHistoryEntry 新建 |
+| src/ui/Services/ILauncherService.cs | GetExecutionHistory 接口 |
+| src/ui/Services/IpcLauncherService.cs | history.get 请求与解析 |
+| src/ui/Services/DemoLauncherService.cs | 空实现 |
+| src/engine/StateManager.h/.cpp | setResult +action 参数 |
+| src/engine/RuleEngine.cpp | manual 分支补 recordTrigger + 14 调用点补动作名 |
+| resw ×2 | +21 键（1264 对称） |
+
+### 验证结果（实机数据）
+
+- **单元测试：149 passed / 0 failed**（VS 2026 工具链实跑 build-vs\Release\PlugOrbitTests.exe）。
+- **check_l10n：1264 键对称通过**。
+- **build-all.bat 全链路**：C++ + UI + L10n + 产物校验 + Smoke-Build **9/9**。
+- **IPC 实机探针**（命名管道 ctypes 直连 daemon）：
+  - `rule.test` 触发 rule_da9501c7 → `history.get` 返回 **9 条记录**：1 条 `rule.triggered`（Trigger count 1）+ 6 条 `Launch app/Started notepad (success)` + 2 条 `Action chain/Stop Spooler failed (success=false)`——**修复 1/2 实测生效**（修复前 0 条 triggered 且 action 全空）。
+  - JSONL 落盘 17 行（8 旧 + 9 新），逐行 7 字段完整，`rule_name` 反查 17/17 成功。
+- **UIA 实机探针**（verify-startup-policy-ui.py 框架扩展）：
+  - 导航日志页 → TabLogs/TabHistory（SelectorBarItem）在 UIA 树中名称正确。
+  - 选择「执行历史」→ HistoryList 渲染 **9 行**，主行规则名、副行 `action.result · Action chain · Stop Spooler failed: ...`、结果列「失败/成功」。
+  - 成败筛选选「失败」→ 9 行收敛为 **2 行**全为失败记录。
+- **双语资源静态断言**：17 个新键 zh/en 值逐一核对（英文界面重启后生效为既有行为）。
+
+### 遗留
+
+- 执行历史行右键「按此规则过滤」已实现；导出按钮 JSONL/文本双格式已实现，尚未在实机点击验证（SaveFileDialog 交互）。
+- 执行历史暂无 daemon 主动推送（log.created 同类机制），页签数据在进入时拉取；长时间驻留页签不自动刷新（与事件日志推送刷新不同，属有意取舍——历史只增不改，进入刷新足够）。

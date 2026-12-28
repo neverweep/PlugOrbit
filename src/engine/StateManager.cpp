@@ -25,7 +25,8 @@ void StateManager::setStatus(const std::wstring& ruleId, RuleStatus status) {
     states_[ruleId].status = status;
 }
 
-void StateManager::setResult(const std::wstring& ruleId, bool success, const std::wstring& message) {
+void StateManager::setResult(const std::wstring& ruleId, bool success, const std::wstring& message,
+                             const std::wstring& action) {
     {
         std::lock_guard<std::mutex> lk(mu_);
         auto& s = states_[ruleId];
@@ -41,6 +42,7 @@ void StateManager::setResult(const std::wstring& ruleId, bool success, const std
     ExecutionRecord rec;
     rec.time = utils::Now();
     rec.ruleId = ruleId;
+    rec.action = action;
     rec.eventKind = L"action.result";
     rec.success = success;
     rec.detail = message;

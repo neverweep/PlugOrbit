@@ -78,6 +78,9 @@ public interface ILauncherService
     /// <summary>最近的日志，按时间倒序。count <= 0 表示全部。</summary>
     IReadOnlyList<LogEntry> GetRecentLogs(int count);
 
+    /// <summary>结构化执行历史（history.get），按时间倒序。count 上限为 daemon 内存环形容量（500）。</summary>
+    IReadOnlyList<ExecutionHistoryEntry> GetExecutionHistory(int count);
+
     Settings GetSettings();
 
     void SaveSettings(Settings settings);

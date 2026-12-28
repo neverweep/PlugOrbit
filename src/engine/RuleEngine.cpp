@@ -573,7 +573,7 @@ void RuleEngine::launchApplication(const RulePtr& entry, const ApplicationConfig
     LaunchResult result = ProcessLauncher::launch(app);
     if (!result.success) {
         HL_LOG(1, EventType::AppLaunchFailed, L"", entry->config.id, L"Launch app", result.error);
-        StateManager::instance().setResult(entry->config.id, false, result.error);
+        StateManager::instance().setResult(entry->config.id, false, result.error, L"Launch app");
         entry->machine->markError();
         return;
     }
@@ -589,7 +589,7 @@ void RuleEngine::launchApplication(const RulePtr& entry, const ApplicationConfig
 
     HL_LOG(2, EventType::AppLaunched, L"", entry->config.id, L"Launch app",
            app.name + L" (PID " + std::to_wstring(result.pid) + L")");
-    StateManager::instance().setResult(entry->config.id, true, L"Started " + app.name);
+    StateManager::instance().setResult(entry->config.id, true, L"Started " + app.name, L"Launch app");
     // 新进程已启动：清空共享快照缓存，本规则后续条目需重新拍快照才能看到它
     if (procIdxCache) procIdxCache->reset();
 }
@@ -672,7 +672,7 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
                 const std::wstring detail = L"Action step: target application not found: " +
                                             (step.targetApplicationId.empty() ? L"<not set>" : step.targetApplicationId);
                 HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
-                StateManager::instance().setResult(entry->config.id, false, detail);
+                StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
                 break;
             }
             if (step.askUser) {
@@ -695,7 +695,7 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
             if (step.targetServiceName.empty()) {
                 const std::wstring detail = L"Action step: service name is empty";
                 HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
-                StateManager::instance().setResult(entry->config.id, false, detail);
+                StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
                 break;
             }
             if (step.askUser) {
@@ -720,7 +720,7 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
                 HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain", detail);
             } else {
                 HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
-                StateManager::instance().setResult(entry->config.id, false, detail);
+                StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
             }
             break;
         }
@@ -728,7 +728,7 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
             if (step.targetRuleId.empty()) {
                 const std::wstring detail = L"Action step: target rule id is empty";
                 HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
-                StateManager::instance().setResult(entry->config.id, false, detail);
+                StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
                 break;
             }
             if (step.askUser) {
@@ -754,14 +754,14 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
                 if (cycle) {
                     const std::wstring detail = L"Action step: trigger cycle detected, skipped: " + step.targetRuleId;
                     HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
-                    StateManager::instance().setResult(entry->config.id, false, detail);
+                    StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
                     break;
                 }
                 if (chain.size() > kMaxChainDepth) {
                     const std::wstring detail = L"Action step: trigger chain depth limit reached (" +
                                                 std::to_wstring(kMaxChainDepth) + L")";
                     HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
-                    StateManager::instance().setResult(entry->config.id, false, detail);
+                    StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
                     break;
                 }
                 HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain",
@@ -774,7 +774,7 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
             if (step.commandLine.empty()) {
                 const std::wstring detail = L"Action step: command line is empty";
                 HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
-                StateManager::instance().setResult(entry->config.id, false, detail);
+                StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
                 break;
             }
             if (step.askUser) {
@@ -807,7 +807,7 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
                 const std::wstring detail = L"Run command failed (CreateProcess error " +
                                             std::to_wstring(cr.osError) + L"): " + step.commandLine;
                 HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
-                StateManager::instance().setResult(entry->config.id, false, detail);
+                StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
                 break;
             }
             if (cr.completed) {
@@ -817,7 +817,7 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
                     HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain", detail);
                 } else {
                     HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
-                    StateManager::instance().setResult(entry->config.id, false, detail);
+                    StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
                 }
                 break;
             }
@@ -826,7 +826,7 @@ void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
                                             std::to_wstring(cmd.timeoutMs) + L" ms (process tree killed): " +
                                             step.commandLine;
                 HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
-                StateManager::instance().setResult(entry->config.id, false, detail);
+                StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
                 break;
             }
             if (cr.cancelled) {
@@ -888,11 +888,11 @@ void RuleEngine::executeServiceActions(const RulePtr& entry, bool onConnect) {
             std::wstring detail = actionText + (outcomes[i].usedElevation ? L" (elevated)" : L"")
                                 + L": " + outcomes[i].detail;
             HL_LOG(2, EventType::Info, L"", entry->config.id, L"Service action", detail);
-            StateManager::instance().setResult(entry->config.id, true, detail);
+            StateManager::instance().setResult(entry->config.id, true, detail, L"Service action");
         } else {
             std::wstring detail = actionText + L" failed: " + outcomes[i].detail;
             HL_LOG(1, EventType::Error, L"", entry->config.id, L"Service action", detail);
-            StateManager::instance().setResult(entry->config.id, false, detail);
+            StateManager::instance().setResult(entry->config.id, false, detail, L"Service action");
         }
     }
 }
@@ -1010,6 +1010,9 @@ void RuleEngine::evaluateRule(const std::wstring& ruleId, bool manual) {
         target->machine->beginDelay();
         target->machine->setDelayToken(1);
         if (target->machine->beginExecute(1)) {
+            // 手动测试与自然触发同口径登记（触发计数 + rule.triggered 历史记录）：
+            // 动作真实执行了，缺记录会让执行历史看不到这次执行的入口。
+            recordTrigger(target);
             // 手动测试在 IPC 会话线程上同步执行：此前会阻塞整个会话（含确认框最长 60s），
             // 且期间同一客户端的所有其它请求全部排队。改为投递到动作线程，立即返回。
             // 注意：releaseNeed 与 markUnmatched 必须跟 execute 放在同一个动作里，

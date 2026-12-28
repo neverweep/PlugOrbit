@@ -319,6 +319,39 @@
   <data name="Log.FilterRule" xml:space="preserve">
     <value>规则：{0}</value>
   </data>
+  <data name="Log.Hist.CountFmt" xml:space="preserve">
+    <value>共 {0} 条执行记录</value>
+  </data>
+  <data name="Log.Hist.CopyLine" xml:space="preserve">
+    <value>复制此条记录</value>
+  </data>
+  <data name="Log.Hist.ExportEmpty" xml:space="preserve">
+    <value>当前没有可导出的执行记录</value>
+  </data>
+  <data name="Log.Hist.ExportFail" xml:space="preserve">
+    <value>导出失败：</value>
+  </data>
+  <data name="Log.Hist.ExportHeader" xml:space="preserve">
+    <value>PlugOrbit 执行历史导出　{0}　共 {1} 条</value>
+  </data>
+  <data name="Log.Hist.Fail" xml:space="preserve">
+    <value>失败</value>
+  </data>
+  <data name="Log.Hist.JsonlFile" xml:space="preserve">
+    <value>JSON 行文件</value>
+  </data>
+  <data name="Log.Hist.NoMatch" xml:space="preserve">
+    <value>暂无匹配的执行记录</value>
+  </data>
+  <data name="Log.Hist.ReadFail" xml:space="preserve">
+    <value>执行历史暂时无法读取：</value>
+  </data>
+  <data name="Log.Hist.Success" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="Log.Hist.UnknownRule" xml:space="preserve">
+    <value>未知规则</value>
+  </data>
   <data name="Log.Level.Debug" xml:space="preserve">
     <value>调试</value>
   </data>
@@ -706,6 +739,15 @@
   <data name="Tip.Log.FilterLevel" xml:space="preserve">
     <value>按日志等级筛选（全部 / 错误 / 警告 / 信息）</value>
   </data>
+  <data name="Tip.Log.HistFilter" xml:space="preserve">
+    <value>按执行结果筛选（全部 / 成功 / 失败）</value>
+  </data>
+  <data name="事件日志" xml:space="preserve">
+    <value>事件日志</value>
+  </data>
+  <data name="执行历史" xml:space="preserve">
+    <value>执行历史</value>
+  </data>
   <data name="Tip.Log.Search" xml:space="preserve">
     <value>按事件内容、设备名、规则名或结果关键字筛选</value>
   </data>
@@ -1062,6 +1104,27 @@
   </data>
   <data name="全选" xml:space="preserve">
     <value>全选</value>
+  </data>
+  <data name="JSON 行文件" xml:space="preserve">
+    <value>JSON 行文件</value>
+  </data>
+  <data name="共 {0} 条执行记录" xml:space="preserve">
+    <value>共 {0} 条执行记录</value>
+  </data>
+  <data name="复制此条记录" xml:space="preserve">
+    <value>复制此条记录</value>
+  </data>
+  <data name="当前没有可导出的执行记录" xml:space="preserve">
+    <value>当前没有可导出的执行记录</value>
+  </data>
+  <data name="执行历史暂时无法读取：" xml:space="preserve">
+    <value>执行历史暂时无法读取：</value>
+  </data>
+  <data name="暂无匹配的执行记录" xml:space="preserve">
+    <value>暂无匹配的执行记录</value>
+  </data>
+  <data name="未知规则" xml:space="preserve">
+    <value>未知规则</value>
   </data>
   <data name="全部" xml:space="preserve">
     <value>全部</value>

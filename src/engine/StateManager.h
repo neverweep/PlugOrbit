@@ -22,7 +22,10 @@ public:
     RuleRuntimeState state(const std::wstring& ruleId) const;
     void update(const std::wstring& ruleId, const RuleRuntimeState& state);
     void setStatus(const std::wstring& ruleId, RuleStatus status);
-    void setResult(const std::wstring& ruleId, bool success, const std::wstring& message);
+    /// <summary>动作结果汇聚点。action 为动作名（如 "Launch app"/"Action chain"/"Service"），
+    /// 写入执行历史记录；message 为结果详情。</summary>
+    void setResult(const std::wstring& ruleId, bool success, const std::wstring& message,
+                   const std::wstring& action = L"");
     void clear();
 
     bool monitoringPaused() const { return paused_; }

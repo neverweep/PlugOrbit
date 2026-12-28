@@ -1739,6 +1739,33 @@ public sealed class IpcLauncherService : ILauncherService
     }
 
     /// <summary>
+    /// 读取结构化执行历史（history.get，只读查询）。
+    /// 与 GetRecentLogs 不同：执行历史没有 daemon 主动推送，UI 每次进入页签
+    /// 或切换过滤时主动拉一次即可，不做缓存合并。
+    /// </summary>
+    public IReadOnlyList<ExecutionHistoryEntry> GetExecutionHistory(int count)
+    {
+        var resp = Request("history.get", Payload(o => o["count"] = count));
+        var list = new List<ExecutionHistoryEntry>();
+        foreach (var r in resp.GetProperty("payload").GetProperty("records").EnumerateArray())
+        {
+            list.Add(new ExecutionHistoryEntry
+            {
+                Time = FromUnixMs(r.GetProperty("time_ms").GetDouble()),
+                RuleId = r.GetProperty("rule_id").GetString() ?? "",
+                RuleName = r.GetProperty("rule_name").GetString() ?? "",
+                EventKind = r.GetProperty("event_kind").GetString() ?? "",
+                Action = r.GetProperty("action").GetString() ?? "",
+                Success = r.GetProperty("success").GetBoolean(),
+                Detail = r.GetProperty("detail").GetString() ?? "",
+            });
+        }
+        // daemon 返回旧→新；UI 与日志页语义一致（新→旧），反转展示
+        list.Reverse();
+        return list;
+    }
+
+    /// <summary>
     /// 读取设置：缓存优先。
     /// 日志页每次刷新都要读 LogRetentionDays，而原实现每次都发 settings.get ——
     /// 每来一条日志就多一次阻塞请求。设置只在用户保存时变，写后更新缓存即可。

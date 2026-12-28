@@ -323,6 +323,39 @@ Unsaved setting changes will be lost.</value>
   <data name="Log.FilterRule" xml:space="preserve">
     <value>Rule: {0}</value>
   </data>
+  <data name="Log.Hist.CountFmt" xml:space="preserve">
+    <value>{0} execution records</value>
+  </data>
+  <data name="Log.Hist.CopyLine" xml:space="preserve">
+    <value>Copy this record</value>
+  </data>
+  <data name="Log.Hist.ExportEmpty" xml:space="preserve">
+    <value>No execution records to export</value>
+  </data>
+  <data name="Log.Hist.ExportFail" xml:space="preserve">
+    <value>Export failed: </value>
+  </data>
+  <data name="Log.Hist.ExportHeader" xml:space="preserve">
+    <value>PlugOrbit execution history export　{0}　{1} records</value>
+  </data>
+  <data name="Log.Hist.Fail" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Log.Hist.JsonlFile" xml:space="preserve">
+    <value>JSON Lines file</value>
+  </data>
+  <data name="Log.Hist.NoMatch" xml:space="preserve">
+    <value>No matching execution records</value>
+  </data>
+  <data name="Log.Hist.ReadFail" xml:space="preserve">
+    <value>Execution history temporarily unavailable: </value>
+  </data>
+  <data name="Log.Hist.Success" xml:space="preserve">
+    <value>Success</value>
+  </data>
+  <data name="Log.Hist.UnknownRule" xml:space="preserve">
+    <value>Unknown rule</value>
+  </data>
   <data name="Log.Level.Debug" xml:space="preserve">
     <value>Debug</value>
   </data>
@@ -710,6 +743,15 @@ Unsaved setting changes will be lost.</value>
   <data name="Tip.Log.FilterLevel" xml:space="preserve">
     <value>Filter by log level (all / error / warning / info)</value>
   </data>
+  <data name="Tip.Log.HistFilter" xml:space="preserve">
+    <value>Filter by execution result (all / success / failure)</value>
+  </data>
+  <data name="事件日志" xml:space="preserve">
+    <value>Event log</value>
+  </data>
+  <data name="执行历史" xml:space="preserve">
+    <value>Execution history</value>
+  </data>
   <data name="Tip.Log.Search" xml:space="preserve">
     <value>Filter by event text, device name, rule name or result</value>
   </data>
@@ -1066,6 +1108,27 @@ Unsaved setting changes will be lost.</value>
   </data>
   <data name="全选" xml:space="preserve">
     <value>Select all</value>
+  </data>
+  <data name="JSON 行文件" xml:space="preserve">
+    <value>JSON Lines file</value>
+  </data>
+  <data name="共 {0} 条执行记录" xml:space="preserve">
+    <value>{0} execution records</value>
+  </data>
+  <data name="复制此条记录" xml:space="preserve">
+    <value>Copy this record</value>
+  </data>
+  <data name="当前没有可导出的执行记录" xml:space="preserve">
+    <value>No execution records to export</value>
+  </data>
+  <data name="执行历史暂时无法读取：" xml:space="preserve">
+    <value>Execution history temporarily unavailable: </value>
+  </data>
+  <data name="暂无匹配的执行记录" xml:space="preserve">
+    <value>No matching execution records</value>
+  </data>
+  <data name="未知规则" xml:space="preserve">
+    <value>Unknown rule</value>
   </data>
   <data name="全部" xml:space="preserve">
     <value>All</value>

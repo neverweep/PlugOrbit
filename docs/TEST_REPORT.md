@@ -30,6 +30,19 @@
 
 **合计 149 / 149 通过（基线 136 + 第 1 轮 10 + 第 2 轮 3，2026-12-28 build.bat 实跑）。**
 
+## 第 3 轮实机验收（2026-12-28，执行历史 UI）
+
+| 验证项 | 内容 | 结果 |
+| --- | --- | --- |
+| 单元测试回归 | VS 2026 工具链实跑 build-vs\Release\PlugOrbitTests.exe（StateManager/RuleEngine 改动后） | PASS 149/149 |
+| 语言资源校验 | check_l10n.py（+21 键 → 1264 对称） | PASS |
+| 全链路构建 | build-all.bat：C++ + UI + L10n + 产物校验 + 冒烟 | PASS 9/9 |
+| IPC 实机探针 | rule.test 触发 → history.get 返回 9 条（1 rule.triggered + 6 Launch app 成功 + 2 Action chain 失败）；手动测试路径补记与 action 字段修复实测生效 | PASS |
+| JSONL 落盘 | logs\execution-history-20261228.jsonl 17 行，逐行 7 字段完整，rule_name 反查 17/17 | PASS |
+| UI 页签渲染 | UIA 探针：SelectorBar 双页签在树、切「执行历史」后 HistoryList 9 行（主行规则名/副行形态·动作·详情/成败文字） | PASS |
+| 成败筛选 | 选「失败」后 9 行收敛为 2 行全失败记录 | PASS |
+| 双语资源 | 17 个新键 zh/en 值静态断言（英文重启后生效为既有行为） | PASS |
+
 ## 真机验收（已通过 10 / 10）
 
 | 场景 | 内容 | 结果 |

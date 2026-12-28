@@ -287,3 +287,64 @@ public class LogRowViewModel
         _ => EnumText.BrushFor("#9E9E9E"),
     };
 }
+
+/// <summary>
+/// 执行历史行（日志页「执行历史」页签）：规则名为主行，形态/动作/详情为副行，
+/// 成败决定色点与结果文字颜色。字段全部只读，构造时预计算差分键。
+/// </summary>
+public class HistoryRowViewModel
+{
+    public HistoryRowViewModel(ExecutionHistoryEntry e)
+    {
+        // 与 LogRowViewModel 同口径：保留期可跨天，时间必须带年月日
+        TimeText = e.Time.ToString("yyyy-MM-dd HH:mm:ss");
+        RuleId = e.RuleId;
+        RuleName = e.RuleName;
+        EventKind = e.EventKind;
+        Action = e.Action;
+        Success = e.Success;
+        Entry = e;
+        // 差分键：时间 + 形态 + 规则 + 动作 + 详情足以区分同毫秒记录
+        DiffKey = $"{e.Time.Ticks}|{e.EventKind}|{e.RuleName}|{e.Action}|{e.Detail}";
+        ResultText = e.Success
+            ? L10n.T("Log.Hist.Success", "成功")
+            : L10n.T("Log.Hist.Fail", "失败");
+        // 与 LogRowViewModel 相同的固定色策略（不用 Converter，缺资源会在解析期崩溃）
+        ResultBrush = EnumText.BrushFor(e.Success ? "#66BB6A" : "#EF5350");
+    }
+
+    public string TimeText { get; }
+    public string RuleId { get; }
+    public string RuleName { get; }
+    public string EventKind { get; }
+    public string Action { get; }
+    public bool Success { get; }
+    public ExecutionHistoryEntry Entry { get; }
+
+    /// <summary>列表差分键（构造时预计算）。</summary>
+    public string DiffKey { get; }
+
+    public string ResultText { get; }
+
+    /// <summary>结果颜色（成功绿 / 失败红）。</summary>
+    public Brush ResultBrush { get; }
+
+    /// <summary>主行：规则名（daemon 反查失败时回退 Id，再兜底「未知规则」）。</summary>
+    public string RuleText =>
+        !string.IsNullOrEmpty(RuleName) ? RuleName
+        : !string.IsNullOrEmpty(RuleId) ? RuleId
+        : L10n.T("Log.Hist.UnknownRule", "未知规则");
+
+    /// <summary>副行：形态 · 动作 · 详情（各段为空时跳过）。</summary>
+    public string SubText
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (!string.IsNullOrEmpty(EventKind)) parts.Add(EventKind);
+            if (!string.IsNullOrEmpty(Action) && Action != EventKind) parts.Add(Action);
+            if (!string.IsNullOrEmpty(Entry.Detail)) parts.Add(Entry.Detail);
+            return string.Join(" · ", parts);
+        }
+    }
+}
