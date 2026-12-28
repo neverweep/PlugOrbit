@@ -500,6 +500,69 @@ bool EvaluateSourceLeaf(const ConditionNode& node, const SourceContext& src,
         }
         return met;
     }
+    case EventSourceType::Power: {
+        // 电源事件（第 4 轮续，审计 1.7）：按当前电源快照求值。
+        // 采集失败（unknown）时一律不满足（不能凭空触发）。
+        if (src.power.unknown) {
+            if (detail) *detail = L"Power state unavailable: not met";
+            return false;
+        }
+        switch (s.powerCond) {
+        case PowerConditionType::OnAcPower: {
+            const bool met = src.power.onAcPower;
+            if (detail) *detail = met ? L"On AC power: met" : L"On AC power: not met (on battery)";
+            return met;
+        }
+        case PowerConditionType::OnBattery: {
+            const bool met = !src.power.onAcPower;
+            if (detail) *detail = met ? L"On battery: met" : L"On battery: not met (on AC)";
+            return met;
+        }
+        case PowerConditionType::BatteryBelow: {
+            const int pct = src.power.hasBattery ? src.power.batteryPercent : 100;
+            const bool met = src.power.hasBattery && pct < s.batteryPercent;
+            if (detail) {
+                *detail = L"Battery below " + std::to_wstring(s.batteryPercent) + L"%: " +
+                          (met ? L"met (" + std::to_wstring(pct) + L"%)"
+                               : (src.power.hasBattery ? L"not met (" + std::to_wstring(pct) + L"%)"
+                                                       : L"not met (no battery)"));
+            }
+            return met;
+        }
+        case PowerConditionType::Charging: {
+            const bool met = src.power.charging;
+            if (detail) *detail = met ? L"Charging: met" : L"Charging: not met";
+            return met;
+        }
+        }
+        return false;
+    }
+    case EventSourceType::Session: {
+        // 会话事件（第 4 轮续，审计 1.7）：按会话快照求值（锁屏 / 解锁 / 登录 / 未登录）。
+        switch (s.sessionCond) {
+        case SessionConditionType::Locked: {
+            const bool met = src.session.loggedOn && src.session.locked;
+            if (detail) *detail = met ? L"Session locked: met" : L"Session locked: not met";
+            return met;
+        }
+        case SessionConditionType::Unlocked: {
+            const bool met = src.session.loggedOn && !src.session.locked;
+            if (detail) *detail = met ? L"Session unlocked: met" : L"Session unlocked: not met";
+            return met;
+        }
+        case SessionConditionType::LoggedOn: {
+            const bool met = src.session.loggedOn;
+            if (detail) *detail = met ? L"Logged on: met" : L"Logged on: not met";
+            return met;
+        }
+        case SessionConditionType::LoggedOff: {
+            const bool met = !src.session.loggedOn;
+            if (detail) *detail = met ? L"Logged off: met" : L"Logged off: not met";
+            return met;
+        }
+        }
+        return false;
+    }
     default:
         if (detail) *detail = L"Unknown event source: not met";
         return false;

@@ -561,6 +561,8 @@ public sealed partial class RuleEditorPage : Page
             EventSourceType.Process => 0,
             EventSourceType.Window => 1,
             EventSourceType.Schedule => 2,
+            EventSourceType.Power => 3,
+            EventSourceType.Session => 4,
             _ => 0,
         };
         RefreshSourcePanels();
@@ -591,9 +593,24 @@ public sealed partial class RuleEditorPage : Page
         ChkDayFri.IsChecked = (s.ScheduleDaysMask & 0x10) != 0;
         ChkDaySat.IsChecked = (s.ScheduleDaysMask & 0x20) != 0;
         ChkDaySun.IsChecked = (s.ScheduleDaysMask & 0x40) != 0;
+        CmbSourcePowerCond.SelectedIndex = s.PowerCond switch
+        {
+            PowerConditionType.OnBattery => 1,
+            PowerConditionType.BatteryBelow => 2,
+            PowerConditionType.Charging => 3,
+            _ => 0,
+        };
+        TxtSourceBatteryPercent.Text = s.BatteryPercent.ToString();
+        CmbSourceSessionCond.SelectedIndex = s.SessionCond switch
+        {
+            SessionConditionType.Unlocked => 1,
+            SessionConditionType.LoggedOn => 2,
+            SessionConditionType.LoggedOff => 3,
+            _ => 0,
+        };
     }
 
-    /// <summary>事件源类型切换：显示对应子面板（进程 / 窗口 / 定时）。</summary>
+    /// <summary>事件源类型切换：显示对应子面板（进程 / 窗口 / 定时 / 电源 / 会话）。</summary>
     private void CmbSourceType_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_syncing || PanelSourceProcess is null) return;
@@ -603,10 +620,12 @@ public sealed partial class RuleEditorPage : Page
     private void RefreshSourcePanels()
     {
         if (PanelSourceProcess is null) return;
-        int idx = Math.Clamp(CmbSourceType.SelectedIndex, 0, 2);
+        int idx = Math.Clamp(CmbSourceType.SelectedIndex, 0, 4);
         PanelSourceProcess.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
         PanelSourceWindow.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
         PanelSourceSchedule.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSourcePower.Visibility = idx == 3 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSourceSession.Visibility = idx == 4 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>把属性匹配叶子的值回填到编辑器字段。</summary>
@@ -1362,7 +1381,7 @@ public sealed partial class RuleEditorPage : Page
     private ConditionNode? BuildSourceLeaf()
     {
         var node = new ConditionNode();
-        int kind = Math.Clamp(CmbSourceType.SelectedIndex, 0, 2);
+        int kind = Math.Clamp(CmbSourceType.SelectedIndex, 0, 4);
         if (kind == 0)
         {
             var pattern = TxtSourceProcess.Text.Trim();
@@ -1414,7 +1433,7 @@ public sealed partial class RuleEditorPage : Page
                 }
             }
         }
-        else
+        else if (kind == 2)
         {
             var text = TxtSourceTime.Text.Trim();
             if (!TryParseHm(text, out var minute))
@@ -1435,6 +1454,36 @@ public sealed partial class RuleEditorPage : Page
             node.Source.Type = EventSourceType.Schedule;
             node.Source.ScheduleMinute = minute;
             node.Source.ScheduleDaysMask = mask;
+        }
+        else if (kind == 3)
+        {
+            node.Source.Type = EventSourceType.Power;
+            node.Source.PowerCond = CmbSourcePowerCond.SelectedIndex switch
+            {
+                1 => PowerConditionType.OnBattery,
+                2 => PowerConditionType.BatteryBelow,
+                3 => PowerConditionType.Charging,
+                _ => PowerConditionType.OnAcPower,
+            };
+            var pctText = TxtSourceBatteryPercent.Text.Trim();
+            if (pctText.Length > 0 && (!int.TryParse(pctText, out var pct) || pct < 0 || pct > 100))
+            {
+                ShowError("电量阈值应为 0-100 的百分比。");
+                TxtSourceBatteryPercent.Focus(FocusState.Programmatic);
+                return null;
+            }
+            node.Source.BatteryPercent = pctText.Length > 0 ? int.Parse(pctText) : 20;
+        }
+        else
+        {
+            node.Source.Type = EventSourceType.Session;
+            node.Source.SessionCond = CmbSourceSessionCond.SelectedIndex switch
+            {
+                1 => SessionConditionType.Unlocked,
+                2 => SessionConditionType.LoggedOn,
+                3 => SessionConditionType.LoggedOff,
+                _ => SessionConditionType.Locked,
+            };
         }
         return node;
     }

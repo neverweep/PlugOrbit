@@ -148,7 +148,7 @@ target_link_libraries(PlugOrbit.Daemon PRIVATE
     kernel32 user32 gdi32 shell32 ole32 advapi32
     comctl32 dwmapi uxtheme shlwapi setupapi cfgmgr32
     psapi bthprops comdlg32 windowsapp
-    iphlpapi wlanapi taskschd mmdevapi
+    iphlpapi wlanapi taskschd mmdevapi wtsapi32
 )
 set_target_properties(PlugOrbit.Daemon PROPERTIES
     OUTPUT_NAME "PlugOrbit.Daemon"

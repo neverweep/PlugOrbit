@@ -3881,4 +3881,76 @@
   <data name="音频端点 id（留空 = 当前默认播放/录音设备；也可选「音频输出/音频输入」设备）" xml:space="preserve">
     <value>音频端点 id（留空 = 当前默认播放/录音设备；也可选「音频输出/音频输入」设备）</value>
   </data>
+  <data name="Tip.Editor.SourcePowerCond" xml:space="preserve">
+    <value>电源条件：交流供电 / 电池供电 / 电量低于阈值 / 正在充电</value>
+  </data>
+  <data name="Tip.Editor.SourceSessionCond" xml:space="preserve">
+    <value>会话条件：锁屏 / 解锁 / 已登录 / 未登录</value>
+  </data>
+  <data name="交流供电（插电）" xml:space="preserve">
+    <value>交流供电（插电）</value>
+  </data>
+  <data name="会话" xml:space="preserve">
+    <value>会话</value>
+  </data>
+  <data name="会话条件" xml:space="preserve">
+    <value>会话条件</value>
+  </data>
+  <data name="会话：已登录" xml:space="preserve">
+    <value>会话：已登录</value>
+  </data>
+  <data name="会话：未登录" xml:space="preserve">
+    <value>会话：未登录</value>
+  </data>
+  <data name="会话：解锁" xml:space="preserve">
+    <value>会话：解锁</value>
+  </data>
+  <data name="会话：锁屏" xml:space="preserve">
+    <value>会话：锁屏</value>
+  </data>
+  <data name="已登录" xml:space="preserve">
+    <value>已登录</value>
+  </data>
+  <data name="未登录" xml:space="preserve">
+    <value>未登录</value>
+  </data>
+  <data name="正在充电" xml:space="preserve">
+    <value>正在充电</value>
+  </data>
+  <data name="电池供电（拔电）" xml:space="preserve">
+    <value>电池供电（拔电）</value>
+  </data>
+  <data name="电源" xml:space="preserve">
+    <value>电源</value>
+  </data>
+  <data name="电源条件" xml:space="preserve">
+    <value>电源条件</value>
+  </data>
+  <data name="电源：交流供电" xml:space="preserve">
+    <value>电源：交流供电</value>
+  </data>
+  <data name="电源：正在充电" xml:space="preserve">
+    <value>电源：正在充电</value>
+  </data>
+  <data name="电源：电池供电" xml:space="preserve">
+    <value>电源：电池供电</value>
+  </data>
+  <data name="电量低于阈值" xml:space="preserve">
+    <value>电量低于阈值</value>
+  </data>
+  <data name="电源：电量低于 " xml:space="preserve">
+    <value>电源：电量低于 </value>
+  </data>
+  <data name="电量阈值应为 0-100 的百分比。" xml:space="preserve">
+    <value>电量阈值应为 0-100 的百分比。</value>
+  </data>
+  <data name="电量阈值（百分比）" xml:space="preserve">
+    <value>电量阈值（%）</value>
+  </data>
+  <data name="解锁" xml:space="preserve">
+    <value>解锁</value>
+  </data>
+  <data name="锁屏" xml:space="preserve">
+    <value>锁屏</value>
+  </data>
 </root>

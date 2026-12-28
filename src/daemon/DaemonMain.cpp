@@ -21,6 +21,7 @@
 #include "Utils.h"
 
 #include <windows.h>
+#include <wtsapi32.h>
 #include <shellapi.h>
 #include <string>
 #include <fstream>
@@ -212,6 +213,38 @@ static hl::SourceContext collectSourceContext() {
             ctx.windows.push_back(std::move(w));
         }
     }
+    // ---- 电源状态（第 4 轮续，审计 1.7）：GetSystemPowerStatus ----
+    {
+        SYSTEM_POWER_STATUS ps{};
+        if (::GetSystemPowerStatus(&ps)) {
+            ctx.power.unknown = false;
+            ctx.power.onAcPower = (ps.ACLineStatus == 1);
+            const bool has = (ps.BatteryFlag & 128) == 0 && ps.BatteryLifePercent != 255;
+            ctx.power.hasBattery = has;
+            ctx.power.batteryPercent = has ? static_cast<int>(ps.BatteryLifePercent) : 100;
+            ctx.power.charging = (ps.BatteryFlag & 8) != 0;
+        }
+    }
+    // ---- 会话状态（第 4 轮续，审计 1.7）：进程会话/锁屏状态 ----
+    {
+        // 当前是否已登录：本进程在用户会话中（DaemonMain 只会在交互会话里运行）→ true；
+        // 锁屏状态用 OpenInputDesktop 是否失败来判定（锁屏时输入桌面被切换，无法打开）。
+        ctx.session.loggedOn = true;
+        HDESK desk = ::OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+        if (desk) {
+            bool isDefault = false;
+            wchar_t name[128]{};
+            DWORD needed = 0;
+            if (::GetUserObjectInformationW(desk, UOI_NAME, name, sizeof(name), &needed)) {
+                isDefault = _wcsicmp(name, L"Default") == 0;
+            }
+            ::CloseDesktop(desk);
+            // 能打开默认输入桌面 = 未锁屏；否则（被拒/非 Default）视为已锁屏
+            ctx.session.locked = !isDefault;
+        } else {
+            ctx.session.locked = true;
+        }
+    }
     return ctx;
 }
 
@@ -355,6 +388,17 @@ LRESULT CALLBACK daemonWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         // 广播被整体丢弃，规则永远不触发（只有蓝牙/网络/存储有轮询兜底）。
         return hl::DeviceMonitor::instance().handleWindowMessage(hwnd, msg, wParam, lParam)
             ? 0 : DefWindowProcW(hwnd, msg, wParam, lParam);
+    case WM_POWERBROADCAST:
+        // 第 4 轮续，审计 1.7：电源状态变化（插电/拔电/电量变化）→ 立即刷新事件源上下文
+        if (wParam == PBT_APMPOWERSTATUSCHANGE || wParam == PBT_APMSUSPEND ||
+            wParam == PBT_APMRESUMESUSPEND || wParam == PBT_APMRESUMEAUTOMATIC) {
+            hl::RuleEngine::instance().updateSourceContext(collectSourceContext());
+        }
+        return TRUE;
+    case WM_WTSSESSION_CHANGE:
+        // 第 4 轮续，审计 1.7：会话通知（锁屏/解锁/登录/登出）
+        hl::RuleEngine::instance().updateSourceContext(collectSourceContext());
+        return 0;
     case WM_TIMER:
         if (wParam == kBluetoothVerifyTimerId) {
             hl::DeviceMonitor::instance().verifyBluetoothStates();
@@ -518,6 +562,8 @@ bool initDaemon(HINSTANCE hInst) {
     // 首轮立即采集一次，避免启动后 1 秒内事件源规则被误判为未满足。
     hl::RuleEngine::instance().updateSourceContext(collectSourceContext());
     SetTimer(g_msgWnd, kSourcePollTimerId, kSourcePollIntervalMs, nullptr);
+    // 第 4 轮续，审计 1.7：注册 WTS 会话通知（锁屏/解锁/登录/登出 → WM_WTSSESSION_CHANGE）
+    ::WTSRegisterSessionNotification(g_msgWnd, NOTIFY_FOR_THIS_SESSION);
 
     // IPC 服务端
     auto& ipc = hl::ipc::IpcServer::instance();
@@ -542,6 +588,7 @@ void shutdownDaemon() {
         KillTimer(g_msgWnd, kNetworkPollTimerId);
         KillTimer(g_msgWnd, kUsbPnpVerifyTimerId);
         KillTimer(g_msgWnd, kSourcePollTimerId);
+        ::WTSUnRegisterSessionNotification(g_msgWnd);
     }
     // 若本次退出不是走 WM_APP+1（例如系统关机），补发一次退出事件，确保 UI 不留孤儿进程。
     // WM_APP+1 路径已广播过，这里再发一次对已断开客户端是幂等的（写失败即跳过）。

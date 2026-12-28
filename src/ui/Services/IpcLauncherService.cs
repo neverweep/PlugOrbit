@@ -912,6 +912,8 @@ public sealed class IpcLauncherService : ILauncherService
             "process" => EventSourceType.Process,
             "window" => EventSourceType.Window,
             "schedule" => EventSourceType.Schedule,
+            "power" => EventSourceType.Power,
+            "session" => EventSourceType.Session,
             _ => EventSourceType.None,
         };
         if (s.Type == EventSourceType.Process)
@@ -935,6 +937,29 @@ public sealed class IpcLauncherService : ILauncherService
             s.ScheduleMinute = NonnegInt(j, "schedule_minute", 8 * 60);
             s.ScheduleDaysMask = NonnegInt(j, "schedule_days_mask", 0x7F) & 0x7F;
         }
+        else if (s.Type == EventSourceType.Power)
+        {
+            var pc = j.TryGetProperty("power_condition", out var pcv) ? pcv.GetString() : "";
+            s.PowerCond = pc switch
+            {
+                "on_battery" => PowerConditionType.OnBattery,
+                "battery_below" => PowerConditionType.BatteryBelow,
+                "charging" => PowerConditionType.Charging,
+                _ => PowerConditionType.OnAcPower,
+            };
+            s.BatteryPercent = Math.Clamp(NonnegInt(j, "battery_percent", 20), 0, 100);
+        }
+        else if (s.Type == EventSourceType.Session)
+        {
+            var sc = j.TryGetProperty("session_condition", out var scv) ? scv.GetString() : "";
+            s.SessionCond = sc switch
+            {
+                "unlocked" => SessionConditionType.Unlocked,
+                "logged_on" => SessionConditionType.LoggedOn,
+                "logged_off" => SessionConditionType.LoggedOff,
+                _ => SessionConditionType.Locked,
+            };
+        }
         return s;
     }
 
@@ -947,6 +972,8 @@ public sealed class IpcLauncherService : ILauncherService
                 EventSourceType.Process => "process",
                 EventSourceType.Window => "window",
                 EventSourceType.Schedule => "schedule",
+                EventSourceType.Power => "power",
+                EventSourceType.Session => "session",
                 _ => "none",
             },
         };
@@ -978,6 +1005,25 @@ public sealed class IpcLauncherService : ILauncherService
         case EventSourceType.Schedule:
             o["schedule_minute"] = Math.Clamp(s.ScheduleMinute, 0, 24 * 60 - 1);
             o["schedule_days_mask"] = s.ScheduleDaysMask & 0x7F;
+            break;
+        case EventSourceType.Power:
+            o["power_condition"] = s.PowerCond switch
+            {
+                PowerConditionType.OnBattery => "on_battery",
+                PowerConditionType.BatteryBelow => "battery_below",
+                PowerConditionType.Charging => "charging",
+                _ => "on_ac_power",
+            };
+            o["battery_percent"] = Math.Clamp(s.BatteryPercent, 0, 100);
+            break;
+        case EventSourceType.Session:
+            o["session_condition"] = s.SessionCond switch
+            {
+                SessionConditionType.Unlocked => "unlocked",
+                SessionConditionType.LoggedOn => "logged_on",
+                SessionConditionType.LoggedOff => "logged_off",
+                _ => "locked",
+            };
             break;
         }
         return o;

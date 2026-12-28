@@ -80,9 +80,13 @@
 | 服务状态变化事件 / 等待达到状态 / 启动类型修改 | 未实现 | 无 ChangeServiceConfig/等待逻辑 |
 | 计划任务（枚举/启停） | **部分（第 4 轮续：枚举已实现，启停未做）** | 枚举：daemon `StartupManager::enumerateScheduledTasks`（ITaskService COM）+ UI `LocalCapabilities.ScanScheduledTasks`（动态 COM Schedule.Service，Category=5，递归子文件夹）——只读，启停待做 |
 
-### 1.7 电源 / 会话（5.7）—— `未实现`
+### 1.7 电源 / 会话（5.7）—— `完整`（第 4 轮续：电源/会话事件源条件）
 
 无 WM_POWERBROADCAST / GetSystemPowerStatus / RegisterPowerSettingNotification / LockWorkStation 引用（grep 证实）。
+| 能力 | 状态 | 证据 |
+| --- | --- | --- |
+| 电源状态条件（AC 供电 / 电池供电 / 电量阈值 / 充电中） | **完整（第 4 轮续）** | `EventSourceType::Power` + `PowerConditionType`；daemon `GetSystemPowerStatus` 每秒采集；`WM_POWERBROADCAST` 即时刷新；UI 事件源下拉「电源」+ 条件/阈值 |
+| 会话状态条件（锁屏 / 解锁 / 已登录 / 未登录） | **完整（第 4 轮续）** | `EventSourceType::Session` + `SessionConditionType`；`WTSRegisterSessionNotification` → `WM_WTSSESSION_CHANGE`；`OpenInputDesktop` 判锁屏；UI 事件源下拉「会话」 |
 
 ### 1.8 输入设备 / 隐私边界（5.8、5.12）—— `未实现`（合规默认）
 
@@ -161,7 +165,7 @@
 | 规则编辑器（条件树/程序/服务/动作链/执行策略五页签 + 撤销重做 + 批量操作） | 完整 | `RuleEditorPage.xaml:169-199`；Ctrl+Z/Y `:105-112` |
 | 试运行（草稿+全部）/ 诊断 / 规则导入导出 | 完整 | `DryRunView.cs`、`RuleDiagnoseView.cs`；导出含 action_steps |
 | 设备页（分类/搜索/别名/分组/忽略/隐藏/从设备建规则） | 完整 | `DevicePage.xaml.cs` |
-| 双语（zh-CN/en-US 1287 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
+| 双语（zh-CN/en-US 1311 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
 | 数据自包含（exe\config + exe\logs）+ 设置页一键卸载 | 完整 | `AppPaths.cs`/`UiSettings.h`/`Uninstaller.cs`（commit c32b935） |
 | 试运行动作链摘要 UI 渲染 | **完整（第 2 轮闭环）** | C# `ParseDryRunRule` 解析 `action_steps`（旧 daemon 无字段 → 空列表不渲染）；`DryRunView` 增「动作链步骤」小节 |
 | 编辑器「恢复与异常处理」分区 / 动作风险与权限标注 / 冲突提示 | **完整（第 4 轮续）** | ① 执行策略卡片内新增「恢复与异常处理」分组（hint 条说明重连宽限/次数上限/周期重执行语义）；② 程序控制页（管理员启动/强制结束/关闭程序）、服务控制页（UAC 权限）、动作链页（执行命令原样字符串）三处 `HlWarningBrush` 风险与权限提示条；③ 规则列表页冲突提示：同一 exe 被多条启用规则绑定时卡片显示「程序「X」还与规则「Y」绑定」（禁用规则不参与；`ComputeAppConflicts`+`RuleCardViewModel.ConflictText`+第 6 行警示条）；UIA 探针 `verify-conflict-hint-ui.py` 验证渲染（PASS×2）；L10n 1276 键对称 |
@@ -194,8 +198,8 @@
 
 ## 4. 测试基线
 
-- C++ 单元测试 183 项（`build-vs\Release\PlugOrbitTests.exe` 本机 183/183 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化 + 1 rearm 状态机 + 2 剩余容量条件 + 4 输出捕获 + 1 音频事件映射 + 6 资源快照）。
-- `check_l10n.py`：1287 键对称、en-US 无 CJK、源码字符串全覆盖。
+- C++ 单元测试 187 项（`build-vs\Release\PlugOrbitTests.exe` 本机 187/187 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化 + 1 rearm 状态机 + 2 剩余容量条件 + 4 输出捕获 + 1 音频事件映射 + 6 资源快照 + 4 电源/会话）。
+- `check_l10n.py`：1311 键对称、en-US 无 CJK、源码字符串全覆盖。
 - `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
 - 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。
 - 实机 IPC 探针：`scripts/probe-waitforprocess.py`（双程序顺序执行，PASS×2）、`scripts/probe-priority.py`（同轮双规则优先级次序，PASS×2）、`scripts/probe-state-persist.py`（重启后触发计数连续，PASS×2）、`scripts/probe-rearm.py`（持续满足周期重执行，PASS×2）。

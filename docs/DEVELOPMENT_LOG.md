@@ -485,3 +485,29 @@
 
 - 完整 R5（所有权/仲裁/音视频回滚/快照持久化）仍为路线图项；本轮只交付音频域的最小快照。
 - 能力矩阵剩余：1.4 显示设置写入、1.7 电源、1.9 蓝牙动作、1.10 文件复制、1.11 Windows 通知、PowerShell 步骤、外部事件 API。
+
+## 第 4 轮续：电源与会话事件源（审计 1.7，2026-12-29）
+
+### 用户价值与场景
+
+审计 1.7 电源/会话「未实现」（无 WM_POWERBROADCAST / GetSystemPowerStatus / WTS 会话通知引用）。用户无法写「拔电时切省电模式」「锁屏时静音」「插电时继续渲染」类规则。本轮将其做成事件源条件（与进程/窗口/定时并列）。
+
+### 实施范围
+
+- `Types.h`：`EventSourceType::Power=4`（PowerConditionType：OnAcPower/OnBattery/BatteryBelow/Charging + batteryPercent）+ `Session=5`（SessionConditionType：Locked/Unlocked/LoggedOn/LoggedOff）；`SourceContext` 新增 `PowerState`（onAcPower/charging/batteryPercent/hasBattery/unknown）与 `SessionState`（locked/loggedOn）。
+- `ConditionEval.cpp`：`EvaluateSourceLeaf` 加 Power/Session 分支（电源 unknown 不满足；BatteryBelow 无电池不满足；锁屏需已登录）。
+- `ModelJson.cpp`：`power`/`session` 事件源类型 + `power_condition`/`battery_percent`/`session_condition` 字段序列化。
+- `DaemonMain.cpp`：`collectSourceContext` 加 `GetSystemPowerStatus` + `OpenInputDesktop` 判锁屏；`WM_POWERBROADCAST` 与 `WM_WTSSESSION_CHANGE` 即时刷新；`WTSRegisterSessionNotification`/`UnRegister`；CMake 链接 `wtsapi32`。
+- UI：`CmbSourceType` 加「电源」「会话」选项；`PanelSourcePower`（条件下拉 + 电量阈值）、`PanelSourceSession`；`FillSourceForm`/`BuildSourceLeaf`/`RefreshSourcePanels` 支持索引 3/4；C# 枚举/模型/IPC 序列化；`RuleDisplay.SourceText` 加中文/英文摘要；resw 补键（L10n **1311** 对称）。
+- 测试：`tests/SourceFeatureTests.cpp` +4（AC/电池、BatteryBelow/Charging、锁屏/未登录、JSON 往返）→ **187/187**。
+
+### 验证结果
+
+- 单元测试：**187/187 PASS**
+- 实机 `rule.dry_run`：Power on_ac_power 判 `met`（本机 AC 供电）；Session unlocked 判 `not met`（`OpenInputDesktop` 非 Default 视为锁定），source 上下文注入正确
+- UI 构建：`dotnet build --p:AppxGeneratePriEnabled=false` **0 错误**（**PRI 生成步骤环境异常**——makepri PRI175/222 在 embed 阶段失败，基线 68998ac 同样复现，非本轮代码引起；已把 obj 清空/重装依赖/杀残留 MSBuild 均无效，待环境恢复后再做一次常规构建）
+
+### 遗留
+
+- PRI 生成步骤环境异常（需后续处理或换机验证）。
+- 能力矩阵剩余：1.4 显示设置写入、1.9 蓝牙动作、1.10 文件复制、1.11 Windows 通知、PowerShell 步骤、外部事件 API、完整 R5。

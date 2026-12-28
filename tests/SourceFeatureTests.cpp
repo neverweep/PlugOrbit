@@ -372,3 +372,106 @@ TTEST(v2_config_migrates_to_v3_without_source_fields) {
     EXPECT(cfg.rules[0].conditions.children[0].source.type == EventSourceType::None);
     return true;
 }
+
+// ---------------------------------------------------------------- 电源 / 会话（第 4 轮续，审计 1.7）
+
+TTEST(source_power_on_ac_vs_battery) {
+    RuleConfig r = makeSourceRule(EventSourceCondition{});
+    r.conditions.children[0].source.type = EventSourceType::Power;
+    r.conditions.children[0].source.powerCond = PowerConditionType::OnAcPower;
+
+    SourceContext ac;
+    ac.power.unknown = false;
+    ac.power.onAcPower = true;
+    EXPECT(EvaluateRuleConditions(r, {}, {}, ac));
+
+    SourceContext bat;
+    bat.power.unknown = false;
+    bat.power.onAcPower = false;
+    EXPECT(!EvaluateRuleConditions(r, {}, {}, bat));
+
+    // 未知（采集失败）一律不满足
+    SourceContext unk;
+    unk.power.unknown = true;
+    EXPECT(!EvaluateRuleConditions(r, {}, {}, unk));
+    return true;
+}
+
+TTEST(source_power_battery_below_and_charging) {
+    RuleConfig r = makeSourceRule(EventSourceCondition{});
+    auto& src = r.conditions.children[0].source;
+    src.type = EventSourceType::Power;
+    src.powerCond = PowerConditionType::BatteryBelow;
+    src.batteryPercent = 30;
+
+    SourceContext low;
+    low.power.unknown = false;
+    low.power.hasBattery = true;
+    low.power.batteryPercent = 15;
+    EXPECT(EvaluateRuleConditions(r, {}, {}, low));
+
+    SourceContext high;
+    high.power.unknown = false;
+    high.power.hasBattery = true;
+    high.power.batteryPercent = 92;
+    EXPECT(!EvaluateRuleConditions(r, {}, {}, high));
+
+    src.powerCond = PowerConditionType::Charging;
+    SourceContext ch;
+    ch.power.unknown = false;
+    ch.power.charging = true;
+    EXPECT(EvaluateRuleConditions(r, {}, {}, ch));
+    return true;
+}
+
+TTEST(source_session_locked_and_logged_off) {
+    RuleConfig r = makeSourceRule(EventSourceCondition{});
+    auto& src = r.conditions.children[0].source;
+    src.type = EventSourceType::Session;
+    src.sessionCond = SessionConditionType::Locked;
+
+    SourceContext locked;
+    locked.session.loggedOn = true;
+    locked.session.locked = true;
+    EXPECT(EvaluateRuleConditions(r, {}, {}, locked));
+
+    SourceContext open;
+    open.session.loggedOn = true;
+    open.session.locked = false;
+    EXPECT(!EvaluateRuleConditions(r, {}, {}, open));
+
+    // 未登录时不满足「锁屏」（必须有登录会话）
+    SourceContext none;
+    none.session.loggedOn = false;
+    EXPECT(!EvaluateRuleConditions(r, {}, {}, none));
+
+    src.sessionCond = SessionConditionType::LoggedOff;
+    EXPECT(EvaluateRuleConditions(r, {}, {}, none));
+    return true;
+}
+
+TTEST(source_power_session_json_roundtrip) {
+    RuleConfig r;
+    r.id = L"pwr_rule";
+    ConditionNode pw;
+    pw.source.type = EventSourceType::Power;
+    pw.source.powerCond = PowerConditionType::BatteryBelow;
+    pw.source.batteryPercent = 25;
+    r.conditions.children.push_back(pw);
+    ConditionNode ss;
+    ss.source.type = EventSourceType::Session;
+    ss.source.sessionCond = SessionConditionType::Unlocked;
+    r.conditions.children.push_back(ss);
+
+    const auto j = modeljson::ruleToJson(r);
+    RuleConfig back;
+    std::wstring err;
+    EXPECT(modeljson::ruleFromJson(j, back, err));
+    EXPECT(back.conditions.children.size() == 2);
+    EXPECT(back.conditions.children[0].source.type == EventSourceType::Power);
+    EXPECT(back.conditions.children[0].source.powerCond == PowerConditionType::BatteryBelow);
+    EXPECT(back.conditions.children[0].source.batteryPercent == 25);
+    EXPECT(back.conditions.children[1].source.type == EventSourceType::Session);
+    EXPECT(back.conditions.children[1].source.sessionCond == SessionConditionType::Unlocked);
+    return true;
+}

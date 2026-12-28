@@ -128,6 +128,8 @@ static std::string eventSourceToString(EventSourceType t) {
     case EventSourceType::Process: return "process";
     case EventSourceType::Window: return "window";
     case EventSourceType::Schedule: return "schedule";
+    case EventSourceType::Power: return "power";
+    case EventSourceType::Session: return "session";
     case EventSourceType::None: break;
     }
     return "none";
@@ -138,6 +140,8 @@ static EventSourceType stringToEventSource(const std::string& s) {
     if (u == "process") return EventSourceType::Process;
     if (u == "window") return EventSourceType::Window;
     if (u == "schedule") return EventSourceType::Schedule;
+    if (u == "power") return EventSourceType::Power;
+    if (u == "session") return EventSourceType::Session;
     return EventSourceType::None;
 }
 static std::string processEventToString(ProcessEventKind k) {
@@ -152,6 +156,36 @@ static std::string windowEventToString(WindowEventKind k) {
 }
 static WindowEventKind stringToWindowEvent(const std::string&) {
     return WindowEventKind::Foreground;
+}
+static std::string powerCondToString(PowerConditionType c) {
+    switch (c) {
+    case PowerConditionType::OnAcPower: return "on_ac_power";
+    case PowerConditionType::OnBattery: return "on_battery";
+    case PowerConditionType::BatteryBelow: return "battery_below";
+    case PowerConditionType::Charging: return "charging";
+    }
+    return "on_ac_power";
+}
+static PowerConditionType stringToPowerCond(const std::string& s) {
+    if (s == "on_battery") return PowerConditionType::OnBattery;
+    if (s == "battery_below") return PowerConditionType::BatteryBelow;
+    if (s == "charging") return PowerConditionType::Charging;
+    return PowerConditionType::OnAcPower;
+}
+static std::string sessionCondToString(SessionConditionType c) {
+    switch (c) {
+    case SessionConditionType::Locked: return "locked";
+    case SessionConditionType::Unlocked: return "unlocked";
+    case SessionConditionType::LoggedOn: return "logged_on";
+    case SessionConditionType::LoggedOff: return "logged_off";
+    }
+    return "locked";
+}
+static SessionConditionType stringToSessionCond(const std::string& s) {
+    if (s == "unlocked") return SessionConditionType::Unlocked;
+    if (s == "logged_on") return SessionConditionType::LoggedOn;
+    if (s == "logged_off") return SessionConditionType::LoggedOff;
+    return SessionConditionType::Locked;
 }
 static std::string actionStepToString(ActionStepKind k) {
     switch (k) {
@@ -211,6 +245,15 @@ static Json eventSourceToJson(const EventSourceCondition& src) {
         j["schedule_days_mask"] = src.scheduleDaysMask;
         break;
     }
+    case EventSourceType::Power: {
+        j["power_condition"] = powerCondToString(src.powerCond);
+        j["battery_percent"] = std::max(0, std::min(100, src.batteryPercent));
+        break;
+    }
+    case EventSourceType::Session: {
+        j["session_condition"] = sessionCondToString(src.sessionCond);
+        break;
+    }
     default:
         break;
     }
@@ -243,6 +286,11 @@ static void jsonToEventSource(const Json& j, EventSourceCondition& src) {
         const int m = j["schedule_minute"].asInt(8 * 60);
         src.scheduleMinute = (m >= 0 && m < 24 * 60) ? m : 8 * 60;
         src.scheduleDaysMask = j["schedule_days_mask"].asInt(0x7F) & 0x7F;
+    } else if (src.type == EventSourceType::Power) {
+        src.powerCond = stringToPowerCond(j["power_condition"].asString("on_ac_power"));
+        src.batteryPercent = std::max(0, std::min(100, j["battery_percent"].asInt(20)));
+    } else if (src.type == EventSourceType::Session) {
+        src.sessionCond = stringToSessionCond(j["session_condition"].asString("locked"));
     }
 }
 

@@ -112,6 +112,23 @@ public static class RuleDisplay
                     : string.Join(en ? ", " : "、", days);
                 return en ? $"Scheduled {s.ScheduleTimeText} · {dayText}"
                           : $"定时 {s.ScheduleTimeText} · {dayText}";
+            case Models.EventSourceType.Power:
+                return s.PowerCond switch
+                {
+                    Models.PowerConditionType.OnBattery => en ? "Power: on battery" : "电源：电池供电",
+                    Models.PowerConditionType.BatteryBelow =>
+                        en ? $"Power: battery below {s.BatteryPercent}%" : $"电源：电量低于 {s.BatteryPercent}%",
+                    Models.PowerConditionType.Charging => en ? "Power: charging" : "电源：正在充电",
+                    _ => en ? "Power: on AC" : "电源：交流供电",
+                };
+            case Models.EventSourceType.Session:
+                return s.SessionCond switch
+                {
+                    Models.SessionConditionType.Unlocked => en ? "Session: unlocked" : "会话：解锁",
+                    Models.SessionConditionType.LoggedOn => en ? "Session: logged on" : "会话：已登录",
+                    Models.SessionConditionType.LoggedOff => en ? "Session: logged off" : "会话：未登录",
+                    _ => en ? "Session: locked" : "会话：锁屏",
+                };
             default:
                 return en ? "Event source" : "事件源";
         }

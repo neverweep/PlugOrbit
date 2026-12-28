@@ -479,6 +479,8 @@
                                                 <ComboBoxItem Content="进程" Tag="process" />
                                                 <ComboBoxItem Content="前台窗口" Tag="window" />
                                                 <ComboBoxItem Content="定时" Tag="schedule" />
+                                                <ComboBoxItem Content="电源" Tag="power" />
+                                                <ComboBoxItem Content="会话" Tag="session" />
                                             </ComboBox>
                                         </Grid>
 
@@ -583,6 +585,57 @@
                                                     <CheckBox x:Name="ChkDaySat" Content="周六" MinWidth="0" />
                                                     <CheckBox x:Name="ChkDaySun" Content="周日" MinWidth="0" />
                                                 </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <!-- 电源（第 4 轮续，审计 1.7）：插电/电池/电量阈值/充电 -->
+                                        <StackPanel x:Name="PanelSourcePower" Spacing="8" Visibility="Collapsed">
+                                            <Grid ColumnSpacing="16" RowSpacing="6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="200" />
+                                                    <ColumnDefinition Width="150" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="电源条件"
+                                                           Style="{StaticResource HlFieldLabel}" />
+                                                <TextBlock Grid.Row="0" Grid.Column="1" Text="电量阈值（百分比）"
+                                                           Style="{StaticResource HlFieldLabel}" />
+                                                <ComboBox Grid.Row="1" Grid.Column="0" x:Name="CmbSourcePowerCond"
+                                                          HorizontalAlignment="Stretch" Style="{StaticResource HlComboBox}"
+                                                          loc:Localize.Tip="Tip.Editor.SourcePowerCond|电源条件：交流供电 / 电池供电 / 电量低于阈值 / 正在充电">
+                                                    <ComboBoxItem Content="交流供电（插电）" Tag="on_ac_power" />
+                                                    <ComboBoxItem Content="电池供电（拔电）" Tag="on_battery" />
+                                                    <ComboBoxItem Content="电量低于阈值" Tag="battery_below" />
+                                                    <ComboBoxItem Content="正在充电" Tag="charging" />
+                                                </ComboBox>
+                                                <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtSourceBatteryPercent"
+                                                         PlaceholderText="20" Style="{StaticResource HlTextBox}" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <!-- 会话（第 4 轮续，审计 1.7）：锁屏/解锁/已登录/未登录 -->
+                                        <StackPanel x:Name="PanelSourceSession" Spacing="8" Visibility="Collapsed">
+                                            <Grid ColumnSpacing="16" RowSpacing="6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="200" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="会话条件"
+                                                           Style="{StaticResource HlFieldLabel}" />
+                                                <ComboBox Grid.Row="1" Grid.Column="0" x:Name="CmbSourceSessionCond"
+                                                          HorizontalAlignment="Stretch" Style="{StaticResource HlComboBox}"
+                                                          loc:Localize.Tip="Tip.Editor.SourceSessionCond|会话条件：锁屏 / 解锁 / 已登录 / 未登录">
+                                                    <ComboBoxItem Content="锁屏" Tag="locked" />
+                                                    <ComboBoxItem Content="解锁" Tag="unlocked" />
+                                                    <ComboBoxItem Content="已登录" Tag="logged_on" />
+                                                    <ComboBoxItem Content="未登录" Tag="logged_off" />
+                                                </ComboBox>
                                             </Grid>
                                         </StackPanel>
                                     </StackPanel>

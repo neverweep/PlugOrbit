@@ -3889,4 +3889,76 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   <data name="音频端点 id（留空 = 当前默认播放/录音设备；也可选「音频输出/音频输入」设备）" xml:space="preserve">
     <value>Audio endpoint id (empty = current default playback/recording device; or pick an Audio output/Audio input device)</value>
   </data>
+  <data name="交流供电（插电）" xml:space="preserve">
+    <value>On AC power</value>
+  </data>
+  <data name="会话" xml:space="preserve">
+    <value>Session</value>
+  </data>
+  <data name="会话条件" xml:space="preserve">
+    <value>Session condition</value>
+  </data>
+  <data name="会话：已登录" xml:space="preserve">
+    <value>Session: logged on</value>
+  </data>
+  <data name="会话：未登录" xml:space="preserve">
+    <value>Session: logged off</value>
+  </data>
+  <data name="会话：解锁" xml:space="preserve">
+    <value>Session: unlocked</value>
+  </data>
+  <data name="会话：锁屏" xml:space="preserve">
+    <value>Session: locked</value>
+  </data>
+  <data name="已登录" xml:space="preserve">
+    <value>Logged on</value>
+  </data>
+  <data name="未登录" xml:space="preserve">
+    <value>Logged off</value>
+  </data>
+  <data name="正在充电" xml:space="preserve">
+    <value>Charging</value>
+  </data>
+  <data name="电池供电（拔电）" xml:space="preserve">
+    <value>On battery</value>
+  </data>
+  <data name="电源" xml:space="preserve">
+    <value>Power</value>
+  </data>
+  <data name="电源条件" xml:space="preserve">
+    <value>Power condition</value>
+  </data>
+  <data name="电源：交流供电" xml:space="preserve">
+    <value>Power: on AC</value>
+  </data>
+  <data name="电源：正在充电" xml:space="preserve">
+    <value>Power: charging</value>
+  </data>
+  <data name="电源：电池供电" xml:space="preserve">
+    <value>Power: on battery</value>
+  </data>
+  <data name="电量低于阈值" xml:space="preserve">
+    <value>Battery below threshold</value>
+  </data>
+  <data name="Tip.Editor.SourcePowerCond" xml:space="preserve">
+    <value>Power condition: on AC / on battery / battery below threshold / charging</value>
+  </data>
+  <data name="Tip.Editor.SourceSessionCond" xml:space="preserve">
+    <value>Session condition: locked / unlocked / logged on / logged off</value>
+  </data>
+  <data name="电源：电量低于 " xml:space="preserve">
+    <value>Power: battery below </value>
+  </data>
+  <data name="电量阈值应为 0-100 的百分比。" xml:space="preserve">
+    <value>Battery threshold must be a percentage between 0 and 100.</value>
+  </data>
+  <data name="电量阈值（百分比）" xml:space="preserve">
+    <value>Battery threshold (%)</value>
+  </data>
+  <data name="解锁" xml:space="preserve">
+    <value>Unlocked</value>
+  </data>
+  <data name="锁屏" xml:space="preserve">
+    <value>Locked</value>
+  </data>
 </root>

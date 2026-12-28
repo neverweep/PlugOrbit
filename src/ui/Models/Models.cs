@@ -60,7 +60,13 @@ public enum CountCompare
 public enum LogicOp { And = 0, Or, Not }
 
 /// <summary>条件事件源类型（v3：与 C++ EventSourceType 一一对应）。</summary>
-public enum EventSourceType { None = 0, Process = 1, Window = 2, Schedule = 3 }
+public enum EventSourceType { None = 0, Process = 1, Window = 2, Schedule = 3, Power = 4, Session = 5 }
+
+/// <summary>电源条件类型（Power 事件源）。</summary>
+public enum PowerConditionType { OnAcPower = 0, OnBattery = 1, BatteryBelow = 2, Charging = 3 }
+
+/// <summary>会话条件类型（Session 事件源）。</summary>
+public enum SessionConditionType { Locked = 0, Unlocked = 1, LoggedOn = 2, LoggedOff = 3 }
 
 /// <summary>进程事件类型：正在运行 / 未运行。</summary>
 public enum ProcessEventKind { Running = 0, NotRunning = 1 }
@@ -252,6 +258,13 @@ public class EventSourceCondition
     // Schedule：每天触发时刻（HH:MM，分钟精度）+ 星期掩码（位 0=周一 … 6=周日）
     public int ScheduleMinute { get; set; } = 8 * 60;
     public int ScheduleDaysMask { get; set; } = 0x7F;
+
+    // Power（第 4 轮续，审计 1.7）：电源条件类型 + 电量阈值
+    public PowerConditionType PowerCond { get; set; } = PowerConditionType.OnAcPower;
+    public int BatteryPercent { get; set; } = 20;
+
+    // Session（第 4 轮续，审计 1.7）：会话条件类型
+    public SessionConditionType SessionCond { get; set; } = SessionConditionType.Locked;
 
     /// <summary>定时条件的 HH:MM 文本（编辑表单与列表展示用）。</summary>
     public string ScheduleTimeText

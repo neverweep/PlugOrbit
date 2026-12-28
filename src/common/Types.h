@@ -283,6 +283,25 @@ enum class EventSourceType : int {
     Process = 1,   // 进程事件：指定进程名的启动 / 退出
     Window = 2,    // 窗口事件：指定标题/类名的窗口成为前台
     Schedule = 3,  // 定时事件：每天/星期掩码在指定时刻触发
+    // ---- 电源 / 会话（第 4 轮续，审计 1.7）----
+    Power = 4,     // 电源状态：交流供电 / 电池电量阈值 / 充电状态
+    Session = 5,   // 会话状态：锁屏 / 解锁 / 登录 / 登出（WTS 会话通知）
+};
+
+// 电源条件类型（Power 事件源）
+enum class PowerConditionType : int {
+    OnAcPower = 0,       // 当前为交流供电（插电）
+    OnBattery = 1,       // 当前为电池供电（拔电）
+    BatteryBelow = 2,    // 电池电量低于阈值（参数 batteryPercent）
+    Charging = 3,        // 电池正在充电
+};
+
+// 会话条件类型（Session 事件源）
+enum class SessionConditionType : int {
+    Locked = 0,       // 会话已锁定（锁屏）
+    Unlocked = 1,     // 会话未锁定
+    LoggedOn = 2,     // 已登录（交互会话存在）
+    LoggedOff = 3,    // 未登录 / 已注销
 };
 
 enum class ProcessEventKind : int {
@@ -306,10 +325,27 @@ struct WindowEntry {
     std::wstring className;   // 窗口类名
 };
 
+// 电源状态快照（Power 事件源；由 daemon 每秒采集 GetSystemPowerStatus）。
+struct PowerState {
+    bool onAcPower = true;       // ACLineStatus == 1
+    bool charging = false;       // BatteryFlag 含 Charging 且未满
+    int batteryPercent = 100;    // 0..100；-1 表示无电池
+    bool hasBattery = false;
+    bool unknown = true;         // 采集失败（无电源信息）
+};
+
+// 会话状态快照（Session 事件源；WTS 会话通知 / 会话枚举）。
+struct SessionState {
+    bool locked = false;         // 当前会话已锁定
+    bool loggedOn = false;       // 存在交互式用户会话
+};
+
 struct SourceContext {
     std::vector<ProcessEntry> processes;   // 当前系统进程快照
     std::vector<WindowEntry> windows;      // 当前前台窗口（0..1 项）
     std::time_t now = 0;                   // 求值时刻（Unix 秒；0 = 取系统当前时间）
+    PowerState power;                      // 电源状态快照（第 4 轮续，审计 1.7）
+    SessionState session;                  // 会话状态快照（第 4 轮续，审计 1.7）
 };
 
 // 事件源条件叶子的参数（与设备条件字段互斥；随规则持久化在 JSON: source 对象）。
@@ -325,6 +361,11 @@ struct EventSourceCondition {
     // Schedule：每天触发时刻（HH:MM，分钟精度）；星期掩码位 0=周一…6=周日
     int scheduleMinute = 8 * 60;    // 默认 08:00
     int scheduleDaysMask = 0x7F;    // 默认每天
+    // Power（第 4 轮续）：电源条件类型 + 电量阈值
+    PowerConditionType powerCond = PowerConditionType::OnAcPower;
+    int batteryPercent = 20;        // BatteryBelow 阈值（0..100）
+    // Session（第 4 轮续）：会话条件类型
+    SessionConditionType sessionCond = SessionConditionType::Locked;
 };
 
 // ---------------------------------------------------------------- 条件（支持嵌套）
