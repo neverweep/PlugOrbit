@@ -475,7 +475,7 @@ TTEST(config_import_migrates_v1) {
 
     EXPECT(ok);
     if (!ok) std::cerr << "    import failed: " << utils::WideToUtf8(err) << "\n";
-    EXPECT(after.version == 2);
+    EXPECT(after.version == 3);   // v3：事件源/动作链/场景
     EXPECT(after.rules.size() == 1);
     EXPECT(after.rules[0].conditions.children[0].name.pattern.empty());
     EXPECT(after.rules[0].conditions.children[0].name.mode == MatchMode::Regex);
@@ -595,7 +595,7 @@ TTEST(config_preview_and_validate) {
     EXPECT(pv.ruleChanges.size() == 3);
     EXPECT(pv.settingChanges.size() == 2);
     EXPECT(rulesAfterPreview == 2);   // 预览绝不修改当前配置
-    EXPECT(validOk && cv.valid && cv.version == 2 && cv.ruleCount == 2 && cv.metaCount == 1);
+    EXPECT(validOk && cv.valid && cv.version == 3 && cv.ruleCount == 2 && cv.metaCount == 1);
     EXPECT(!badOk && !bad.valid && !bad.errors.empty());
     return true;
 }
@@ -924,6 +924,197 @@ TTEST(config_save_unchanged_skips_backup_rotation) {
     EXPECT(bakAfterSecond == "SENTINEL");
     EXPECT(mutateOk && err.empty());
     EXPECT(bakAfterMutate != "SENTINEL" && bakAfterMutate.find("\"version\"") != std::string::npos);
+    return true;
+}
+
+// 带 UTF-8 BOM 的配置文件必须能正常加载，规则与设置不得丢失。
+//
+// 回归背景：Windows 记事本 / VS Code / PowerShell 保存的文本默认带 BOM，
+// 而解析器原先不识别 BOM → 整份配置解析失败 → daemon 把全部规则与设置
+// 重置为默认值。实测中「隐藏分类」等设置因此被清空，表现为设置刚保存就消失。
+TTEST(config_load_accepts_utf8_bom) {
+    wchar_t oldDir[1024]{};
+    DWORD oldLen = GetEnvironmentVariableW(L"HL_CONFIG_DIR", oldDir, 1024);
+    wchar_t tmpDir[1024]{};
+    GetTempPathW(1024, tmpDir);
+    const std::wstring dir = std::wstring(tmpDir) + L"HL_bom_" +
+                             std::to_wstring(GetCurrentProcessId());
+    std::error_code rmEc;
+    fs::remove_all(dir, rmEc);
+    fs::create_directories(dir);
+    SetEnvironmentVariableW(L"HL_CONFIG_DIR", dir.c_str());
+
+    // 手工写一份带 BOM 的配置：一条规则 + 一个隐藏分类
+    const std::wstring cfg = dir + L"\\rules.json";
+    {
+        std::ofstream ofs(utils::WideToUtf8(cfg), std::ios::binary | std::ios::trunc);
+        ofs << "\xEF\xBB\xBF"
+            << "{\"version\":1,\"settings\":{\"theme\":\"dark\",\"hidden_device_types\":[\"Camera\"]},"
+            << "\"rules\":[{\"id\":\"r_bom\",\"name\":\"BOM rule\",\"enabled\":true,"
+            << "\"conditions\":{\"logic\":\"And\",\"conditions\":[]},\"applications\":[]}]}";
+    }
+
+    ConfigManager& cm = ConfigManager::instance();
+    std::wstring err;
+    const bool loaded = cm.load(err);
+
+    const Settings s = cm.snapshot().settings;
+    const size_t ruleCount = cm.snapshot().rules.size();
+
+    if (oldLen > 0 && oldLen < 1024) SetEnvironmentVariableW(L"HL_CONFIG_DIR", oldDir);
+    else SetEnvironmentVariableW(L"HL_CONFIG_DIR", nullptr);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    cm.resetToDefault();
+
+    EXPECT(loaded);
+    EXPECT(ruleCount == 1);
+    EXPECT(s.theme == L"dark");
+    EXPECT(s.hiddenDeviceTypes.size() == 1);
+    EXPECT(s.hiddenDeviceTypes[0] == "Camera");
+    return true;
+}
+
+// UTF-16（记事本「Unicode」保存）也必须能加载，不能被判为非法配置。
+TTEST(config_load_accepts_utf16) {
+    wchar_t oldDir[1024]{};
+    DWORD oldLen = GetEnvironmentVariableW(L"HL_CONFIG_DIR", oldDir, 1024);
+    wchar_t tmpDir[1024]{};
+    GetTempPathW(1024, tmpDir);
+    const std::wstring dir = std::wstring(tmpDir) + L"HL_utf16_" +
+                             std::to_wstring(GetCurrentProcessId());
+    std::error_code rmEc;
+    fs::remove_all(dir, rmEc);
+    fs::create_directories(dir);
+    SetEnvironmentVariableW(L"HL_CONFIG_DIR", dir.c_str());
+
+    const std::wstring cfg = dir + L"\\rules.json";
+    {
+        // "{\"version\":1,\"settings\":{\"theme\":\"light\"}}" 的 UTF-16LE 编码
+        const std::string ascii =
+            "{\"version\":1,\"settings\":{\"theme\":\"light\"},\"rules\":[]}";
+        std::ofstream ofs(utils::WideToUtf8(cfg), std::ios::binary | std::ios::trunc);
+        // 用 char 显式转型：0xFF/0xFE 超出 char 值域，直接 put(int) 会触发截断告警
+        ofs.put(static_cast<char>(0xFF));
+        ofs.put(static_cast<char>(0xFE));
+        for (unsigned char c : ascii) {
+            ofs.put(c);
+            ofs.put(0);
+        }
+    }
+
+    ConfigManager& cm = ConfigManager::instance();
+    std::wstring err;
+    const bool loaded = cm.load(err);
+    const Settings s = cm.snapshot().settings;
+
+    if (oldLen > 0 && oldLen < 1024) SetEnvironmentVariableW(L"HL_CONFIG_DIR", oldDir);
+    else SetEnvironmentVariableW(L"HL_CONFIG_DIR", nullptr);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    cm.resetToDefault();
+
+    EXPECT(loaded);
+    EXPECT(s.theme == L"light");
+    return true;
+}
+
+// 配置无法解析时，必须保留用户原始文件副本，不能直接覆盖丢失。
+//
+// 回归背景：load 失败原本直接 resetToDefault()，随后任意一次 save 就把
+// 默认配置写回 rules.json，用户手工编辑的内容彻底消失且毫无提示。
+TTEST(config_load_failure_preserves_original_file) {
+    wchar_t oldDir[1024]{};
+    DWORD oldLen = GetEnvironmentVariableW(L"HL_CONFIG_DIR", oldDir, 1024);
+    wchar_t tmpDir[1024]{};
+    GetTempPathW(1024, tmpDir);
+    const std::wstring dir = std::wstring(tmpDir) + L"HL_corrupt_" +
+                             std::to_wstring(GetCurrentProcessId());
+    std::error_code rmEc;
+    fs::remove_all(dir, rmEc);
+    fs::create_directories(dir);
+    SetEnvironmentVariableW(L"HL_CONFIG_DIR", dir.c_str());
+
+    const std::wstring cfg = dir + L"\\rules.json";
+    const std::string broken = "{ this is not valid json ";
+    {
+        std::ofstream ofs(utils::WideToUtf8(cfg), std::ios::binary | std::ios::trunc);
+        ofs << broken;
+    }
+
+    ConfigManager& cm = ConfigManager::instance();
+    std::wstring err;
+    const bool loaded = cm.load(err);
+
+    // 找一份 .corrupt- 副本，内容必须与原始坏文件一致
+    bool found = false;
+    std::string kept;
+    for (fs::directory_iterator it(dir), end; it != end; ++it) {
+        const std::wstring name = it->path().filename().wstring();
+        if (name.rfind(L"rules.json.corrupt-", 0) == 0) {
+            found = true;
+            std::ifstream ifs(utils::WideToUtf8(it->path().wstring()),
+                              std::ios::binary);
+            std::ostringstream ss;
+            ss << ifs.rdbuf();
+            kept = ss.str();
+        }
+    }
+
+    if (oldLen > 0 && oldLen < 1024) SetEnvironmentVariableW(L"HL_CONFIG_DIR", oldDir);
+    else SetEnvironmentVariableW(L"HL_CONFIG_DIR", nullptr);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    cm.resetToDefault();
+
+    EXPECT(!loaded);
+    EXPECT(!err.empty());
+    EXPECT(found);
+    EXPECT(kept == broken);
+    return true;
+}
+
+// settings.update 的增量语义：只发部分字段时，其余设置必须保持原值。
+//
+// 回归背景：settingsFromJson 原先对多数字段无条件写入硬编码默认值，
+// 与 IPC 层注释声明的「其余设置保持原值」不符；且那些默认值与 Settings
+// 结构体默认值冲突（enable_logging / log_retention_days / minimize_to_tray）。
+TTEST(settings_partial_update_preserves_other_fields) {
+    Settings s;
+    s.theme = L"dark";
+    s.enableLogging = false;
+    s.logRetentionDays = 1;
+    s.minimizeToTrayOnStart = false;
+    s.minimizeToTrayOnClose = true;
+    s.usbDebounceMs = 777;
+    s.logLevel = 3;
+    s.hiddenDeviceTypes = {"Camera", "Microphone"};
+
+    Json patch = Json::object();
+    patch["theme"] = Json(std::string("light"));
+
+    modeljson::settingsFromJson(patch, s);
+
+    EXPECT(s.theme == L"light");                       // 补丁里的字段生效
+    EXPECT(s.enableLogging == false);                 // 其余保持原值
+    EXPECT(s.logRetentionDays == 1);
+    EXPECT(s.minimizeToTrayOnStart == false);
+    EXPECT(s.usbDebounceMs == 777);
+    EXPECT(s.logLevel == 3);
+    EXPECT(s.hiddenDeviceTypes.size() == 2);           // 隐藏分类未被清空
+    EXPECT(s.hiddenDeviceTypes[0] == "Camera");
+    return true;
+}
+
+// 空数组必须能显式清空隐藏分类（与「键缺失=保留」区分开）。
+TTEST(settings_empty_array_clears_hidden_types) {
+    Settings s;
+    s.hiddenDeviceTypes = {"Camera"};
+    Json patch = Json::object();
+    Json arr = Json::array();
+    patch["hidden_device_types"] = arr;
+    modeljson::settingsFromJson(patch, s);
+    EXPECT(s.hiddenDeviceTypes.empty());
     return true;
 }
 

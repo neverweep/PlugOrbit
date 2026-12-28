@@ -1,3 +1,4 @@
+using PlugOrbit.Helpers;
 using PlugOrbit.Models;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -36,7 +37,7 @@ public static class RuleDiagnoseView
             CloseButtonText = L10n.Translate("关闭"),
             DefaultButton = ContentDialogButton.Close,
         };
-        await dialog.ShowAsync();
+        await dialog.ShowDialogAsync();
     }
 
     /// <summary>构建可嵌入的诊断面板（测试钩子可直接检查文本节点）。</summary>

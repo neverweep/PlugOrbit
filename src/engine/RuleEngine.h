@@ -1,6 +1,8 @@
 #pragma once
 // 规则引擎：条件求值、状态机推进、延迟启动、断开策略、进程协调。
 #include "Types.h"
+#include "ProcessDetector.h"
+#include <optional>
 #include <mutex>
 #include <condition_variable>
 #include <deque>
@@ -41,6 +43,13 @@ public:
     // 单条规则求值（手动测试）
     void evaluateRule(const std::wstring& ruleId, bool manual = false);
 
+    // v3 事件源上下文：daemon 轮询采集到进程/窗口/当前时间快照后调用。
+    // 与上次快照有实质变化（或配置里存在事件源条件）时才触发全量重求值，避免空转。
+    void updateSourceContext(const SourceContext& src);
+
+    // 当前事件源快照（只读副本，供试运行/诊断等只读请求复用同一份数据）
+    SourceContext sourceContext() const;
+
     // 设置/获取规则的启用状态
     void setRuleEnabled(const std::wstring& ruleId, bool enabled);
 
@@ -77,7 +86,8 @@ private:
     bool evaluateConditions(const RuleConfig& rule) const;
     bool evaluateConditions(const RuleConfig& rule,
                             const std::vector<DeviceInfo>& devices,
-                            const std::vector<DeviceMeta>& metas) const;
+                            const std::vector<DeviceMeta>& metas,
+                            const SourceContext& src) const;
     // 求值公共实现：initial=启动初轮（按每条规则条件上的启动策略逐规则剔除
     // 「仅建立快照 / 当作刚插入」的设备）；onlyReplayDevice 非空时只对「该设备
     // 在条件里设为 Normal（当作刚插入）」的规则求值（启动重放事件的过滤）。
@@ -86,8 +96,19 @@ private:
     void applyUnmatched(const RulePtr& entry);
     void recordTrigger(const RulePtr& entry);
     void executeApplications(const RulePtr& entry, bool manual);
+    // 启动单个程序条目（executeApplications 与动作链 RunApplication 共用）。
+    // procIdxCache 为可选的共享进程快照缓存；启动新进程后会被清空。
+    void launchApplication(const RulePtr& entry, const ApplicationConfig& app,
+                           std::optional<ProcessIndex>* procIdxCache = nullptr);
     void executeServiceActions(const RulePtr& entry, bool onConnect);
     void applyDisconnectPolicy(const RulePtr& entry);
+    // v3 动作链：按顺序执行 actionSteps（Wait/RunApplication/RunService/TriggerRule/RunCommand）。
+    // 在动作线程执行；每步之间校验配置代次，配置重载后剩余步骤作废。
+    // ancestors 为本次触发链的祖先规则 Id（防 A→B→A 循环；深度上限 8）。
+    void executeActionSteps(const RulePtr& entry, uint64_t gen,
+                            std::vector<std::wstring> ancestors = {});
+    // 规则联动入口：按 manual 语义执行目标规则，并把祖先链传给它的动作链。
+    void triggerRuleFromChain(const std::wstring& ruleId, std::vector<std::wstring> ancestors);
 
     // 规则动作执行线程：启动程序 / 服务控制 / 断开策略都可能阻塞在
     // 「执行前询问」确认框上（最长 60s）。Debouncer 只有一个工作线程，
@@ -106,7 +127,10 @@ private:
     std::unordered_map<std::wstring, RulePtr> rules_;
     Config config_;
     uint64_t generation_ = 0;         // 每次 initialize 递增
+    uint64_t actionSeq_ = 0;          // 动作链执行序号（仅动作线程访问）
     bool paused_ = false;
+    static constexpr size_t kMaxChainDepth = 8;   // 规则联动最大深度
+    SourceContext source_;            // v3 事件源最新快照（受 mu_ 保护）
     std::function<void(const std::wstring&, RuleStatus)> onStateChanged_;
 
     std::mutex actionMu_;

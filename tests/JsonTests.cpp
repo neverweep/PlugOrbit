@@ -122,4 +122,48 @@ TTEST(json_number_nonfinite_and_overflow) {
     return true;
 }
 
+// UTF-8 BOM 必须被跳过。
+//
+// 回归背景：解析器原先不识别 BOM，配置文件由记事本 / VS Code / PowerShell
+// 保存后带 EF BB BF，解析直接失败 → daemon 判定「配置非法」→ 全部规则与设置
+// 被重置为默认值。用户只是换了个编辑器就丢掉全部配置。
+TTEST(json_parse_skips_utf8_bom) {
+    Json j;
+    std::string err;
+    const std::string withBom =
+        std::string("\xEF\xBB\xBF") + R"({"a":1,"b":[2,3],"c":"x"})";
+    EXPECT(Json::parse(withBom, j, err));
+    EXPECT(j.isObject());
+    EXPECT(j["a"].asInt() == 1);
+    EXPECT(j["b"].isArray());
+    EXPECT(j["b"].size() == 2);
+    EXPECT(j["b"][1].asInt() == 3);
+    EXPECT(j["c"].asString() == "x");
+    return true;
+}
+
+// BOM 后面必须仍是完整文档：BOM 只跳过 3 字节，不能把后续内容吃掉。
+TTEST(json_parse_bom_keeps_document_intact) {
+    Json j;
+    std::string err;
+    const std::string withBom =
+        std::string("\xEF\xBB\xBF") + R"({"settings":{"hidden_device_types":["Camera"]}})";
+    EXPECT(Json::parse(withBom, j, err));
+    EXPECT(j["settings"].isObject());
+    EXPECT(j["settings"]["hidden_device_types"].isArray());
+    EXPECT(j["settings"]["hidden_device_types"].size() == 1);
+    EXPECT(j["settings"]["hidden_device_types"][0].asString() == "Camera");
+    return true;
+}
+
+// 只有一个 BOM 也算非法（长度不足时不得越界读取）。
+TTEST(json_parse_short_bom_is_rejected) {
+    Json j;
+    std::string err;
+    EXPECT(!Json::parse(std::string("\xEF\xBB"), j, err));
+    EXPECT(!Json::parse(std::string("\xEF"), j, err));
+    EXPECT(!Json::parse(std::string(""), j, err));
+    return true;
+}
+
 void registerJsonTests() {}

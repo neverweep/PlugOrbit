@@ -1,3 +1,4 @@
+using PlugOrbit.Helpers;
 using PlugOrbit.Models;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -35,7 +36,7 @@ public static class DryRunView
             CloseButtonText = L10n.Translate("关闭"),
             DefaultButton = ContentDialogButton.Close,
         };
-        await dialog.ShowAsync();
+        await dialog.ShowDialogAsync();
     }
 
     /// <summary>构建可嵌入的报告面板（测试钩子可用它检查文本节点）。</summary>

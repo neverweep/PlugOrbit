@@ -58,6 +58,25 @@ public enum CountCompare
 
 public enum LogicOp { And = 0, Or, Not }
 
+/// <summary>条件事件源类型（v3：与 C++ EventSourceType 一一对应）。</summary>
+public enum EventSourceType { None = 0, Process = 1, Window = 2, Schedule = 3 }
+
+/// <summary>进程事件类型：正在运行 / 未运行。</summary>
+public enum ProcessEventKind { Running = 0, NotRunning = 1 }
+
+/// <summary>窗口事件类型：成为前台窗口。</summary>
+public enum WindowEventKind { Foreground = 0 }
+
+/// <summary>动作链步骤类型（v3：与 C++ ActionStepKind 一一对应）。</summary>
+public enum ActionStepKind
+{
+    Wait = 0,           // 等待毫秒数
+    RunApplication = 1, // 启动规则内的一个程序（引用 ApplicationConfig.Id）
+    RunService = 2,     // 启停 Windows 服务
+    TriggerRule = 3,    // 触发另一条规则（规则联动）
+    RunCommand = 4,     // 经 cmd.exe /c 执行命令行
+}
+
 public enum InstancePolicy { Skip = 0, Activate, NewInstance, SingleInstance, Ask }
 
 public enum DisconnectAction { KeepRunning = 0, CloseApplication, NoAction, CustomAction }
@@ -160,13 +179,13 @@ public class MatchPattern
     public bool IsEmpty => string.IsNullOrEmpty(Pattern);
 
     /// <summary>人可读的匹配描述（条件列表展示用），如「卷标 含 BACKUP」。</summary>
-    public string Describe(string label) => IsEmpty ? ""
+    public string Describe(string label, bool english = false) => IsEmpty ? ""
         : Mode switch
         {
             MatchMode.Exact => $"{label}={Pattern}",
-            MatchMode.Wildcard => $"{label} 通配 {Pattern}",
-            MatchMode.Regex => $"{label} 正则 {Pattern}",
-            _ => $"{label} 含 {Pattern}",
+            MatchMode.Wildcard => english ? $"{label} wildcard {Pattern}" : $"{label} 通配 {Pattern}",
+            MatchMode.Regex => english ? $"{label} regex {Pattern}" : $"{label} 正则 {Pattern}",
+            _ => english ? $"{label} contains {Pattern}" : $"{label} 含 {Pattern}",
         };
 }
 
@@ -200,10 +219,53 @@ public class ConditionNode
     public CountCompare CountOp { get; set; } = CountCompare.GreaterThan;
     public int CountValue { get; set; } = 1;
 
-    /// <summary>是否为属性匹配形态。</summary>
+    // ---- 形态三：事件源条件（v3；Source.Type != None 即为该形态）----
+    public EventSourceCondition Source { get; set; } = new();
+
+    /// <summary>是否为属性匹配形态（事件源与设备 ID 形态都不算）。</summary>
     public bool IsAttribute =>
         string.IsNullOrEmpty(DeviceId) &&
+        Source.Type == EventSourceType.None &&
         (Category != DeviceCategory.Unknown || Type != DeviceType.Unknown);
+
+    /// <summary>是否为事件源形态（进程/窗口/定时）。</summary>
+    public bool IsSource => Source.Type != EventSourceType.None;
+}
+
+/// <summary>事件源条件（v3）：进程 / 窗口 / 定时。</summary>
+public class EventSourceCondition
+{
+    public EventSourceType Type { get; set; } = EventSourceType.None;
+
+    // Process：进程名或路径匹配；运行 / 未运行
+    public MatchPattern Process { get; set; } = new();
+    public ProcessEventKind ProcessEvent { get; set; } = ProcessEventKind.Running;
+
+    // Window：前台窗口标题 / 类名匹配（空 = 不限）
+    public MatchPattern WindowTitle { get; set; } = new();
+    public MatchPattern WindowClass { get; set; } = new();
+    public WindowEventKind WindowEvent { get; set; } = WindowEventKind.Foreground;
+
+    // Schedule：每天触发时刻（HH:MM，分钟精度）+ 星期掩码（位 0=周一 … 6=周日）
+    public int ScheduleMinute { get; set; } = 8 * 60;
+    public int ScheduleDaysMask { get; set; } = 0x7F;
+
+    /// <summary>定时条件的 HH:MM 文本（编辑表单与列表展示用）。</summary>
+    public string ScheduleTimeText
+    {
+        get => $"{ScheduleMinute / 60:D2}:{ScheduleMinute % 60:D2}";
+        set
+        {
+            var text = (value ?? "").Trim();
+            var parts = text.Split(':');
+            if (parts.Length == 2 &&
+                int.TryParse(parts[0], out var h) && int.TryParse(parts[1], out var m) &&
+                h >= 0 && h < 24 && m >= 0 && m < 60)
+            {
+                ScheduleMinute = h * 60 + m;
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- 程序
@@ -282,6 +344,36 @@ public class RuleConfig
 
     /// <summary>规则级执行策略（v5 新增；旧配置缺省全 0 = 不限制）。</summary>
     public ExecutionPolicy Execution { get; set; } = new();
+
+    /// <summary>动作链（v3）：按顺序执行的步骤（等待/启动程序/服务/触发规则/命令）。</summary>
+    public List<ActionStep> ActionSteps { get; set; } = new();
+}
+
+/// <summary>动作链步骤（v3）：有序执行的一步。</summary>
+public class ActionStep
+{
+    public ActionStepKind Kind { get; set; } = ActionStepKind.Wait;
+    public bool Enabled { get; set; } = true;
+    public int DelayMs { get; set; }
+    // TriggerRule：目标规则 Id
+    public string TargetRuleId { get; set; } = "";
+    // RunApplication：规则内程序 Id
+    public string TargetApplicationId { get; set; } = "";
+    // RunService：服务名 + 启动/停止
+    public string TargetServiceName { get; set; } = "";
+    public bool ServiceStart { get; set; } = true;
+    // RunCommand：命令行与工作目录
+    public string CommandLine { get; set; } = "";
+    public string WorkingDirectory { get; set; } = "";
+    public bool AskUser { get; set; }
+}
+
+/// <summary>场景 / 模式（v3）：一组规则 Id 的集合。切换到某场景时，被它包含的规则启用、其余禁用。</summary>
+public class SceneConfig
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public List<string> RuleIds { get; set; } = new();
 }
 
 // ---------------------------------------------------------------- 服务动作
@@ -478,6 +570,10 @@ public class Settings
     public int NetworkDebounceMs { get; set; } = 1000;
     public int StateStableCount { get; set; } = 2;
     public int DuplicateSuppressMs { get; set; } = 2000;
+    /// <summary>过滤投屏/网络发现设备（DLNA媒体中心、电视投屏端点等），默认开。</summary>
+    public bool FilterCastDevices { get; set; } = true;
+    /// <summary>设备页「隐藏分类」：要隐藏的设备类型名集合（DeviceType 枚举名）。</summary>
+    public List<string> HiddenDeviceTypes { get; set; } = new();
 }
 
 public class LogEntry

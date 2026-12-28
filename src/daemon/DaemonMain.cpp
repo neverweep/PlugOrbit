@@ -15,6 +15,8 @@
 #include "Debouncer.h"
 #include "StateManager.h"
 #include "DeviceRegistry.h"
+#include "ProcessDetector.h"
+#include "Utils.h"
 
 #include <windows.h>
 #include <shellapi.h>
@@ -45,6 +47,11 @@ constexpr UINT kNetworkPollIntervalMs = 3000;
 // 枚举结果与注册表快照不一致时补发到达/移除事件，保证最终一致。
 constexpr UINT_PTR kUsbPnpVerifyTimerId = 0x484F;      // 'HL'+2
 constexpr UINT kUsbPnpVerifyIntervalMs = 10000;
+
+// 事件源轮询（v3）：进程集合 / 前台窗口 / 当前时间 → RuleEngine 事件源上下文。
+// 1 秒一轮：定时条件按分钟匹配，秒级轮询保证分钟边沿在 1 秒内被识别。
+constexpr UINT_PTR kSourcePollTimerId = 0x4850;        // 'HL'+3
+constexpr UINT kSourcePollIntervalMs = 1000;
 
 HWND g_msgWnd = nullptr;      // 仅消息窗口：承载设备通知与托盘回调
 hl::TrayIcon g_tray;
@@ -173,6 +180,43 @@ bool launchUi() {
     return true;
 }
 
+// ---------------------------------------------------------------- 事件源快照（v3）
+
+// 采集事件源上下文：进程集合（Toolhelp32 快照，仅保留名称与路径，转小写以便大小写
+// 不敏感匹配）、前台窗口（GetForegroundWindow 的标题与类名）、当前时间。
+// 每秒一轮；调用方（RuleEngine::updateSourceContext）会做差异比较，无变化不重求值。
+// 只取需要的数据：不枚举全部窗口（只关心前台窗口），不读取进程完整命令行。
+static hl::SourceContext collectSourceContext() {
+    hl::SourceContext ctx;
+    ctx.now = std::time(nullptr);
+
+    // 进程：一次 ProcessDetector 全量快照
+    const auto procs = hl::ProcessDetector::snapshot();
+    ctx.processes.reserve(procs.size());
+    for (const auto& p : procs) {
+        hl::ProcessEntry e;
+        e.name = hl::utils::ToLower(p.processName);
+        e.path = hl::utils::ToLower(p.executablePath);
+        ctx.processes.push_back(std::move(e));
+    }
+
+    // 前台窗口：标题 + 类名
+    HWND fg = ::GetForegroundWindow();
+    if (fg) {
+        wchar_t title[512]{};
+        wchar_t cls[256]{};
+        const int tn = ::GetWindowTextW(fg, title, 512);
+        const int cn = ::GetClassNameW(fg, cls, 256);
+        if (tn > 0 || cn > 0) {
+            hl::WindowEntry w;
+            w.title = tn > 0 ? std::wstring(title, static_cast<size_t>(tn)) : L"";
+            w.className = cn > 0 ? std::wstring(cls, static_cast<size_t>(cn)) : L"";
+            ctx.windows.push_back(std::move(w));
+        }
+    }
+    return ctx;
+}
+
 // ---------------------------------------------------------------- 托盘退出标记
 
 // 托盘「退出程序」是用户主动行为；写入标记，避免 UI 看门狗将其误判为崩溃并重启。
@@ -256,11 +300,36 @@ LRESULT CALLBACK daemonWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             hl::RuleEngine::instance().setPaused(paused);
             g_tray.setState(paused ? hl::TrayIcon::IconState::Paused
                                    : hl::TrayIcon::IconState::Normal);
+            // 托盘暂停/恢复时没有 UI 发起方：必须主动广播，否则已打开的主界面
+            // 仍按旧状态显示暂停按钮与状态标签。
+            {
+                hl::ipc::Message ev;
+                ev.type = hl::ipc::msg::kDaemonStatusChanged;
+                ev.payload["monitoring_paused"] = paused;
+                hl::ipc::IpcServer::instance().broadcast(ev);
+            }
             break;
         }
         case IDM_EXIT:
             PostMessageW(hwnd, WM_APP + 1, 0, 0);   // 走主线程统一退出流程
             break;
+        default: {
+            // 托盘「切换场景」子菜单：IDM_SCENE_BASE + 场景索引
+            const UINT cmd = LOWORD(wParam);
+            if (cmd >= hl::TrayIcon::kSceneMenuBase &&
+                cmd < hl::TrayIcon::kSceneMenuBase + hl::TrayIcon::kSceneMenuMax) {
+                const size_t idx = cmd - hl::TrayIcon::kSceneMenuBase;
+                const auto cfg = hl::ConfigManager::instance().snapshot();
+                if (idx < cfg.scenes.size()) {
+                    std::wstring err;
+                    if (!hl::daemonipc::applyScene(cfg.scenes[idx].id, err)) {
+                        hl::Logger::instance().log(0, hl::EventType::Error, L"", L"",
+                                                   L"Failed to apply scene from tray menu", err);
+                    }
+                }
+            }
+            break;
+        }
         }
         return 0;
     case kMsgTrayPaused:   // IPC 暂停/恢复 → 同步托盘图标（主线程）
@@ -301,6 +370,11 @@ LRESULT CALLBACK daemonWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         }
         if (wParam == kNetworkPollTimerId) {
             hl::DeviceMonitor::instance().verifyNetworkStates();
+            return 0;
+        }
+        if (wParam == kSourcePollTimerId) {
+            // 事件源上下文：进程/前台窗口/时间 → 规则引擎（差异比较后才重新求值）
+            hl::RuleEngine::instance().updateSourceContext(collectSourceContext());
             return 0;
         }
         break;
@@ -363,6 +437,8 @@ bool initDaemon(HINSTANCE hInst) {
         // 无需重启 daemon）。此前只更新了等级与大小上限，关掉「启用日志」后仍在写盘。
         hl::Logger::instance().applySettings(cfg.settings);
         hl::RuleEngine::instance().initialize(cfg);
+        // 监控层设置热更新（投屏/网络发现设备过滤开关等），保存设置后即时生效
+        hl::DeviceMonitor::instance().applySettings(cfg.settings);
     });
     hl::RuleEngine::instance().initialize(hl::ConfigManager::instance().config());
 
@@ -424,6 +500,11 @@ bool initDaemon(HINSTANCE hInst) {
     // 不会把启动前已存在设备误报为插入）
     SetTimer(g_msgWnd, kUsbPnpVerifyTimerId, kUsbPnpVerifyIntervalMs, nullptr);
 
+    // 事件源轮询（v3）：进程/前台窗口/时间 → 规则引擎事件源条件（每秒一轮）
+    // 首轮立即采集一次，避免启动后 1 秒内事件源规则被误判为未满足。
+    hl::RuleEngine::instance().updateSourceContext(collectSourceContext());
+    SetTimer(g_msgWnd, kSourcePollTimerId, kSourcePollIntervalMs, nullptr);
+
     // IPC 服务端
     auto& ipc = hl::ipc::IpcServer::instance();
     ipc.setRequestHandler(handleIpcRequest);
@@ -446,6 +527,7 @@ void shutdownDaemon() {
         KillTimer(g_msgWnd, kBluetoothVerifyTimerId);
         KillTimer(g_msgWnd, kNetworkPollTimerId);
         KillTimer(g_msgWnd, kUsbPnpVerifyTimerId);
+        KillTimer(g_msgWnd, kSourcePollTimerId);
     }
     // 若本次退出不是走 WM_APP+1（例如系统关机），补发一次退出事件，确保 UI 不留孤儿进程。
     // WM_APP+1 路径已广播过，这里再发一次对已断开客户端是幂等的（写失败即跳过）。

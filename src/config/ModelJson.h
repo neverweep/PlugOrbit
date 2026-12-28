@@ -10,9 +10,13 @@
 namespace hl {
 namespace modeljson {
 
-// ---- 规则（含条件树 / 程序列表 / 断开策略） ----
+// ---- 规则（含条件树 / 程序列表 / 断开策略 / 动作链） ----
 json::Json ruleToJson(const RuleConfig& r);
 bool ruleFromJson(const json::Json& rj, RuleConfig& r, std::wstring& err);
+
+// ---- 场景 / 模式（v3 新增；互斥启用一组规则） ----
+json::Json sceneToJson(const SceneConfig& s);
+bool sceneFromJson(const json::Json& sj, SceneConfig& s, std::wstring& err);
 
 // ---- 设置（容错读取：缺失字段用默认值，与配置文件向前兼容语义一致） ----
 json::Json settingsToJson(const Settings& s);

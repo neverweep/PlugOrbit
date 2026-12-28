@@ -353,7 +353,29 @@ public static class LocalCapabilities
         }
     }
 
-    /// <summary>自启动开关的真实实现：写/删 HKCU Run 注册表值（daemon 接入后移交 daemon 管理）。</summary>
+    /// <summary>
+    /// 从 Run 键命令行解析主 exe 路径（支持带引号与不带引号两种写法）。
+    /// 解析失败返回空串。
+    /// </summary>
+    private static string ExePathFromCommand(string? command)
+    {
+        if (string.IsNullOrWhiteSpace(command)) return "";
+        var cmd = command.TrimStart();
+        if (cmd.Length > 0 && cmd[0] == '"')
+        {
+            int end = cmd.IndexOf('"', 1);
+            return end > 1 ? cmd.Substring(1, end - 1) : "";
+        }
+        int sp = cmd.IndexOf(' ');
+        return sp < 0 ? cmd : cmd.Substring(0, sp);
+    }
+
+    /// <summary>
+    /// 自启动开关的真实实现：写/删 HKCU Run 注册表值。
+    /// 只管理指向「当前 exe」的自启动项：若 Run\PlugOrbit 指向另一个仍存在的 exe
+    /// （例如用户正式安装版），便携/测试实例保存设置时绝不能删除或改写它，
+    /// 否则一次独立配置目录的保存就会让正式安装的开机自启消失。
+    /// </summary>
     public static void ApplyAutoStart(Settings settings)
     {
         const string valueName = "PlugOrbit";
@@ -362,15 +384,25 @@ public static class LocalCapabilities
             using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
                 @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", writable: true);
             if (key is null) return;
-            if (settings.StartWithWindows && !string.IsNullOrEmpty(Environment.ProcessPath))
+            var myExe = Environment.ProcessPath ?? "";
+            var existing = key.GetValue(valueName) as string;
+            var existingExe = ExePathFromCommand(existing);
+            if (!string.IsNullOrEmpty(existingExe) &&
+                !string.IsNullOrEmpty(myExe) &&
+                !string.Equals(existingExe, myExe, StringComparison.OrdinalIgnoreCase) &&
+                File.Exists(existingExe))
+            {
+                return;   // 归属于另一个安装，不碰
+            }
+            if (settings.StartWithWindows && !string.IsNullOrEmpty(myExe))
             {
                 // 自启动静默进入托盘：--minimized 由 App.OnLaunched 解析，
                 // 开机后不弹主窗口（与 SyncTrayzor 等托盘应用一致）。
-                key.SetValue(valueName, $"\"{Environment.ProcessPath}\" --minimized");
+                key.SetValue(valueName, $"\"{myExe}\" --minimized");
             }
-            else
+            else if (existing is not null)
             {
-                if (key.GetValue(valueName) is not null) key.DeleteValue(valueName);
+                key.DeleteValue(valueName);
             }
         }
         catch

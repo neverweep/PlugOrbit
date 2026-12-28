@@ -21,6 +21,21 @@
 
 namespace hl {
 
+namespace {
+
+/// <summary>
+/// 事件源时间的判定粒度：分钟序号 = 星期*1440 + 时*60 + 分（周一=0）。
+/// Schedule 条件按分钟匹配，星期跨天时序号也会变化，无需单独处理跨午夜。
+/// </summary>
+int SourceMinuteOf(std::time_t t) {
+    if (t == 0) t = std::time(nullptr);
+    std::tm lt{};
+    localtime_s(&lt, &t);
+    return ((lt.tm_wday + 6) % 7) * 1440 + lt.tm_hour * 60 + lt.tm_min;
+}
+
+} // namespace
+
 RuleEngine& RuleEngine::instance() {
     static RuleEngine inst;
     return inst;
@@ -71,7 +86,7 @@ void RuleEngine::initialize(const Config& config) {
     const auto initMetas = ConfigManager::instance().snapshot().deviceMetas;
     for (auto& kv : rules_) {
         if (!kv.second->config.enabled) continue;
-        if (!evaluateConditions(kv.second->config, initDevices, initMetas)) continue;
+        if (!evaluateConditions(kv.second->config, initDevices, initMetas, source_)) continue;
         for (const auto& app : kv.second->config.applications)
             ProcessCoordinator::instance().declareNeed(kv.second->config.id, app.path);
     }
@@ -82,16 +97,23 @@ bool RuleEngine::evaluateConditions(const RuleConfig& rule) const {
     // 整轮只取一次设备列表与元数据快照，避免每条规则重复深拷贝）。
     const auto devices = DeviceRegistry::instance().list();
     const auto metas = ConfigManager::instance().snapshot().deviceMetas;
-    return EvaluateRuleConditions(rule, devices, metas);
+    SourceContext src;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        src = source_;
+    }
+    return EvaluateRuleConditions(rule, devices, metas, src);
 }
 
 bool RuleEngine::evaluateConditions(const RuleConfig& rule,
                                     const std::vector<DeviceInfo>& devices,
-                                    const std::vector<DeviceMeta>& metas) const {
+                                    const std::vector<DeviceMeta>& metas,
+                                    const SourceContext& src) const {
     // 与试运行共用同一求值器：设备 Id、分组、属性匹配（类别/名称/卷标/SSID 等）
     // 语义完全一致，避免"实际触发用一套规则、试运行显示另一套"的漂移。
     // 规则语义：Include 组满足 且 Exclude 组（默认 OR）不命中。
-    return EvaluateRuleConditions(rule, devices, metas);
+    // v3：事件源条件（进程/窗口/定时）由 src 提供上下文。
+    return EvaluateRuleConditions(rule, devices, metas, src);
 }
 
 void RuleEngine::onDeviceEvent(const DeviceEvent& e) {
@@ -104,6 +126,76 @@ void RuleEngine::onDeviceEvent(const DeviceEvent& e) {
     } else {
         evaluateAll(false);
     }
+}
+
+/// <summary>
+/// v3 事件源上下文更新：daemon 轮询采集的进程/窗口/时间快照写入引擎。
+///
+/// 只有「上次快照与本次有实质差异」（进程集合 / 前台窗口 / 星期与分钟变化）
+/// 才触发全量重求值：daemon 每秒轮询一次，若每次都 evaluateAll，规则的状态机
+/// 与动作队列会被无意义的重复评估淹没。定时条件以「分钟」为粒度，分钟数变化
+/// 必然出现在差异里，因此整分时刻的触发不会漏掉。
+/// </summary>
+void RuleEngine::updateSourceContext(const SourceContext& src) {
+    bool changed = false;
+    bool hasSourceRules = false;
+    bool minuteChanged = false;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        // 比较函数：进程/窗口集合逐项对比（顺序不敏感，按名字/路径/标题/类名排序）
+        auto sameProc = [](const std::vector<ProcessEntry>& a, const std::vector<ProcessEntry>& b) {
+            if (a.size() != b.size()) return false;
+            // 逐项比对（daemon 采集顺序稳定：按快照遍历顺序，不做排序以免丢信息）
+            for (size_t i = 0; i < a.size(); ++i) {
+                if (a[i].name != b[i].name || a[i].path != b[i].path) return false;
+            }
+            return true;
+        };
+        auto sameWin = [](const std::vector<WindowEntry>& a, const std::vector<WindowEntry>& b) {
+            if (a.size() != b.size()) return false;
+            for (size_t i = 0; i < a.size(); ++i) {
+                if (a[i].title != b[i].title || a[i].className != b[i].className) return false;
+            }
+            return true;
+        };
+        const bool processChanged = !sameProc(source_.processes, src.processes);
+        const bool windowChanged = !sameWin(source_.windows, src.windows);
+        // 时间：只关心分钟与星期（Schedule 条件的判定粒度是分钟）
+        const int oldMinute = SourceMinuteOf(source_.now);
+        const int newMinute = SourceMinuteOf(src.now);
+        minuteChanged = oldMinute != newMinute;
+        source_ = src;
+        // 配置里是否存在任何启用的事件源条件：存在则分钟变化必须求值
+        for (const auto& kv : rules_) {
+            if (!kv.second->config.enabled) continue;
+            const auto& r = kv.second->config;
+            auto hasSrc = [](const ConditionGroup& g) {
+                std::function<bool(const ConditionGroup&)> walk = [&](const ConditionGroup& grp) {
+                    for (const auto& n : grp.children) {
+                        if (!n.enabled) continue;
+                        if (n.isGroup) { if (walk(n.group)) return true; }
+                        else if (IsSourceLeaf(n)) return true;
+                    }
+                    return false;
+                };
+                return walk(g);
+            };
+            if (hasSrc(r.conditions) || hasSrc(r.exclusions)) { hasSourceRules = true; break; }
+        }
+        changed = processChanged || windowChanged || minuteChanged;
+    }
+    // 没有任何事件源条件时无需为源变化触发求值；但分钟变化仍可能影响时间窗策略，
+    // 这里保守地只在「有事件源条件」或「进程/窗口变化」时求值（分钟由定时条件驱动）。
+    if (!changed) return;
+    // 没有事件源条件时，只有分钟变化才需要重求值（时间窗等时间相关策略）；
+    // 否则进程/窗口变化的差异不可能改变任何规则的判定结果，直接跳过。
+    if (!hasSourceRules && !minuteChanged) return;
+    evaluateAll(false);
+}
+
+SourceContext RuleEngine::sourceContext() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    return source_;
 }
 
 void RuleEngine::evaluateAll(bool initial) {
@@ -124,6 +216,7 @@ void RuleEngine::evaluateFiltered(bool initial, const std::wstring* onlyReplayDe
         // 同时避免每条规则重复深拷贝整份配置。
         auto devices = DeviceRegistry::instance().list();
         const auto metas = ConfigManager::instance().snapshot().deviceMetas;
+        const SourceContext src = source_;
 
         // 启动初轮：按每条规则条件上的启动策略，逐规则剔除「仅建立快照 / 当作刚插入」
         // 的已连接设备（视为尚未到达）。同一台设备在不同规则可设不同策略，因此
@@ -163,7 +256,7 @@ void RuleEngine::evaluateFiltered(bool initial, const std::wstring* onlyReplayDe
                         }), ruleDevices.end());
                 }
             }
-            bool met = evaluateConditions(e->config, ruleDevices, metas);
+            bool met = evaluateConditions(e->config, ruleDevices, metas, src);
             if (met && !e->needsMet) toMatch.push_back(e);
             else if (!met && e->needsMet) toUnmatch.push_back(e);
             else if (initial && met) toMatch.push_back(e);
@@ -308,12 +401,13 @@ void RuleEngine::applyMatched(const RulePtr& entry) {
             // 避免确认框把 Debouncer 唯一工作线程堵住。
             if (!entry->machine->beginExecute(expectedToken)) return;
             recordTrigger(entry);
-            enqueueAction(gen, [this, entry] {
+            enqueueAction(gen, [this, entry, gen] {
                 // 排队期间条件可能已失效（applyUnmatched 会把状态打回 Waiting）：
                 // 只有仍处于 Executing 才执行，避免启动一个既已不再需要的程序。
                 if (entry->machine->status() != RuleStatus::Executing) return;
                 executeApplications(entry, false);
                 executeServiceActions(entry, true);
+                executeActionSteps(entry, gen);
                 entry->machine->markActive();
             });
         });
@@ -344,10 +438,11 @@ void RuleEngine::applyMatched(const RulePtr& entry) {
             sm.setDelayToken(1);
             if (sm.beginExecute(1)) {
                 recordTrigger(entry);
-                enqueueAction(gen, [this, entry] {
+                enqueueAction(gen, [this, entry, gen] {
                     if (entry->machine->status() != RuleStatus::Executing) return;
                     executeApplications(entry, false);
                     executeServiceActions(entry, true);
+                    executeActionSteps(entry, gen);
                     entry->machine->markActive();
                 });
             }
@@ -406,80 +501,308 @@ void RuleEngine::applyUnmatched(const RulePtr& entry) {
     entry->machine->markUnmatched();
 }
 
+void RuleEngine::launchApplication(const RulePtr& entry, const ApplicationConfig& app,
+                                   std::optional<ProcessIndex>* procIdxCache) {
+    if (!app.enabled) return;   // 条目级禁用：不启动该程序
+
+    // 一次进程快照服务本规则的全部程序条目：缓存由调用方传入（executeApplications
+    // 跨程序共享；动作链 RunApplication 传入局部 cache 变量或 nullptr 各自建）。
+    std::optional<ProcessIndex> localIdx;
+    std::optional<ProcessIndex>* procIdx = procIdxCache ? procIdxCache : &localIdx;
+    if (!procIdx->has_value()) procIdx->emplace(ProcessIndex::build());
+    ProcessSnapshot detected;
+    auto matches = (*procIdx)->findByPath(app.path);
+    const bool alreadyRunning = !matches.empty();
+    if (alreadyRunning) detected = matches.front();
+
+    if (alreadyRunning) {
+        switch (app.instancePolicy) {
+        case InstancePolicy::Skip:
+            HL_LOG(2, EventType::Info, L"", entry->config.id, L"Launch app",
+                   app.name + L" already running; skipped (instance policy: Skip)");
+            return;
+        case InstancePolicy::Activate:
+            ProcessLauncher::activateWindow(detected.pid);
+            HL_LOG(2, EventType::Info, L"", entry->config.id, L"Launch app",
+                   app.name + L" already running; activated its window");
+            return;
+        case InstancePolicy::SingleInstance:
+            return;
+        case InstancePolicy::Ask:
+            return;
+        case InstancePolicy::NewInstance:
+            break;
+        }
+    }
+
+    if (app.instancePolicy == InstancePolicy::SingleInstance) {
+        auto owned = ProcessManager::instance().findByExe(app.path);
+        if (!owned.empty()) return;
+    }
+
+    // 「执行前询问」：条目被用户标记为 askUser 时，启动前弹确认框。
+    // 拒绝 / 超时 / 弹窗失败一律跳过该程序（安全侧不执行）。
+    // 运行在规则动作线程（非 Debouncer 线程），等待确认不会阻塞设备防抖。
+    if (app.askUser) {
+        if (!UserPrompt::confirmLocalized(
+                L"PlugOrbit: Launch confirmation",
+                L"Launch app \"" + app.name + L"\"?\n" + app.path,
+                L"PlugOrbit：启动确认",
+                L"启动程序「" + app.name + L"」？\n" + app.path,
+                60000, actionCancelEvent())) {
+            HL_LOG(2, EventType::Info, L"", entry->config.id, L"Launch app",
+                   app.name + L" launch cancelled (user declined)");
+            return;
+        }
+    }
+
+    LaunchResult result = ProcessLauncher::launch(app);
+    if (!result.success) {
+        HL_LOG(1, EventType::AppLaunchFailed, L"", entry->config.id, L"Launch app", result.error);
+        StateManager::instance().setResult(entry->config.id, false, result.error);
+        entry->machine->markError();
+        return;
+    }
+
+    OwnedProcess owned;
+    owned.ruleId = entry->config.id;
+    owned.applicationId = app.id;
+    owned.pid = result.pid;
+    owned.creationTime = result.creationTime;
+    owned.executablePath = app.path;
+    owned.launchTime = utils::Now();
+    ProcessManager::instance().registerProcess(owned);
+
+    HL_LOG(2, EventType::AppLaunched, L"", entry->config.id, L"Launch app",
+           app.name + L" (PID " + std::to_wstring(result.pid) + L")");
+    StateManager::instance().setResult(entry->config.id, true, L"Started " + app.name);
+    // 新进程已启动：清空共享快照缓存，本规则后续条目需重新拍快照才能看到它
+    if (procIdxCache) procIdxCache->reset();
+}
+
 void RuleEngine::executeApplications(const RulePtr& entry, bool manual) {
     (void)manual;
-    // 一次进程快照服务本规则的全部程序条目（原实现每个程序做一次全量快照）。
+    // 一次进程快照服务本规则的全部程序条目（跨程序共享缓存；只有真正启动了
+    // 新进程时才由 launchApplication 清空缓存，其余条目复用同一份快照）。
     std::optional<ProcessIndex> procIdx;
     for (const auto& app : entry->config.applications) {
-        if (!app.enabled) continue;   // 条目级禁用：不启动该程序
-        if (!procIdx) procIdx.emplace(ProcessIndex::build());
-        ProcessSnapshot detected;
-        auto matches = procIdx->findByPath(app.path);
-        const bool alreadyRunning = !matches.empty();
-        if (alreadyRunning) detected = matches.front();
-
-        if (alreadyRunning) {
-            switch (app.instancePolicy) {
-            case InstancePolicy::Skip:
-                HL_LOG(2, EventType::Info, L"", entry->config.id, L"Launch app",
-                       app.name + L" already running; skipped (instance policy: Skip)");
-                continue;
-            case InstancePolicy::Activate:
-                ProcessLauncher::activateWindow(detected.pid);
-                HL_LOG(2, EventType::Info, L"", entry->config.id, L"Launch app",
-                       app.name + L" already running; activated its window");
-                continue;
-            case InstancePolicy::SingleInstance:
-                continue;
-            case InstancePolicy::Ask:
-                continue;
-            case InstancePolicy::NewInstance:
-                break;
-            }
-        }
-
-        if (app.instancePolicy == InstancePolicy::SingleInstance) {
-            auto owned = ProcessManager::instance().findByExe(app.path);
-            if (!owned.empty()) continue;
-        }
-
-        // 「执行前询问」：条目被用户标记为 askUser 时，启动前弹确认框。
-        // 拒绝 / 超时 / 弹窗失败一律跳过该程序（安全侧不执行）。
-        // 运行在规则动作线程（非 Debouncer 线程），等待确认不会阻塞设备防抖。
-        if (app.askUser) {
-            if (!UserPrompt::confirm(L"PlugOrbit: Launch confirmation",
-                    L"Launch app \"" + app.name + L"\"?\n" + app.path,
-                    60000, actionCancelEvent())) {
-                HL_LOG(2, EventType::Info, L"", entry->config.id, L"Launch app",
-                       app.name + L" launch cancelled (user declined)");
-                continue;
-            }
-        }
-
-        LaunchResult result = ProcessLauncher::launch(app);
-        if (!result.success) {
-            HL_LOG(1, EventType::AppLaunchFailed, L"", entry->config.id, L"Launch app", result.error);
-            StateManager::instance().setResult(entry->config.id, false, result.error);
-            entry->machine->markError();
-            continue;
-        }
-
-        OwnedProcess owned;
-        owned.ruleId = entry->config.id;
-        owned.applicationId = app.id;
-        owned.pid = result.pid;
-        owned.creationTime = result.creationTime;
-        owned.executablePath = app.path;
-        owned.launchTime = utils::Now();
-        ProcessManager::instance().registerProcess(owned);
-        procIdx.reset();   // 新进程已启动：本规则后续条目需重新拍快照才能看到它
-
-        HL_LOG(2, EventType::AppLaunched, L"", entry->config.id, L"Launch app",
-               app.name + L" (PID " + std::to_wstring(result.pid) + L")");
-        StateManager::instance().setResult(entry->config.id, true, L"Started " + app.name);
+        if (!app.enabled) continue;
+        launchApplication(entry, app, &procIdx);
     }
     // 清理已退出的登记进程：仅在规则触发时低频执行，避免归属表无限增长。
     ProcessManager::instance().pruneDead();
+}
+
+// ---------------------------------------------------------------- 动作链（v3）
+// 借鉴 EventGhost 的动作链：触发后按顺序执行的步骤序列。
+// 运行在规则动作线程（单一串行队列），因此 Wait 直接用可中断的 sleep 实现，
+// 不会阻塞设备防抖或 IPC 会话线程；每次进入下一步前校验配置代次，
+// 配置热重载后剩余步骤直接作废。
+//
+// 步骤支持：
+//   Wait            —— 等待 N 毫秒（0..600000），期间可被退出事件中断
+//   RunApplication  —— 启动本规则 applications 中指定 id 的程序（复用 launchApplication）
+//   RunService      —— 启动/停止一个 Windows 服务（ServiceManager::Control）
+//   TriggerRule     —— 触发另一条规则（联动；带递归深度上限防循环）
+//   RunCommand      —— 经 cmd.exe /c 执行命令行（可选执行前确认）
+//
+// 每条步骤的成败都写入日志；失败时把结果设为失败并让规则进入 Error，
+// 但不终止后续步骤（与程序启动的既有语义一致：逐条尽力执行）。
+void RuleEngine::executeActionSteps(const RulePtr& entry, uint64_t gen,
+                                    std::vector<std::wstring> ancestors) {
+    // 规则配置在入口处取快照（entry->config 在锁内读取后副本使用，避免动作执行
+    // 期间配置热重载修改 vector 造成迭代器失效）。
+    std::vector<ActionStep> steps;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (gen != generation_) return;
+        steps = entry->config.actionSteps;
+    }
+    if (steps.empty()) return;
+
+    std::optional<ProcessIndex> procIdx;   // RunApplication 共享的进程快照缓存
+    for (const auto& step : steps) {
+        if (!step.enabled) continue;
+        // 每步前检查代次：配置热重载后剩余步骤作废
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            if (gen != generation_) return;
+        }
+        switch (step.kind) {
+        case ActionStepKind::Wait: {
+            const int ms = std::max(0, std::min(600000, step.delayMs));
+            if (ms <= 0) break;
+            // 可中断等待：分片等待，每片检查取消事件
+            const HANDLE cancel = actionCancelEvent();
+            int remain = ms;
+            while (remain > 0) {
+                const int slice = std::min(remain, 100);
+                if (cancel) {
+                    if (::WaitForSingleObject(cancel, static_cast<DWORD>(slice)) == WAIT_OBJECT_0)
+                        return;   // daemon 退出：中止剩余步骤
+                } else {
+                    ::Sleep(static_cast<DWORD>(slice));
+                }
+                remain -= slice;
+                std::lock_guard<std::mutex> lk(mu_);
+                if (gen != generation_) return;
+            }
+            break;
+        }
+        case ActionStepKind::RunApplication: {
+            const ApplicationConfig* app = nullptr;
+            for (const auto& a : entry->config.applications) {
+                if (a.id == step.targetApplicationId) { app = &a; break; }
+            }
+            if (!app) {
+                const std::wstring detail = L"Action step: target application not found: " +
+                                            (step.targetApplicationId.empty() ? L"<not set>" : step.targetApplicationId);
+                HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
+                StateManager::instance().setResult(entry->config.id, false, detail);
+                break;
+            }
+            if (step.askUser) {
+                const std::wstring name = app->name.empty() ? app->path : app->name;
+                if (!UserPrompt::confirmLocalized(
+                        L"PlugOrbit: Action chain confirmation",
+                        L"Run application \"" + name + L"\"?\n" + app->path,
+                        L"PlugOrbit：动作链确认",
+                        L"运行程序「" + name + L"」？\n" + app->path,
+                        60000, actionCancelEvent())) {
+                    HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain",
+                           name + L" launch cancelled (user declined)");
+                    break;
+                }
+            }
+            launchApplication(entry, *app, &procIdx);
+            break;
+        }
+        case ActionStepKind::RunService: {
+            if (step.targetServiceName.empty()) {
+                const std::wstring detail = L"Action step: service name is empty";
+                HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
+                StateManager::instance().setResult(entry->config.id, false, detail);
+                break;
+            }
+            if (step.askUser) {
+                const std::wstring verb = step.serviceStart ? L"Start" : L"Stop";
+                if (!UserPrompt::confirmLocalized(
+                        L"PlugOrbit: Action chain confirmation",
+                        verb + L" service \"" + step.targetServiceName + L"\"?",
+                        L"PlugOrbit：动作链确认",
+                        std::wstring(step.serviceStart ? L"启动" : L"停止") + L"服务「" +
+                            step.targetServiceName + L"」？",
+                        60000, actionCancelEvent())) {
+                    HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain",
+                           verb + L" " + step.targetServiceName + L" cancelled (user declined)");
+                    break;
+                }
+            }
+            const auto outcome = ServiceManager::Control(step.targetServiceName, step.serviceStart);
+            const std::wstring verb = step.serviceStart ? L"Start " : L"Stop ";
+            const std::wstring detail = verb + step.targetServiceName +
+                (outcome.success ? L": " + outcome.detail : L" failed: " + outcome.detail);
+            if (outcome.success) {
+                HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain", detail);
+            } else {
+                HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
+                StateManager::instance().setResult(entry->config.id, false, detail);
+            }
+            break;
+        }
+        case ActionStepKind::TriggerRule: {
+            if (step.targetRuleId.empty()) {
+                const std::wstring detail = L"Action step: target rule id is empty";
+                HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
+                StateManager::instance().setResult(entry->config.id, false, detail);
+                break;
+            }
+            if (step.askUser) {
+                if (!UserPrompt::confirmLocalized(
+                        L"PlugOrbit: Action chain confirmation",
+                        L"Trigger rule \"" + step.targetRuleId + L"\"?",
+                        L"PlugOrbit：动作链确认",
+                        L"触发规则「" + step.targetRuleId + L"」？",
+                        60000, actionCancelEvent())) {
+                    HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain",
+                           L"Trigger rule " + step.targetRuleId + L" cancelled (user declined)");
+                    break;
+                }
+            }
+            // 规则联动：显式触发目标规则（忽略其自身条件，作为动作执行）。
+            // 防循环：祖先链重复（A→B→A）或深度达到上限即拒绝，避免无限触发。
+            // 注意：TriggerRule 经由动作线程排队执行，因此不能靠线程局部计数判断深度，
+            // 必须把祖先链随动作一起传递。
+            {
+                auto chain = ancestors;
+                chain.push_back(entry->config.id);
+                const bool cycle = std::find(chain.begin(), chain.end(), step.targetRuleId) != chain.end();
+                if (cycle) {
+                    const std::wstring detail = L"Action step: trigger cycle detected, skipped: " + step.targetRuleId;
+                    HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
+                    StateManager::instance().setResult(entry->config.id, false, detail);
+                    break;
+                }
+                if (chain.size() > kMaxChainDepth) {
+                    const std::wstring detail = L"Action step: trigger chain depth limit reached (" +
+                                                std::to_wstring(kMaxChainDepth) + L")";
+                    HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
+                    StateManager::instance().setResult(entry->config.id, false, detail);
+                    break;
+                }
+                HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain",
+                       L"Trigger rule " + step.targetRuleId);
+                triggerRuleFromChain(step.targetRuleId, std::move(chain));
+            }
+            break;
+        }
+        case ActionStepKind::RunCommand: {
+            if (step.commandLine.empty()) {
+                const std::wstring detail = L"Action step: command line is empty";
+                HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
+                StateManager::instance().setResult(entry->config.id, false, detail);
+                break;
+            }
+            if (step.askUser) {
+                if (!UserPrompt::confirmLocalized(
+                        L"PlugOrbit: Action chain confirmation",
+                        L"Run command?\n" + step.commandLine,
+                        L"PlugOrbit：动作链确认",
+                        L"执行命令？\n" + step.commandLine,
+                        60000, actionCancelEvent())) {
+                    HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain",
+                           L"Command cancelled (user declined)");
+                    break;
+                }
+            }
+            // 经 cmd.exe /c 执行：命令行原样传给 cmd（与「运行」对话框语义一致）。
+            std::wstring cmdLine = L"cmd.exe /c " + step.commandLine;
+            std::vector<wchar_t> cmdBuf(cmdLine.begin(), cmdLine.end());
+            cmdBuf.push_back(L'\0');
+            STARTUPINFOW si{};
+            si.cb = sizeof(si);
+            si.dwFlags = STARTF_USESHOWWINDOW;
+            si.wShowWindow = SW_HIDE;
+            PROCESS_INFORMATION pi{};
+            const std::wstring cwd = step.workingDirectory;
+            const BOOL ok = ::CreateProcessW(nullptr, cmdBuf.data(), nullptr, nullptr, FALSE,
+                                             0, nullptr, cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
+            if (!ok) {
+                const DWORD e = ::GetLastError();
+                const std::wstring detail = L"Run command failed (CreateProcess error " +
+                                            std::to_wstring(e) + L"): " + step.commandLine;
+                HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
+                StateManager::instance().setResult(entry->config.id, false, detail);
+                break;
+            }
+            ::CloseHandle(pi.hThread);
+            ::CloseHandle(pi.hProcess);
+            HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain",
+                   L"Run command: " + step.commandLine);
+            break;
+        }
+        }
+    }
 }
 
 /// <summary>
@@ -502,8 +825,12 @@ void RuleEngine::executeServiceActions(const RulePtr& entry, bool onConnect) {
             const std::wstring verb = (kind == ServiceActionKind::Start ? L"start" : L"stop");
             const std::wstring msg = std::wstring(onConnect ? L"Device connected. " : L"Device disconnected. ")
                                    + std::wstring(L"Start or stop service \"") + disp + L"\"?\n" + s.name;
-            if (!UserPrompt::confirm(L"PlugOrbit: Service action confirmation", msg, 60000,
-                                     actionCancelEvent())) {
+            const std::wstring zhMsg = std::wstring(onConnect ? L"设备已连接。" : L"设备已断开。")
+                                     + L"启动或停止服务「" + disp + L"」？\n" + s.name;
+            if (!UserPrompt::confirmLocalized(
+                    L"PlugOrbit: Service action confirmation", msg,
+                    L"PlugOrbit：服务动作确认", zhMsg, 60000,
+                    actionCancelEvent())) {
                 HL_LOG(2, EventType::Info, L"", entry->config.id, L"Service action",
                        verb + L" " + disp + L" cancelled (user declined)");
                 continue;
@@ -587,8 +914,11 @@ void RuleEngine::applyDisconnectPolicy(const RulePtr& entry) {
             // 「执行前询问」：条目被标记 askUser 时，关闭前先征求用户同意。
             // 拒绝 / 超时 / 弹窗失败 → 跳过整个程序的关闭（安全侧保留运行）。
             if (app.askUser) {
-                if (!UserPrompt::confirm(L"PlugOrbit: Close app confirmation",
+                if (!UserPrompt::confirmLocalized(
+                        L"PlugOrbit: Close app confirmation",
                         L"Device disconnected. Close app \"" + app.name + L"\"?\n" + app.path,
+                        L"PlugOrbit：关闭程序确认",
+                        L"设备已断开。关闭程序「" + app.name + L"」？\n" + app.path,
                         60000, actionCancelEvent())) {
                     HL_LOG(2, EventType::Info, L"", entry->config.id, L"Close app",
                            app.name + L" close cancelled (user declined)");
@@ -647,9 +977,10 @@ void RuleEngine::evaluateRule(const std::wstring& ruleId, bool manual) {
             // 注意：releaseNeed 与 markUnmatched 必须跟 execute 放在同一个动作里，
             // 否则动作线程里的 markError() 会在规则已被打回 Waiting 之后把状态改成
             // Error（永久卡死）。状态机迁移与副作用保持同一线程内的先后顺序。
-            const bool queued = enqueueAction(target->generation, [this, target, ruleId] {
+            const bool queued = enqueueAction(target->generation, [this, target, ruleId, gen = target->generation] {
                 executeApplications(target, true);
                 executeServiceActions(target, true);
+                executeActionSteps(target, gen);
                 target->machine->markActive();
                 for (const auto& app : target->config.applications)
                     ProcessCoordinator::instance().releaseNeed(ruleId, app.path);
@@ -664,6 +995,58 @@ void RuleEngine::evaluateRule(const std::wstring& ruleId, bool manual) {
     }
     if (met && !target->needsMet) applyMatched(target);
     else if (!met && target->needsMet) applyUnmatched(target);
+}
+
+/// <summary>
+/// 规则联动入口（动作链 TriggerRule）：在动作线程上排队执行目标规则一次，
+/// 忽略目标规则自身条件（与手动测试同一语义）。
+/// 与 evaluateRule(id, true) 的区别：把触发链祖先传给目标规则的动作链，
+/// 用于识别 A→B→A 循环并限制最大链深（见 executeActionSteps）。
+/// </summary>
+void RuleEngine::triggerRuleFromChain(const std::wstring& ruleId,
+                                       std::vector<std::wstring> ancestors) {
+    RulePtr target;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        auto it = rules_.find(ruleId);
+        if (it == rules_.end()) {
+            HL_LOG(1, EventType::Error, L"", L"", L"Action chain",
+                   L"Trigger rule not found: " + ruleId);
+            return;
+        }
+        if (!it->second->config.enabled) {
+            HL_LOG(2, EventType::Info, L"", ruleId, L"Action chain",
+                   L"Target rule is disabled; skipped");
+            return;
+        }
+        target = it->second;
+    }
+    if (!target->machine->tryBeginExecution()) return;
+    for (const auto& app : target->config.applications)
+        ProcessCoordinator::instance().declareNeed(ruleId, app.path);
+    target->machine->beginDelay();
+    target->machine->setDelayToken(1);
+    if (!target->machine->beginExecute(1)) {
+        for (const auto& app : target->config.applications)
+            ProcessCoordinator::instance().releaseNeed(ruleId, app.path);
+        target->machine->markUnmatched();
+        return;
+    }
+    const uint64_t gen = target->generation;
+    const bool queued = enqueueAction(gen, [this, target, ruleId, gen, ancestors] {
+        executeApplications(target, true);
+        executeServiceActions(target, true);
+        executeActionSteps(target, gen, std::move(ancestors));
+        target->machine->markActive();
+        for (const auto& app : target->config.applications)
+            ProcessCoordinator::instance().releaseNeed(ruleId, app.path);
+        target->machine->markUnmatched();
+    });
+    if (!queued) {
+        for (const auto& app : target->config.applications)
+            ProcessCoordinator::instance().releaseNeed(ruleId, app.path);
+        target->machine->markUnmatched();
+    }
 }
 
 void RuleEngine::setRuleEnabled(const std::wstring& ruleId, bool enabled) {

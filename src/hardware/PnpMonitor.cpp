@@ -41,6 +41,23 @@ DeviceType ClassifyPnpClass(const std::wstring& cls, const std::wstring& name) {
 
 } // namespace
 
+// 注意：SWD\MMDEVAPI（本机音频端点）等正常软件设备刻意不在名单里——
+// 只过滤「随网络发现状态成批进出」的投屏/媒体渲染设备，避免误伤本机实体外设。
+bool IsNetworkDiscoveryDeviceId(const std::wstring& id) {
+    if (id.empty()) return false;
+    const std::wstring lower = utils::ToLower(id);
+    static const wchar_t* kMarkers[] = {
+        L"swd\\dafupnpprovider",   // DLNA/UPnP 发现设备（DLNA媒体中心、电视投屏端点）
+        L"swd\\dafwsdprovider",    // WSD（WS-Discovery）发现设备
+        L"msmir",                  // Miracast 无线投屏虚拟设备栈
+        L"miradis",                // Miracast 远程显示
+    };
+    for (auto* m : kMarkers) {
+        if (lower.find(m) != std::wstring::npos) return true;
+    }
+    return false;
+}
+
 HDEVNOTIFY PnpMonitor::registerNotification(HWND hwnd) {
     // 监听所有设备接口（含自定义类），用于音频/摄像头/HID/游戏控制器/扩展坞等
     DEV_BROADCAST_DEVICEINTERFACE_W filter{};
@@ -59,6 +76,10 @@ bool PnpMonitor::processBroadcast(DWORD eventType, DEV_BROADCAST_HDR* hdr, Devic
     auto* iface = reinterpret_cast<DEV_BROADCAST_DEVICEINTERFACE_W*>(hdr);
     std::wstring path = iface->dbcc_name;
     if (path.empty()) return false;
+    // 过滤投屏/网络发现软件设备（DLNA媒体中心、电视投屏端点等）：
+    // 网络一抖它们就成批进出事件流，不是用户可配置规则的实体硬件。
+    // 必须在写 DeviceRegistry 之前拦下，否则设备列表会留下幽灵条目。
+    if (filterCastDevices_ && IsNetworkDiscoveryDeviceId(path)) return false;
     bool arrival = (eventType == DBT_DEVICEARRIVAL);
     bool remove = (eventType == DBT_DEVICEREMOVECOMPLETE);
     if (!arrival && !remove) return false;
@@ -174,6 +195,8 @@ std::vector<DeviceInfo> PnpMonitor::enumerate() {
                 info.identity.type = ClassifyPnpClass(cls, info.identity.friendlyName);
                 utils::EnsureFriendlyName(info.identity);
                 if (info.identity.instanceId.empty()) continue;
+                // 过滤投屏/网络发现软件设备，与 processBroadcast 口径一致
+                if (filterCastDevices_ && IsNetworkDiscoveryDeviceId(info.identity.instanceId)) continue;
                 info.identity.id = L"PNP\\" + info.identity.instanceId;
                 info.identity.physicalId = info.identity.instanceId;
                 uint16_t vid = 0, pid = 0;

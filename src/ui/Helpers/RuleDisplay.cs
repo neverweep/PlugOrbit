@@ -28,10 +28,14 @@ public static class RuleDisplay
         var parts = group.Children.Select(n => n.IsGroup
             ? "[" + ConditionSummary(n.Group) + "]"
             : NodeText(n));
-        // 逻辑连接词用中文（与 EnumText.Logic 一致），取反组标注「取反」
-        var join = group.Logic == Models.LogicOp.And ? " 且 " : " 或 ";
+        // 逻辑连接词与取反标注随界面语言；中文与 EnumText.Logic 保持一致
+        bool en = L10n.IsEnglish;
+        var join = group.Logic == Models.LogicOp.And ? (en ? " and " : " 且 ")
+                                                    : (en ? " or " : " 或 ");
         var text = string.Join(join, parts);
-        return group.Logic == Models.LogicOp.Not ? "取反（" + text + "）" : text;
+        return group.Logic == Models.LogicOp.Not
+            ? (en ? "Not (" + text + ")" : "取反（" + text + "）")
+            : text;
     }
 
     private static string NodeText(Models.ConditionNode n) => ConditionText(n);
@@ -44,9 +48,15 @@ public static class RuleDisplay
         // 明确标出「条件组」，与设备页的「设备组」（group:名称）区分开
         if (n.IsGroup)
         {
-            var head = $"条件组：{EnumText.Logic(n.Group.Logic)}（{n.Group.Children.Count} 项）";
-            return n.Group.Children.Count == 0 ? head + "（空组，永不成立）" : head;
+            var head = L10n.IsEnglish
+                ? $"Condition group: {EnumText.Logic(n.Group.Logic)} ({n.Group.Children.Count} item(s))"
+                : $"条件组：{EnumText.Logic(n.Group.Logic)}（{n.Group.Children.Count} 项）";
+            return n.Group.Children.Count == 0
+                ? head + (L10n.IsEnglish ? " (empty, never met)" : "（空组，永不成立）")
+                : head;
         }
+        // 事件源叶子（进程 / 窗口 / 定时）：独立于设备快照的第三形态条件
+        if (n.IsSource) return SourceText(n.Source);
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(n.DeviceId))
         {
@@ -69,6 +79,76 @@ public static class RuleDisplay
         var specific = SpecificDescribe(n);
         return string.Join(" · ", parts) + " · " +
                (specific.Length > 0 ? specific : EnumText.Condition(n.State));
+    }
+
+    /// <summary>事件源条件（进程 / 窗口 / 定时）的单行摘要，按当前界面语言生成。</summary>
+    public static string SourceText(Models.EventSourceCondition s)
+    {
+        bool en = L10n.IsEnglish;
+        switch (s.Type)
+        {
+            case Models.EventSourceType.Process:
+                var p = s.Process.Describe(en ? "Process" : "进程", en);
+                if (p.Length == 0) p = en ? "any process" : "任意进程";
+                return s.ProcessEvent == Models.ProcessEventKind.NotRunning
+                    ? (en ? p + " not running" : p + " 未运行")
+                    : (en ? p + " running" : p + " 运行中");
+            case Models.EventSourceType.Window:
+                var w = new List<string> { en ? "Foreground window" : "前台窗口" };
+                var title = s.WindowTitle.Describe(en ? "Title" : "标题", en);
+                if (title.Length > 0) w.Add(title);
+                var cls = s.WindowClass.Describe(en ? "Class" : "类名", en);
+                if (cls.Length > 0) w.Add(cls);
+                return string.Join(" · ", w);
+            case Models.EventSourceType.Schedule:
+                var days = new List<string>();
+                string[] names = en
+                    ? new[] { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
+                    : new[] { "周一", "周二", "周三", "周四", "周五", "周六", "周日" };
+                for (int i = 0; i < 7; i++)
+                    if ((s.ScheduleDaysMask & (1 << i)) != 0) days.Add(names[i]);
+                var dayText = days.Count == 0 ? (en ? "no weekday" : "未选星期")
+                    : days.Count == 7 ? (en ? "every day" : "每天")
+                    : string.Join(en ? ", " : "、", days);
+                return en ? $"Scheduled {s.ScheduleTimeText} · {dayText}"
+                          : $"定时 {s.ScheduleTimeText} · {dayText}";
+            default:
+                return en ? "Event source" : "事件源";
+        }
+    }
+
+    /// <summary>动作链的单行摘要（按步骤顺序拼接）。</summary>
+    public static string ActionStepsSummary(Models.RuleConfig rule)
+    {
+        if (rule.ActionSteps is null || rule.ActionSteps.Count == 0) return "";
+        var parts = new List<string>();
+        foreach (var s in rule.ActionSteps)
+        {
+            if (!s.Enabled) continue;
+            parts.Add(ActionStepText(s, rule));
+        }
+        return parts.Count == 0 ? "" : string.Join(" → ", parts);
+    }
+
+    /// <summary>单个动作步骤的展示文本。</summary>
+    public static string ActionStepText(Models.ActionStep s, Models.RuleConfig? rule = null)
+    {
+        switch (s.Kind)
+        {
+            case Models.ActionStepKind.Wait:
+                return $"等待 {s.DelayMs} 毫秒";
+            case Models.ActionStepKind.RunApplication:
+                var app = rule?.Applications.FirstOrDefault(a => a.Id == s.TargetApplicationId);
+                return "启动程序 " + (app is null ? (string.IsNullOrEmpty(s.TargetApplicationId) ? "（未选择）" : s.TargetApplicationId) : app.Name);
+            case Models.ActionStepKind.RunService:
+                return (s.ServiceStart ? "启动服务 " : "停止服务 ") + (string.IsNullOrEmpty(s.TargetServiceName) ? "（未选择）" : s.TargetServiceName);
+            case Models.ActionStepKind.TriggerRule:
+                return "触发规则 " + (string.IsNullOrEmpty(s.TargetRuleId) ? "（未选择）" : s.TargetRuleId);
+            case Models.ActionStepKind.RunCommand:
+                return "执行命令 " + (string.IsNullOrEmpty(s.CommandLine) ? "（空）" : s.CommandLine);
+            default:
+                return "动作";
+        }
     }
 
     /// <summary>设备类型专有条件的单行摘要（有专有设置时取代普通状态文本）。</summary>

@@ -43,6 +43,9 @@ public static class L10n
     private static readonly ConditionalWeakTable<ListViewBase, object> _translatedLists = new();
     private static readonly ConditionalWeakTable<FrameworkElement, object> _pendingContainers = new();
 
+    /// <summary>当前实际生效的是否为英文界面（供动态拼接文案直接按语言生成）。</summary>
+    public static bool IsEnglish => _effective == FallbackCulture;
+
     /// <summary>当前语言选择：auto（跟随系统）/ zh-CN / en-US。</summary>
     public static string SelectedLanguage
     {
@@ -90,8 +93,10 @@ public static class L10n
 
         // 片段表本身也是 en-US/Resources.resw 中的词条（键为中文片段，值为英文片段），
         // 用于插值/拼接动态文案的兜底翻译；长片段优先，避免被短片段截断。
+        // 键的筛选必须同时包含全角标点（。，））等「」）：否则 "已启用 3 项。" 这类拼接文案
+        // 在替换掉中文后还会残留全角标点（ContainsCjk 只判汉字，不覆盖标点）。
         _fragOrdered = _fallback
-            .Where(kv => ContainsCjk(kv.Key))
+            .Where(kv => ContainsCjk(kv.Key) || ContainsCjkPunctuation(kv.Key))
             .OrderByDescending(kv => kv.Key.Length)
             .ToList();
     }
@@ -117,6 +122,7 @@ public static class L10n
 
         // 幂等性：控件已翻译过的英文文案、数字、产品名或用户数据不是资源键，
         // 无中文字符时原样返回，避免页面重复 Loaded 时被误判为缺失。
+        // 纯全角标点串（如规则名「（1）」）属用户数据，同样原样返回，不得被片段替换改写。
         if (!ContainsCjk(text)) return text;
 
         // 仅英文界面尝试片段替换：用 en-US 资源中的片段词条翻译插值/拼接文案。
@@ -129,6 +135,8 @@ public static class L10n
                 if (s.Contains(kv.Key, StringComparison.Ordinal))
                     s = s.Replace(kv.Key, kv.Value, StringComparison.Ordinal);
             }
+            // 只以「是否仍有汉字」判定成功：全角标点已被上面的标点片段替换掉；
+            // 若个别标点未命中词典，仍返回已翻译的英文片段而不是整段回退中文。
             if (!ContainsCjk(s)) return s;
         }
 
@@ -145,13 +153,33 @@ public static class L10n
         return false;
     }
 
+    /// <summary>CJK 标点（。、「」（）等全角符号）：不属汉字但同样需要片段替换。</summary>
+    private static bool ContainsCjkPunctuation(string s)
+    {
+        foreach (var ch in s)
+            if ((ch >= '\u3000' && ch <= '\u303f') || (ch >= '\uff00' && ch <= '\uffef')) return true;
+        return false;
+    }
+
+    // 诊断日志去重与上限：页面每次 Loaded/刷新都会走一遍可视化树，
+    // 同一批「未翻译提示」会被反复记录；原实现每次 File.AppendAllText，
+    // 长时间运行后 ui-l10n.log 会无限膨胀（实测 >5MB）并带来无谓磁盘 IO。
+    private static readonly HashSet<string> _loggedMessages = new HashSet<string>(StringComparer.Ordinal);
+    private const long MaxLogBytes = 512 * 1024;
+
     private static void Log(string message)
     {
+        lock (_loggedMessages)
+        {
+            if (!_loggedMessages.Add(message)) return;
+        }
         try
         {
             var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "PlugOrbit", "ui-l10n.log");
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var fi = new FileInfo(path);
+            if (fi.Exists && fi.Length > MaxLogBytes) return;
             File.AppendAllText(path, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}\n", Encoding.UTF8);
         }
         catch { /* 日志目录不可写时忽略，不影响界面呈现 */ }
@@ -318,6 +346,20 @@ public static class L10n
         if (!visited.Add(node)) return;
 
         TranslateProperties(node);
+
+        // Expander.Header 是 object 类型，反射里的 string 属性覆盖不到，单独翻译。
+        if (node is Expander exp)
+        {
+            if (exp.Header is string headerText)
+            {
+                var tr = Translate(headerText);
+                if (!ReferenceEquals(tr, headerText)) exp.Header = tr;
+            }
+            else if (exp.Header is DependencyObject headerObj)
+            {
+                ApplyNode(headerObj, visited);
+            }
+        }
 
         if (node is ContentControl cc && cc.Content is DependencyObject contentObj)
             ApplyNode(contentObj, visited);

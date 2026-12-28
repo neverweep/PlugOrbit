@@ -39,6 +39,9 @@ public:
     // 线程安全地修改设备别名/分组列表并落盘（设备元数据是配置的一部分）。
     bool mutateDeviceMetas(const std::function<bool(std::vector<DeviceMeta>&)>& fn, std::wstring& err);
 
+    // 线程安全地修改场景列表（v3 新增：互斥启用一组规则）并落盘。
+    bool mutateScenes(const std::function<bool(std::vector<SceneConfig>&)>& fn, std::wstring& err);
+
     // 注意：无锁直读只适用于启动初始化（单线程）阶段。
     // 运行期跨线程读取必须用 snapshot()（加锁拷贝），否则与 mutateRules/
     // mutateDeviceMetas/applySettings 的写入并发会产生数据竞争（读到的

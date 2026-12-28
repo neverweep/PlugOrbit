@@ -57,6 +57,10 @@ bool EvaluateAttributeLeaf(const ConditionNode& node,
 /// </summary>
 bool IsAttributeLeaf(const ConditionNode& node);
 
+// 事件源叶子判定（v3）：source.type != None 即为事件源条件；
+// 与设备 Id / 属性匹配形态互斥（deviceId 为空、category/type 为 Unknown）。
+bool IsSourceLeaf(const ConditionNode& node);
+
 /// <summary>target 是否为分组条件（"group:" 前缀）。</summary>
 bool IsGroupTarget(const std::wstring& target);
 
@@ -66,9 +70,27 @@ std::wstring GroupNameOf(const std::wstring& target);
 /// <summary>
 /// 整条规则的判定：include 组满足且 exclude 组不满足。
 /// 空 exclude 组恒视为「无排除」。供 RuleEngine 与试运行共用。
+/// src 为事件源上下文（进程/窗口/时间，v3 新增）；缺省为空上下文时，
+/// 事件源叶子按「未满足」处理，只影响包含事件源条件的规则。
 /// </summary>
 bool EvaluateRuleConditions(const RuleConfig& rule,
                             const std::vector<DeviceInfo>& devices,
-                            const std::vector<DeviceMeta>& metas);
+                            const std::vector<DeviceMeta>& metas,
+                            const SourceContext& src = SourceContext{});
+
+/// <summary>
+/// 事件源条件叶子求值（进程 / 窗口 / 定时），供详细求值与热路径共用。
+/// detail 非空时输出可读解释。
+/// </summary>
+bool EvaluateSourceLeaf(const ConditionNode& node, const SourceContext& src,
+                        std::wstring* detail = nullptr);
+
+/// <summary>
+/// 带事件源上下文的详细求值（试运行/诊断展示事件源条件求解过程）。
+/// </summary>
+ConditionEval EvaluateConditionGroupDetailed(const ConditionGroup& group,
+                                             const std::vector<DeviceInfo>& devices,
+                                             const std::vector<DeviceMeta>& metas,
+                                             const SourceContext& src);
 
 } // namespace hl

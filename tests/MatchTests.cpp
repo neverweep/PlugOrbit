@@ -474,7 +474,7 @@ TTEST(OldConfigV1LoadsAndMigrates)
     EXPECT(cfg.rules.size() == 1);
     EXPECT(cfg.rules[0].exclusions.children.empty());     // 旧规则无排除
     ConfigManager::ApplyMigrations(cfg);                  // 显式迁移
-    EXPECT(cfg.version == 2);
+    EXPECT(cfg.version == 3);
     EXPECT(cfg.rules[0].exclusions.children.empty());     // 迁移不凭空造排除
     EXPECT(cfg.rules[0].conditions.children[0].deviceId ==
            L"USB\\VID_1234&PID_5678\\SN1");               // 旧条件原样保留
@@ -724,5 +724,89 @@ TTEST(SpecificDisplayCount)
     node.countOp = CountCompare::LessOrEqual;
     node.countValue = 0;
     EXPECT(!EvaluateAttributeLeaf(node, devices, metas));
+    return true;
+}
+
+TTEST(SpecificCountDeduplicatesPhysicalDevice)
+{
+    ConditionNode node;
+    node.type = DeviceType::UsbFlashDrive;
+    node.specific = SpecificCondition::DeviceCount;
+    node.countOp = CountCompare::Equal;
+    node.countValue = 1;
+
+    // 同一物理 U 盘的接口条目与卷条目（相同 physicalId）只应算 1 台，
+    // 与 DeviceRegistry::connectedCount() 的物理设备去重口径保持一致。
+    auto iface = MakeDevice(L"USB\\IFACE", DeviceType::UsbFlashDrive, DeviceState::Connected);
+    iface.identity.physicalId = L"USB\\VID_1234\\PID_5678";
+    auto volume = MakeDevice(L"VOL\\E", DeviceType::UsbFlashDrive, DeviceState::Connected);
+    volume.identity.physicalId = L"USB\\VID_1234\\PID_5678";
+    std::vector<DeviceInfo> devices = { iface, volume };
+    std::vector<DeviceMeta> metas;
+    EXPECT(EvaluateAttributeLeaf(node, devices, metas));
+
+    // 再加一台不同 physicalId 的同类型设备 → 2 台
+    auto second = MakeDevice(L"USB\\SECOND", DeviceType::UsbFlashDrive, DeviceState::Connected);
+    second.identity.physicalId = L"USB\\VID_AAAA\\PID_BBBB";
+    devices.push_back(second);
+    EXPECT(!EvaluateAttributeLeaf(node, devices, metas));
+    node.countValue = 2;
+    EXPECT(EvaluateAttributeLeaf(node, devices, metas));
+
+    // physicalId 为空时退化为 identity.id，每条独立记录各计一次
+    devices = {
+        MakeDevice(L"P\\1", DeviceType::UsbFlashDrive, DeviceState::Connected),
+        MakeDevice(L"P\\2", DeviceType::UsbFlashDrive, DeviceState::Connected),
+    };
+    EXPECT(EvaluateAttributeLeaf(node, devices, metas));
+    return true;
+}
+
+TTEST(EvaluateRuleFastMatchesDetailedForGroups)
+{
+    // 快速路径（规则引擎热路径）与详细路径（试运行面板）在嵌套组 / Not / Exclude 下必须同解。
+    RuleConfig rule;
+    rule.conditions.logic = LogicOp::And;
+    ConditionNode displayCount;
+    displayCount.type = DeviceType::Display;
+    displayCount.specific = SpecificCondition::DeviceCount;
+    displayCount.countOp = CountCompare::GreaterThan;
+    displayCount.countValue = 1;
+    rule.conditions.children.push_back(displayCount);
+
+    ConditionNode notUsb;
+    notUsb.type = DeviceType::UsbFlashDrive;
+    notUsb.state = ConditionState::Connected;
+    ConditionGroup notGroup;
+    notGroup.logic = LogicOp::Not;
+    notGroup.children.push_back(notUsb);
+    rule.conditions.children.push_back(ConditionNode{});
+    rule.conditions.children.back().isGroup = true;
+    rule.conditions.children.back().group = notGroup;
+
+    ConditionNode excludeCamera;
+    excludeCamera.type = DeviceType::Camera;
+    excludeCamera.state = ConditionState::Connected;
+    rule.exclusions.children.push_back(excludeCamera);
+
+    std::vector<DeviceInfo> devices = {
+        MakeDevice(L"DISP\\1", DeviceType::Display, DeviceState::Connected),
+        MakeDevice(L"DISP\\2", DeviceType::Display, DeviceState::Connected),
+    };
+    std::vector<DeviceMeta> metas;
+    const auto detailed = EvaluateConditionGroupDetailed(rule.conditions, devices, metas);
+    const bool fast = EvaluateRuleConditions(rule, devices, metas);
+    EXPECT(detailed.met == fast);
+    EXPECT(fast);
+
+    devices.push_back(MakeDevice(L"CAM\\1", DeviceType::Camera, DeviceState::Connected));
+    EXPECT(!EvaluateRuleConditions(rule, devices, metas));  // Exclude 命中
+
+    devices.back().state = DeviceState::Disconnected;
+    devices.push_back(MakeDevice(L"USB\\1", DeviceType::UsbFlashDrive, DeviceState::Connected));
+    EXPECT(!EvaluateRuleConditions(rule, devices, metas));  // Not 组失效
+
+    devices.back().state = DeviceState::Disconnected;
+    EXPECT(EvaluateRuleConditions(rule, devices, metas));
     return true;
 }

@@ -110,15 +110,13 @@
     <value> 多选工具条</value>
   </data>
   <data name=" 将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。&#10;未保存的设置修改将丢失。" xml:space="preserve">
-    <value> 将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。
-未保存的设置修改将丢失。</value>
+    <value> 将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。&#10;未保存的设置修改将丢失。</value>
   </data>
   <data name=" 将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。\n未保存的设置修改将丢失。" xml:space="preserve">
     <value> 将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。\n未保存的设置修改将丢失。</value>
   </data>
   <data name=" 将删除提权计划任务，并以标准权限重启应用。&#10;未保存的设置修改将丢失。" xml:space="preserve">
-    <value> 将删除提权计划任务，并以标准权限重启应用。
-未保存的设置修改将丢失。</value>
+    <value> 将删除提权计划任务，并以标准权限重启应用。&#10;未保存的设置修改将丢失。</value>
   </data>
   <data name=" 将删除提权计划任务，并以标准权限重启应用。\n未保存的设置修改将丢失。" xml:space="preserve">
     <value> 将删除提权计划任务，并以标准权限重启应用。\n未保存的设置修改将丢失。</value>
@@ -264,6 +262,24 @@
   <data name="Keychron K2 键盘" xml:space="preserve">
     <value>Keychron K2 键盘</value>
   </data>
+  <data name="Log.ClearBody" xml:space="preserve">
+    <value>将清空全部历史日志，此操作不可撤销。</value>
+  </data>
+  <data name="Log.ClearCancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Log.ClearConfirm" xml:space="preserve">
+    <value>清空</value>
+  </data>
+  <data name="Log.ClearFail" xml:space="preserve">
+    <value>清空日志失败</value>
+  </data>
+  <data name="Log.ClearTitle" xml:space="preserve">
+    <value>确认清空日志</value>
+  </data>
+  <data name="Log.CopyLine" xml:space="preserve">
+    <value>复制此条日志</value>
+  </data>
   <data name="Log.CountFmt" xml:space="preserve">
     <value>共 {0} 条记录（保留 {1} 天）</value>
   </data>
@@ -287,6 +303,21 @@
   </data>
   <data name="Log.ExportRule" xml:space="preserve">
     <value> | 规则: </value>
+  </data>
+  <data name="Log.FilterByDevice" xml:space="preserve">
+    <value>按此设备过滤</value>
+  </data>
+  <data name="Log.FilterByRule" xml:space="preserve">
+    <value>按此规则过滤</value>
+  </data>
+  <data name="Log.FilterChip" xml:space="preserve">
+    <value>已按以下条件过滤：</value>
+  </data>
+  <data name="Log.FilterDevice" xml:space="preserve">
+    <value>设备：{0}</value>
+  </data>
+  <data name="Log.FilterRule" xml:space="preserve">
+    <value>规则：{0}</value>
   </data>
   <data name="Log.Level.Debug" xml:space="preserve">
     <value>调试</value>
@@ -421,7 +452,7 @@
     <value>按设备类型筛选</value>
   </data>
   <data name="Tip.Device.MenuAutoCreateRule" xml:space="preserve">
-    <value>按设备类型快速生成一条规则草稿</value>
+    <value>按同类型设备接入数量生成规则（有线/无线网卡保留链路/SSID 条件）</value>
   </data>
   <data name="Tip.Device.MenuCreateRule" xml:space="preserve">
     <value>打开规则编辑器，自动把此设备填为条件</value>
@@ -454,16 +485,16 @@
     <value>点击按连接状态排序（再次点击切换升序/降序）</value>
   </data>
   <data name="Tip.Editor.AddApp" xml:space="preserve">
-    <value>绑定一个规则触发时要启动/管理的程序</value>
+    <value>一条规则可绑定多个程序，按列表顺序依次启动。勾选多项可批量禁用/启用/删除；按住行尾把手拖动调整启动顺序；行尾「⋯」提供单条操作；点「编辑所选」进入编辑页。</value>
   </data>
   <data name="Tip.Editor.AddCondition" xml:space="preserve">
     <value>新增一条设备条件；先勾选条件组，或用组行「⋯ → 在组内新建条件」加入组内</value>
   </data>
   <data name="Tip.Editor.AddGroup" xml:space="preserve">
-    <value>新增一个嵌套条件组（全部满足 / 任一满足 / 取反）；保存后自动选中，便于接着往组内加设备</value>
+    <value>新增嵌套条件组（逻辑容器，与设备页的「设备组」不同）。已有条件三种入组方式：行尾「⋯ → 移入条件组」、勾选多项后点「移入条件组」、按住行尾把手拖到组行下方；「取反」= 组内至少一个子条件不满足，建议只放一个子条件。</value>
   </data>
   <data name="Tip.Editor.AddService" xml:space="preserve">
-    <value>绑定一个随设备插拔要启停的 Windows 服务</value>
+    <value>一条规则可绑定多个服务，按列表顺序依次执行。勾选多项可批量禁用/启用/删除；按住行尾把手拖动调整执行顺序；行尾「⋯」提供单条操作；设备拔出时选择「保持运行」可让服务继续在后台工作。</value>
   </data>
   <data name="Tip.Editor.AppAdmin" xml:space="preserve">
     <value>以提升后的管理员权限启动该程序（可能触发 UAC）</value>
@@ -508,7 +539,7 @@
     <value>删除全部排除条件</value>
   </data>
   <data name="Tip.Editor.CountOp" xml:space="preserve">
-    <value>比较当前已接入（满足上方分类/名称筛选）的设备台数与阈值</value>
+    <value>比较当前已接入（满足上方分类/名称筛选）的物理设备台数与阈值（同一物理设备的多接口/卷只计一次）</value>
   </data>
   <data name="Tip.Editor.CountValue" xml:space="preserve">
     <value>接入数量阈值（0~64 的整数）</value>
@@ -559,7 +590,7 @@
     <value>条件满足后等待多少毫秒再执行；延迟期内条件失效则取消</value>
   </data>
   <data name="Tip.Editor.ExecMaxTriggers" xml:space="preserve">
-    <value>本次运行最多触发次数；0 表示不限，1 表示仅首次触发</value>
+    <value>本次后台服务运行期间最多触发次数；0 表示不限，1 表示仅首次触发。重启后台服务后计数归零。</value>
   </data>
   <data name="Tip.Editor.ExecReconnectGrace" xml:space="preserve">
     <value>断开后多少毫秒内重连则撤销断开动作；0 表示立即执行断开</value>
@@ -589,7 +620,7 @@
     <value>有线网卡物理链路状态：已连接=插着网线且网络可用；未连接=网线拔掉或链路断开（禁用网卡不计入）</value>
   </data>
   <data name="Tip.Editor.Logic" xml:space="preserve">
-    <value>组内子条件的组合方式：全部满足 / 任一满足 / 取反（取反 = 至少一个子条件不满足）</value>
+    <value>组内子条件组合方式：全部满足 = 每个子条件都成立；任一满足 = 至少一个成立；取反 = 至少一个不成立（等价于「非全部满足」，建议只放一个子条件）。根组逻辑在返回列表后直接修改。</value>
   </data>
   <data name="Tip.Editor.MatchKind" xml:space="preserve">
     <value>指定设备按设备 Id/分组匹配；按属性匹配按分类与名称/卷标等属性匹配，可覆盖尚未接入的新设备</value>
@@ -646,7 +677,7 @@
     <value>输入服务名或显示名的片段，从本机服务中筛选候选</value>
   </data>
   <data name="Tip.Editor.SpecificKind" xml:space="preserve">
-    <value>按设备类型附加专有条件：有线网卡连接/未连接、WiFi 连接到或断开指定 SSID、同类设备接入数量比较；选「无」则按上方设备状态逐台判断</value>
+    <value>按设备类型附加专有条件：有线网卡连接/未连接、WiFi 连接到或断开指定 SSID、所有分类均支持的「同类设备接入数量」比较（按物理设备去重）；选「无」则按上方设备状态逐台判断</value>
   </data>
   <data name="Tip.Editor.SsidMode" xml:space="preserve">
     <value>SSID 匹配方式：精确 / 包含 / 通配符 / 正则（默认不区分大小写）</value>
@@ -688,25 +719,25 @@
     <value>删除这条规则（需确认，不可撤销）</value>
   </data>
   <data name="Tip.Rule.Diagnose" xml:space="preserve">
-    <value>查看每条规则当前条件求值明细、运行状态与最近一次触发/失败原因（只读）</value>
+    <value>只读查看每条规则的逐条条件求值结果、当前状态与最近一次触发/失败原因，用于排查「为什么没触发」。</value>
   </data>
   <data name="Tip.Rule.DryRun" xml:space="preserve">
-    <value>不实际启动程序或服务，只预览每条规则当前会命中什么</value>
+    <value>不启动程序或服务，逐条预览当前条件下哪些规则会命中、将执行哪些动作与延迟，适合保存前核对。</value>
   </data>
   <data name="Tip.Rule.Edit" xml:space="preserve">
     <value>打开规则编辑器修改条件与动作</value>
   </data>
   <data name="Tip.Rule.FilterState" xml:space="preserve">
-    <value>按启用状态筛选规则</value>
+    <value>按启用状态筛选：全部 / 已启用 / 已禁用；只影响列表显示，不改变规则开关。</value>
   </data>
   <data name="Tip.Rule.New" xml:space="preserve">
-    <value>新建一条自动化规则（设备触发 → 程序/服务动作）</value>
+    <value>新建一条自动化规则：设定触发条件（设备/网络/事件源）与启动程序或服务动作，保存后由后台服务自动执行。</value>
   </data>
   <data name="Tip.Rule.RowEnable" xml:space="preserve">
     <value>启用或禁用这条规则（立即生效）</value>
   </data>
   <data name="Tip.Rule.Search" xml:space="preserve">
-    <value>按规则名称或描述筛选列表</value>
+    <value>按规则名称或描述实时筛选列表；清空输入框即显示全部规则。</value>
   </data>
   <data name="Tip.Rule.Test" xml:space="preserve">
     <value>立即执行一次这条规则（会真实启动程序/服务）</value>
@@ -725,6 +756,9 @@
   </data>
   <data name="Tip.Settings.EnableLogging" xml:space="preserve">
     <value>把设备事件与规则执行记录写入日志文件</value>
+  </data>
+  <data name="Tip.Settings.FilterCastDevices" xml:space="preserve">
+    <value>DLNA媒体中心、电视投屏端点这类设备随网络状态成批进出事件流，且不是可插拔的实体硬件，默认从设备列表与事件中隐藏</value>
   </data>
   <data name="Tip.Settings.Export" xml:space="preserve">
     <value>导出完整配置（规则、设置、设备元数据）为 JSON 文件，可直接用「导入配置」还原</value>
@@ -1263,6 +1297,9 @@
   <data name="启用日志记录" xml:space="preserve">
     <value>启用日志记录</value>
   </data>
+  <data name="过滤投屏与网络发现设备（DLNA / UPnP / WSD）" xml:space="preserve">
+    <value>过滤投屏与网络发现设备（DLNA / UPnP / WSD）</value>
+  </data>
   <data name="启用此规则" xml:space="preserve">
     <value>启用此规则</value>
   </data>
@@ -1402,15 +1439,13 @@
     <value>导出配置</value>
   </data>
   <data name="将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。&#10;未保存的设置修改将丢失。" xml:space="preserve">
-    <value>将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。
-未保存的设置修改将丢失。</value>
+    <value>将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。&#10;未保存的设置修改将丢失。</value>
   </data>
   <data name="将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。\n未保存的设置修改将丢失。" xml:space="preserve">
     <value>将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。\n未保存的设置修改将丢失。</value>
   </data>
   <data name="将删除提权计划任务，并以标准权限重启应用。&#10;未保存的设置修改将丢失。" xml:space="preserve">
-    <value>将删除提权计划任务，并以标准权限重启应用。
-未保存的设置修改将丢失。</value>
+    <value>将删除提权计划任务，并以标准权限重启应用。&#10;未保存的设置修改将丢失。</value>
   </data>
   <data name="将删除提权计划任务，并以标准权限重启应用。\n未保存的设置修改将丢失。" xml:space="preserve">
     <value>将删除提权计划任务，并以标准权限重启应用。\n未保存的设置修改将丢失。</value>
@@ -2005,6 +2040,18 @@
   </data>
   <data name="是" xml:space="preserve">
     <value>是</value>
+  </data>
+  <data name="隐藏分类" xml:space="preserve">
+    <value>隐藏分类</value>
+  </data>
+  <data name="勾选要隐藏的分类" xml:space="preserve">
+    <value>勾选要隐藏的分类</value>
+  </data>
+  <data name="投屏与网络发现设备（DLNA / UPnP / WSD）" xml:space="preserve">
+    <value>投屏与网络发现设备（DLNA / UPnP / WSD）</value>
+  </data>
+  <data name="Tip.Device.HiddenTypes" xml:space="preserve">
+    <value>勾选要隐藏的设备分类；投屏与网络发现设备默认隐藏</value>
   </data>
   <data name="显示器" xml:space="preserve">
     <value>显示器</value>
@@ -2971,5 +3018,668 @@
   </data>
   <data name="读取主题设置失败，使用系统默认：" xml:space="preserve">
     <value>读取主题设置失败，使用系统默认：</value>
+  </data>
+  <data name="例如「USB 大于等于 2」= 接入 2 台及以上 USB 设备时成立（按物理设备去重）。" xml:space="preserve">
+    <value>例如「USB 大于等于 2」= 接入 2 台及以上 USB 设备时成立（按物理设备去重）。</value>
+  </data>
+  <data name="提示：U盘/移动硬盘/SD 卡以卷标、盘符、容量匹配；卷实体继承物理盘分类，插入后等待挂载完成再匹配卷标。下方「接入数量」按物理设备去重统计同类台数（同一 U 盘的接口与卷只计 1 台）。" xml:space="preserve">
+    <value>提示：U盘/移动硬盘/SD 卡以卷标、盘符、容量匹配；卷实体继承物理盘分类，插入后等待挂载完成再匹配卷标。下方「接入数量」按物理设备去重统计同类台数（同一 U 盘的接口与卷只计 1 台）。</value>
+  </data>
+  <data name="提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入，按物理设备去重）。" xml:space="preserve">
+    <value>提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入，按物理设备去重）。</value>
+  </data>
+  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则四种模式。" xml:space="preserve">
+    <value>提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则四种模式。</value>
+  </data>
+  <data name="提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。" xml:space="preserve">
+    <value>提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。</value>
+  </data>
+  <data name="提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数（按物理设备去重）。" xml:space="preserve">
+    <value>提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数（按物理设备去重）。</value>
+  </data>
+  <data name="统计满足上方分类/名称/属性筛选且已接入的物理设备台数（同物理设备多接口/卷只计一次），再与阈值比较。" xml:space="preserve">
+    <value>统计满足上方分类/名称/属性筛选且已接入的物理设备台数（同物理设备多接口/卷只计一次），再与阈值比较。</value>
+  </data>
+  <data name="基础设置" xml:space="preserve">
+    <value>基础设置</value>
+  </data>
+  <data name="高级设置" xml:space="preserve">
+    <value>高级设置</value>
+  </data>
+  <data name="动作链: " xml:space="preserve">
+    <value>动作链: </value>
+  </data>
+  <data name="动作链: {0}" xml:space="preserve">
+    <value>动作链: {0}</value>
+  </data>
+  <data name="动作链" xml:space="preserve">
+    <value>动作链</value>
+  </data>
+  <data name="场景" xml:space="preserve">
+    <value>场景</value>
+  </data>
+  <data name="场景名称不能为空" xml:space="preserve">
+    <value>场景名称不能为空</value>
+  </data>
+  <data name="未选择场景" xml:space="preserve">
+    <value>未选择场景</value>
+  </data>
+  <data name="请先在下拉框中选择一个场景。" xml:space="preserve">
+    <value>请先在下拉框中选择一个场景。</value>
+  </data>
+  <data name="应用场景" xml:space="preserve">
+    <value>应用场景</value>
+  </data>
+  <data name="应用场景失败" xml:space="preserve">
+    <value>应用场景失败</value>
+  </data>
+  <data name="新建场景" xml:space="preserve">
+    <value>新建场景</value>
+  </data>
+  <data name="场景将保存当前已启用的规则（场景内规则启用，其余禁用）。" xml:space="preserve">
+    <value>场景将保存当前已启用的规则（场景内规则启用，其余禁用）。</value>
+  </data>
+  <data name="重命名" xml:space="preserve">
+    <value>重命名</value>
+  </data>
+  <data name="重命名场景" xml:space="preserve">
+    <value>重命名场景</value>
+  </data>
+  <data name="删除场景" xml:space="preserve">
+    <value>删除场景</value>
+  </data>
+  <data name="保存场景失败" xml:space="preserve">
+    <value>保存场景失败</value>
+  </data>
+  <data name="确认删除场景" xml:space="preserve">
+    <value>确认删除场景</value>
+  </data>
+  <data name="确定删除场景「{0}」吗？规则本身不受影响。" xml:space="preserve">
+    <value>确定删除场景「{0}」吗？规则本身不受影响。</value>
+  </data>
+  <data name="场景删除失败" xml:space="preserve">
+    <value>场景删除失败</value>
+  </data>
+  <data name="选择场景（互斥启用一组规则）" xml:space="preserve">
+    <value>选择场景（互斥启用一组规则）</value>
+  </data>
+  <data name="导出" xml:space="preserve">
+    <value>导出</value>
+  </data>
+  <data name="导入规则" xml:space="preserve">
+    <value>导入规则</value>
+  </data>
+  <data name="导出规则失败" xml:space="preserve">
+    <value>导出规则失败</value>
+  </data>
+  <data name="导入规则失败" xml:space="preserve">
+    <value>导入规则失败</value>
+  </data>
+  <data name="导入规则成功" xml:space="preserve">
+    <value>导入规则成功</value>
+  </data>
+  <data name="已导入规则「{0}」。" xml:space="preserve">
+    <value>已导入规则「{0}」。</value>
+  </data>
+  <data name="JSON 文件" xml:space="preserve">
+    <value>JSON 文件</value>
+  </data>
+  <data name="确定" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="按此设备过滤" xml:space="preserve">
+    <value>按此设备过滤</value>
+  </data>
+  <data name="按此规则过滤" xml:space="preserve">
+    <value>按此规则过滤</value>
+  </data>
+  <data name="清除过滤" xml:space="preserve">
+    <value>清除过滤</value>
+  </data>
+  <data name="清空日志" xml:space="preserve">
+    <value>清空日志</value>
+  </data>
+  <data name="清空" xml:space="preserve">
+    <value>清空</value>
+  </data>
+  <data name="确认清空日志" xml:space="preserve">
+    <value>确认清空日志</value>
+  </data>
+  <data name="将清空全部历史日志，此操作不可撤销。" xml:space="preserve">
+    <value>将清空全部历史日志，此操作不可撤销。</value>
+  </data>
+  <data name="清空日志失败" xml:space="preserve">
+    <value>清空日志失败</value>
+  </data>
+  <data name="复制此条日志" xml:space="preserve">
+    <value>复制此条日志</value>
+  </data>
+  <data name="已按以下条件过滤：" xml:space="preserve">
+    <value>已按以下条件过滤：</value>
+  </data>
+  <data name="设备：{0}" xml:space="preserve">
+    <value>设备：{0}</value>
+  </data>
+  <data name="规则：{0}" xml:space="preserve">
+    <value>规则：{0}</value>
+  </data>
+  <data name="规则「{0}」导入成功" xml:space="preserve">
+    <value>规则「{0}」导入成功</value>
+  </data>
+  <data name="没有可选的场景" xml:space="preserve">
+    <value>没有可选的场景</value>
+  </data>
+  <data name="按规则名称或描述筛选列表" xml:space="preserve">
+    <value>按规则名称或描述筛选列表</value>
+  </data>
+  <data name="状态筛选" xml:space="preserve">
+    <value>状态筛选</value>
+  </data>
+  <data name="新建场景需要先有已启用的规则" xml:space="preserve">
+    <value>新建场景需要先有已启用的规则</value>
+  </data>
+  <data name="提示：切换到场景会立即改变规则的启用状态" xml:space="preserve">
+    <value>提示：切换到场景会立即改变规则的启用状态</value>
+  </data>
+  <data name="事件源" xml:space="preserve">
+    <value>事件源</value>
+  </data>
+  <data name="事件源类型" xml:space="preserve">
+    <value>事件源类型</value>
+  </data>
+  <data name="事件源（进程/窗口/定时）" xml:space="preserve">
+    <value>事件源（进程/窗口/定时）</value>
+  </data>
+  <data name="进程" xml:space="preserve">
+    <value>进程</value>
+  </data>
+  <data name="前台窗口" xml:space="preserve">
+    <value>前台窗口</value>
+  </data>
+  <data name="定时" xml:space="preserve">
+    <value>定时</value>
+  </data>
+  <data name="任意进程" xml:space="preserve">
+    <value>任意进程</value>
+  </data>
+  <data name="进程名或路径（如 chrome.exe）" xml:space="preserve">
+    <value>进程名或路径（如 chrome.exe）</value>
+  </data>
+  <data name="匹配模式" xml:space="preserve">
+    <value>匹配模式</value>
+  </data>
+  <data name="标题匹配模式" xml:space="preserve">
+    <value>标题匹配模式</value>
+  </data>
+  <data name="类名匹配模式" xml:space="preserve">
+    <value>类名匹配模式</value>
+  </data>
+  <data name="前台窗口标题（留空不限）" xml:space="preserve">
+    <value>前台窗口标题（留空不限）</value>
+  </data>
+  <data name="窗口类名（留空不限，如 Chrome_WidgetWin_1）" xml:space="preserve">
+    <value>窗口类名（留空不限，如 Chrome_WidgetWin_1）</value>
+  </data>
+  <data name="窗口标题" xml:space="preserve">
+    <value>窗口标题</value>
+  </data>
+  <data name="窗口类名" xml:space="preserve">
+    <value>窗口类名</value>
+  </data>
+  <data name="标题" xml:space="preserve">
+    <value>标题</value>
+  </data>
+  <data name="类名" xml:space="preserve">
+    <value>类名</value>
+  </data>
+  <data name="触发时刻（HH:MM）" xml:space="preserve">
+    <value>触发时刻（HH:MM）</value>
+  </data>
+  <data name="适用星期（至少选一天）" xml:space="preserve">
+    <value>适用星期（至少选一天）</value>
+  </data>
+  <data name="周一" xml:space="preserve">
+    <value>周一</value>
+  </data>
+  <data name="周二" xml:space="preserve">
+    <value>周二</value>
+  </data>
+  <data name="周三" xml:space="preserve">
+    <value>周三</value>
+  </data>
+  <data name="周四" xml:space="preserve">
+    <value>周四</value>
+  </data>
+  <data name="周五" xml:space="preserve">
+    <value>周五</value>
+  </data>
+  <data name="周六" xml:space="preserve">
+    <value>周六</value>
+  </data>
+  <data name="周日" xml:space="preserve">
+    <value>周日</value>
+  </data>
+  <data name=" 未运行" xml:space="preserve">
+    <value> 未运行</value>
+  </data>
+  <data name=" 运行中" xml:space="preserve">
+    <value> 运行中</value>
+  </data>
+  <data name="未选星期" xml:space="preserve">
+    <value>未选星期</value>
+  </data>
+  <data name="请填写进程名或路径（如 chrome.exe），再保存条件。" xml:space="preserve">
+    <value>请填写进程名或路径（如 chrome.exe），再保存条件。</value>
+  </data>
+  <data name="前台窗口条件请至少填写「窗口标题」或「窗口类名」之一。" xml:space="preserve">
+    <value>前台窗口条件请至少填写「窗口标题」或「窗口类名」之一。</value>
+  </data>
+  <data name="定时条件的时间格式应为 HH:MM（如 08:00），请重新填写。" xml:space="preserve">
+    <value>定时条件的时间格式应为 HH:MM（如 08:00），请重新填写。</value>
+  </data>
+  <data name="定时条件至少选择一天。" xml:space="preserve">
+    <value>定时条件至少选择一天。</value>
+  </data>
+  <data name="进程正则表达式无效：" xml:space="preserve">
+    <value>进程正则表达式无效：</value>
+  </data>
+  <data name="动作链：存在命令为空的「执行命令」步骤，请补全或删除。" xml:space="preserve">
+    <value>动作链：存在命令为空的「执行命令」步骤，请补全或删除。</value>
+  </data>
+  <data name="动作链：存在未选择服务的「服务控制」步骤，请补全或删除。" xml:space="preserve">
+    <value>动作链：存在未选择服务的「服务控制」步骤，请补全或删除。</value>
+  </data>
+  <data name="动作链：存在未选择目标规则的「触发规则」步骤，请补全或删除。" xml:space="preserve">
+    <value>动作链：存在未选择目标规则的「触发规则」步骤，请补全或删除。</value>
+  </data>
+  <data name="动作链：存在未选择程序的「启动程序」步骤，请补全或删除。" xml:space="preserve">
+    <value>动作链：存在未选择程序的「启动程序」步骤，请补全或删除。</value>
+  </data>
+  <data name="动作链：等待步骤的延迟必须在 0~600000 毫秒之间（当前 " xml:space="preserve">
+    <value>动作链：等待步骤的延迟必须在 0~600000 毫秒之间（当前 </value>
+  </data>
+  <data name="动作链：等待步骤的延迟必须在 0~600000 毫秒之间（当前 {step.DelayMs}）。" xml:space="preserve">
+    <value>动作链：等待步骤的延迟必须在 0~600000 毫秒之间（当前 {step.DelayMs}）。</value>
+  </data>
+  <data name="新建步骤" xml:space="preserve">
+    <value>新建步骤</value>
+  </data>
+  <data name="编辑步骤" xml:space="preserve">
+    <value>编辑步骤</value>
+  </data>
+  <data name="步骤类型" xml:space="preserve">
+    <value>步骤类型</value>
+  </data>
+  <data name="启用此步骤" xml:space="preserve">
+    <value>启用此步骤</value>
+  </data>
+  <data name="动作" xml:space="preserve">
+    <value>动作</value>
+  </data>
+  <data name="执行前向用户询问确认" xml:space="preserve">
+    <value>执行前向用户询问确认</value>
+  </data>
+  <data name="要启动的程序（来自本规则已绑定的程序）" xml:space="preserve">
+    <value>要启动的程序（来自本规则已绑定的程序）</value>
+  </data>
+  <data name="服务名（SCM 键名，输入即按包含过滤）" xml:space="preserve">
+    <value>服务名（SCM 键名，输入即按包含过滤）</value>
+  </data>
+  <data name="例如：Spooler" xml:space="preserve">
+    <value>例如：Spooler</value>
+  </data>
+  <data name="例如：shutdown /s /t 60" xml:space="preserve">
+    <value>例如：shutdown /s /t 60</value>
+  </data>
+  <data name="操作" xml:space="preserve">
+    <value>操作</value>
+  </data>
+  <data name="目标规则" xml:space="preserve">
+    <value>目标规则</value>
+  </data>
+  <data name="命令行（cmd.exe /c 执行）" xml:space="preserve">
+    <value>命令行（cmd.exe /c 执行）</value>
+  </data>
+  <data name="工作目录（可留空，默认沿用程序目录）" xml:space="preserve">
+    <value>工作目录（可留空，默认沿用程序目录）</value>
+  </data>
+  <data name="填写步骤参数后点右上角保存" xml:space="preserve">
+    <value>填写步骤参数后点右上角保存</value>
+  </data>
+  <data name="尚无动作链步骤。点上方「新建步骤」添加。" xml:space="preserve">
+    <value>尚无动作链步骤。点上方「新建步骤」添加。</value>
+  </data>
+  <data name="规则触发后，在启动程序/服务动作之后按列表顺序依次执行这些步骤。可组合等待、启动程序、服务控制、触发其它规则（带防循环保护）、执行命令。" xml:space="preserve">
+    <value>规则触发后，在启动程序/服务动作之后按列表顺序依次执行这些步骤。可组合等待、启动程序、服务控制、触发其它规则（带防循环保护）、执行命令。</value>
+  </data>
+  <data name="说明：动作链在条件满足并执行本规则的程序/服务动作之后执行；等待步骤可被规则取消中断；「触发其它规则」最多嵌套 8 层并自动拦截循环引用。" xml:space="preserve">
+    <value>说明：动作链在条件满足并执行本规则的程序/服务动作之后执行；等待步骤可被规则取消中断；「触发其它规则」最多嵌套 8 层并自动拦截循环引用。</value>
+  </data>
+  <data name="等待" xml:space="preserve">
+    <value>等待</value>
+  </data>
+  <data name="触发规则" xml:space="preserve">
+    <value>触发规则</value>
+  </data>
+  <data name="执行命令" xml:space="preserve">
+    <value>执行命令</value>
+  </data>
+  <data name="等待时长（毫秒）" xml:space="preserve">
+    <value>等待时长（毫秒）</value>
+  </data>
+  <data name="启动程序 " xml:space="preserve">
+    <value>启动程序 </value>
+  </data>
+  <data name="触发规则 " xml:space="preserve">
+    <value>触发规则 </value>
+  </data>
+  <data name="执行命令 " xml:space="preserve">
+    <value>执行命令 </value>
+  </data>
+  <data name="等待 " xml:space="preserve">
+    <value>等待 </value>
+  </data>
+  <data name="等待 {s.DelayMs} 毫秒" xml:space="preserve">
+    <value>等待 {s.DelayMs} 毫秒</value>
+  </data>
+  <data name="定时 " xml:space="preserve">
+    <value>定时 </value>
+  </data>
+  <data name="定时 {s.ScheduleTimeText} · {dayText}" xml:space="preserve">
+    <value>定时 {s.ScheduleTimeText} · {dayText}</value>
+  </data>
+  <data name="（未选择）" xml:space="preserve">
+    <value>（未选择）</value>
+  </data>
+  <data name="（空）" xml:space="preserve">
+    <value>（空）</value>
+  </data>
+  <data name="请先勾选要编辑的步骤。" xml:space="preserve">
+    <value>请先勾选要编辑的步骤。</value>
+  </data>
+  <data name="请先勾选要移动的步骤。" xml:space="preserve">
+    <value>请先勾选要移动的步骤。</value>
+  </data>
+  <data name="请填写或选择服务名。" xml:space="preserve">
+    <value>请填写或选择服务名。</value>
+  </data>
+  <data name="请填写要执行的命令行。" xml:space="preserve">
+    <value>请填写要执行的命令行。</value>
+  </data>
+  <data name="请选择要启动的程序。" xml:space="preserve">
+    <value>请选择要启动的程序。</value>
+  </data>
+  <data name="请选择要触发的目标规则。" xml:space="preserve">
+    <value>请选择要触发的目标规则。</value>
+  </data>
+  <data name="等待时长请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>等待时长请输入 0~600000 的整数毫秒。</value>
+  </data>
+  <data name="本规则尚未绑定任何程序，请先在「程序控制」页添加程序。" xml:space="preserve">
+    <value>本规则尚未绑定任何程序，请先在「程序控制」页添加程序。</value>
+  </data>
+  <data name="已保存动作链步骤。" xml:space="preserve">
+    <value>已保存动作链步骤。</value>
+  </data>
+  <data name="请至少关联一个启用的程序、有效的服务动作或动作链步骤。" xml:space="preserve">
+    <value>请至少关联一个启用的程序、有效的服务动作或动作链步骤。</value>
+  </data>
+  <data name="撤销" xml:space="preserve">
+    <value>撤销</value>
+  </data>
+  <data name="重做" xml:space="preserve">
+    <value>重做</value>
+  </data>
+  <data name="上移" xml:space="preserve">
+    <value>上移</value>
+  </data>
+  <data name="下移" xml:space="preserve">
+    <value>下移</value>
+  </data>
+  <data name="已撤销上一步修改。" xml:space="preserve">
+    <value>已撤销上一步修改。</value>
+  </data>
+  <data name="已重做修改。" xml:space="preserve">
+    <value>已重做修改。</value>
+  </data>
+  <data name="规则导出失败" xml:space="preserve">
+    <value>规则导出失败</value>
+  </data>
+  <data name="规则文件格式不正确" xml:space="preserve">
+    <value>规则文件格式不正确</value>
+  </data>
+  <data name="删除场景失败" xml:space="preserve">
+    <value>删除场景失败</value>
+  </data>
+  <data name="Tip.Editor.Undo" xml:space="preserve">
+    <value>撤销上一步对条件/程序/服务/动作链的修改（Ctrl+Z）</value>
+  </data>
+  <data name="Tip.Editor.Redo" xml:space="preserve">
+    <value>重做被撤销的修改（Ctrl+Y）</value>
+  </data>
+  <data name="Tip.Editor.SourceType" xml:space="preserve">
+    <value>事件源类型：进程（是否在运行）/ 前台窗口（标题或类名）/ 定时（每天某时刻）</value>
+  </data>
+  <data name="Tip.Editor.SourceProcessEvent" xml:space="preserve">
+    <value>运行中=有匹配进程存在时满足；未运行=不存在匹配进程时满足</value>
+  </data>
+  <data name="Tip.Editor.AddActionStep" xml:space="preserve">
+    <value>新增一个动作链步骤。动作链在条件满足并执行本规则的程序/服务动作之后按顺序执行；等待步骤可被规则取消中断；「触发其它规则」最多嵌套 8 层并自动拦截循环引用。</value>
+  </data>
+  <data name="Tip.Editor.EditActionStep" xml:space="preserve">
+    <value>编辑当前选中的步骤</value>
+  </data>
+  <data name="Tip.Editor.ActionMoveUp" xml:space="preserve">
+    <value>把所选步骤上移一位（更早执行）</value>
+  </data>
+  <data name="Tip.Editor.ActionMoveDown" xml:space="preserve">
+    <value>把所选步骤下移一位（更晚执行）</value>
+  </data>
+  <data name="Tip.Editor.ActionKind" xml:space="preserve">
+    <value>动作步骤类型：等待 / 启动程序 / 服务控制 / 触发规则 / 执行命令</value>
+  </data>
+  <data name="Tip.Log.Clear" xml:space="preserve">
+    <value>清空全部历史日志（需确认）</value>
+  </data>
+  <data name="Tip.Log.ClearFilter" xml:space="preserve">
+    <value>清除按设备或按规则的快捷过滤</value>
+  </data>
+  <data name="Tip.Rule.Export" xml:space="preserve">
+    <value>把这条规则导出为 JSON 文件（可分享给其它机器导入）</value>
+  </data>
+  <data name="Tip.Rule.Import" xml:space="preserve">
+    <value>从 JSON 文件导入单条规则；Id 冲突自动生成新 Id，重名自动加「 (2)」后缀，不覆盖现有规则。</value>
+  </data>
+  <data name="Tip.Scene.Apply" xml:space="preserve">
+    <value>立即启用所选场景内的全部规则并禁用其余规则（不删除规则本身）；保存场景清单后需点此按钮或托盘右键切换场景才会生效。</value>
+  </data>
+  <data name="Tip.Scene.New" xml:space="preserve">
+    <value>把当前所有「已启用」的规则保存为一个新场景；若要精确挑选规则，可先新建场景再用「编辑规则」勾选。</value>
+  </data>
+  <data name="Tip.Scene.Rename" xml:space="preserve">
+    <value>修改所选场景的显示名称，不影响场景内的规则与当前启用状态。</value>
+  </data>
+  <data name="Tip.Scene.Delete" xml:space="preserve">
+    <value>仅删除所选场景清单，规则本身及当前启用状态均不受影响；删除不可撤销。</value>
+  </data>
+  <data name="Scene.ApplyFail" xml:space="preserve">
+    <value>应用场景失败</value>
+  </data>
+  <data name="Scene.Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Scene.Delete" xml:space="preserve">
+    <value>删除</value>
+  </data>
+  <data name="Scene.DeleteBody" xml:space="preserve">
+    <value>确定删除场景「{0}」吗？规则本身不受影响。</value>
+  </data>
+  <data name="Scene.DeleteFail" xml:space="preserve">
+    <value>删除场景失败</value>
+  </data>
+  <data name="Scene.DeleteTitle" xml:space="preserve">
+    <value>确认删除场景</value>
+  </data>
+  <data name="Scene.NameEmpty" xml:space="preserve">
+    <value>场景名称不能为空</value>
+  </data>
+  <data name="Scene.NewBody" xml:space="preserve">
+    <value>场景将保存当前已启用的规则（场景内规则启用，其余禁用）。</value>
+  </data>
+  <data name="Scene.NewTitle" xml:space="preserve">
+    <value>新建场景</value>
+  </data>
+  <data name="Scene.None" xml:space="preserve">
+    <value>未选择场景</value>
+  </data>
+  <data name="Scene.NoneBody" xml:space="preserve">
+    <value>请先在下拉框中选择一个场景。</value>
+  </data>
+  <data name="Scene.RenameTitle" xml:space="preserve">
+    <value>重命名场景</value>
+  </data>
+  <data name="Scene.SaveFail" xml:space="preserve">
+    <value>保存场景失败</value>
+  </data>
+  <data name="Rule.ExportFail" xml:space="preserve">
+    <value>导出规则失败</value>
+  </data>
+  <data name="Rule.ImportDone" xml:space="preserve">
+    <value>导入规则成功</value>
+  </data>
+  <data name="Rule.ImportDoneBody" xml:space="preserve">
+    <value>已导入规则「{0}」。</value>
+  </data>
+  <data name="Rule.ImportFail" xml:space="preserve">
+    <value>导入规则失败</value>
+  </data>
+  <data name="Rule.JsonFile" xml:space="preserve">
+    <value>JSON 文件</value>
+  </data>
+  <data name="」的" xml:space="preserve">
+    <value>」的</value>
+  </data>
+  <data name="未命名" xml:space="preserve">
+    <value>未命名</value>
+  </data>
+  <data name="」未设置程序路径。" xml:space="preserve">
+    <value>」未设置程序路径。</value>
+  </data>
+  <data name="已创建：" xml:space="preserve">
+    <value>已创建：</value>
+  </data>
+  <data name="已保存更改：" xml:space="preserve">
+    <value>已保存更改：</value>
+  </data>
+  <data name="已创建服务动作：" xml:space="preserve">
+    <value>已创建服务动作：</value>
+  </data>
+  <data name="已保存更改服务动作：" xml:space="preserve">
+    <value>已保存更改服务动作：</value>
+  </data>
+  <data name="项。" xml:space="preserve">
+    <value>项。</value>
+  </data>
+  <data name="不匹配" xml:space="preserve">
+    <value>不匹配</value>
+  </data>
+  <data name="查看全部" xml:space="preserve">
+    <value>查看全部</value>
+  </data>
+  <data name="基础信息" xml:space="preserve">
+    <value>基础信息</value>
+  </data>
+  <data name="触发条件" xml:space="preserve">
+    <value>触发条件</value>
+  </data>
+  <data name="满足以下条件时执行本规则的动作；支持指定设备、按属性匹配与事件源（进程 / 前台窗口 / 定时）。" xml:space="preserve">
+    <value>满足以下条件时执行本规则的动作；支持指定设备、按属性匹配与事件源（进程 / 前台窗口 / 定时）。</value>
+  </data>
+  <data name="设备条件满足后按列表顺序依次启动的程序。" xml:space="preserve">
+    <value>设备条件满足后按列表顺序依次启动的程序。</value>
+  </data>
+  <data name="随设备插入 / 拔出启停的 Windows 服务，按列表顺序依次执行。" xml:space="preserve">
+    <value>随设备插入 / 拔出启停的 Windows 服务，按列表顺序依次执行。</value>
+  </data>
+  <data name="程序" xml:space="preserve">
+    <value>程序</value>
+  </data>
+  <data name="使用说明" xml:space="preserve">
+    <value>使用说明</value>
+  </data>
+  <data name="路径与所属规则" xml:space="preserve">
+    <value>路径与所属规则</value>
+  </data>
+  <data name="尚未关联任何程序" xml:space="preserve">
+    <value>尚未关联任何程序</value>
+  </data>
+  <data name="尚未关联任何程序。在规则编辑器里为规则绑定程序后会显示在这里。" xml:space="preserve">
+    <value>尚未关联任何程序。在规则编辑器里为规则绑定程序后会显示在这里。</value>
+  </data>
+  <data name="没有符合筛选条件的规则" xml:space="preserve">
+    <value>没有符合筛选条件的规则</value>
+  </data>
+  <data name="多个场景互斥启用规则：应用后仅场景内规则启用，其余禁用。" xml:space="preserve">
+    <value>多个场景互斥启用规则：应用后仅场景内规则启用，其余禁用。</value>
+  </data>
+  <data name="防抖过滤（毫秒）" xml:space="preserve">
+    <value>防抖过滤（毫秒）</value>
+  </data>
+  <data name="设备状态变化后等待该时长再确认，过滤瞬时抖动。" xml:space="preserve">
+    <value>设备状态变化后等待该时长再确认，过滤瞬时抖动。</value>
+  </data>
+  <data name="稳定判定" xml:space="preserve">
+    <value>稳定判定</value>
+  </data>
+  <data name="同一设备短时间内反复上报相同事件时丢弃重复项。" xml:space="preserve">
+    <value>同一设备短时间内反复上报相同事件时丢弃重复项。</value>
+  </data>
+  <data name="Tip.Overview.ViewAllDevices" xml:space="preserve">
+    <value>打开设备页查看全部设备与筛选</value>
+  </data>
+  <data name="Tip.Overview.ViewAllEvents" xml:space="preserve">
+    <value>打开日志页查看全部事件记录</value>
+  </data>
+  <data name="项目与运行状态" xml:space="preserve">
+    <value>项目与运行状态</value>
+  </data>
+  <data name="内容" xml:space="preserve">
+    <value>内容</value>
+  </data>
+  <data name="Scene.EditTitle" xml:space="preserve">
+    <value>编辑场景规则</value>
+  </data>
+  <data name="Scene.Edit" xml:space="preserve">
+    <value>编辑规则</value>
+  </data>
+  <data name="Scene.Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Scene.RulesEmpty" xml:space="preserve">
+    <value>暂无规则，请先创建规则。</value>
+  </data>
+  <data name="Tip.Scene.Edit" xml:space="preserve">
+    <value>逐条勾选加入所选场景的规则并保存；此操作只更新场景清单，需再点「应用场景」或托盘右键切换场景才会改变规则启用状态。</value>
+  </data>
+  <data name="Tip.Scene.Card" xml:space="preserve">
+    <value>场景是一组规则的快捷切换方案：应用后仅场景内规则启用、其余禁用；也可在托盘图标右键菜单中快速切换。</value>
+  </data>
+  <data name="Tip.Scene.Combo" xml:space="preserve">
+    <value>选择要应用或管理的场景；括号内数字为该场景包含的规则条数。列表为空时先点「新建场景」创建。</value>
+  </data>
+  <data name="暂无规则，请先创建规则。" xml:space="preserve">
+    <value>暂无规则，请先创建规则。</value>
+  </data>
+  <data name="编辑场景规则" xml:space="preserve">
+    <value>编辑场景规则</value>
+  </data>
+  <data name="规则" xml:space="preserve">
+    <value>规则</value>
+  </data>
+  <data name="Tip.Rule.Group" xml:space="preserve">
+    <value>规则按触发条件自动执行程序或服务动作；场景则用于一键切换整组规则的启用状态。</value>
+  </data>
+  <data name="Scene.ItemFmt" xml:space="preserve">
+    <value>{0}（{1} 条）</value>
   </data>
 </root>

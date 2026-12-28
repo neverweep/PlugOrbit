@@ -27,6 +27,9 @@ public interface ILauncherService
     /// <summary>设备集合需要全量重读（重新扫描 / 重连同步 / 忽略或元数据变化导致快照失效）。</summary>
     event Action? DevicesReset;
 
+    /// <summary>场景清单发生变化（daemon 推送 scenes.changed 或本地增删改场景），规则页据此重载场景下拉。</summary>
+    event Action? ScenesChanged;
+
     /// <summary>
     /// 后台 daemon 主动退出（托盘「退出程序」/ 系统关机）。
     /// UI 收到后应保存收尾并退出，且不得再拉起 daemon。
@@ -132,4 +135,27 @@ public interface ILauncherService
 
     /// <summary>规则诊断：只读求值 + 运行状态 + 最近触发/失败原因；ruleId 为空时诊断全部规则。</summary>
     IReadOnlyList<DryRunRule> GetRuleDiagnostics(string? ruleId = null);
+
+    // ---------------------------------------------------------------- v3：场景 / 日志 / 单条规则导入导出
+
+    /// <summary>清空日志历史（log.clear）。返回是否成功。</summary>
+    bool ClearLogs();
+
+    /// <summary>读取场景列表（scene.get_list）。</summary>
+    IReadOnlyList<SceneConfig> GetScenes();
+
+    /// <summary>新建或更新场景（scene.save）；返回落库后的场景，失败返回 null 并给出错误。</summary>
+    (SceneConfig? Scene, string Error) SaveScene(SceneConfig scene, bool isNew);
+
+    /// <summary>删除场景（scene.delete）；成功返回空串。</summary>
+    string DeleteScene(string sceneId);
+
+    /// <summary>应用场景（scene.apply）：场景内规则启用、其余禁用，并全量重求值；成功返回空串。</summary>
+    string ApplyScene(string sceneId);
+
+    /// <summary>导出单条规则为 JSON 文本（rule.export）；失败返回 null 并给出错误。</summary>
+    (string? Json, string Error) ExportRuleJson(string ruleId);
+
+    /// <summary>导入单条规则 JSON（rule.import）；返回导入后的规则与错误信息。</summary>
+    (RuleConfig? Rule, string Error) ImportRuleJson(string json);
 }

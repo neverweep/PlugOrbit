@@ -104,43 +104,47 @@
                 </Border>
             </StackPanel>
 
-            <!-- 项目地址 -->
+            <!-- 项目与运行状态：两个信息量较少的短项合并到同一分区、同一张卡（分隔线断开），避免零散堆叠 -->
             <StackPanel Spacing="12">
-                <TextBlock Text="项目地址" Style="{StaticResource HlSectionTitle}" />
+                <TextBlock Text="项目与运行状态" Style="{StaticResource HlSectionTitle}" />
 
                 <Border Style="{StaticResource HlCard}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="GitHub" Style="{StaticResource HlFieldLabel}" />
-                        <HyperlinkButton Grid.Column="1"
-                                         Content="https://github.com/neverweep/PlugOrbit"
-                                         NavigateUri="https://github.com/neverweep/PlugOrbit"
-                                         Style="{StaticResource HlLinkButton}"
-                                         FontSize="14" />
-                    </Grid>
-                </Border>
-            </StackPanel>
+                    <Grid RowSpacing="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
-            <!-- 运行状态 -->
-            <StackPanel Spacing="12">
-                <TextBlock Text="运行状态" Style="{StaticResource HlSectionTitle}" />
+                        <Grid Grid.Row="0" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="GitHub" Style="{StaticResource HlFieldLabel}"
+                                       VerticalAlignment="Center" />
+                            <HyperlinkButton Grid.Column="1"
+                                             Content="https://github.com/neverweep/PlugOrbit"
+                                             NavigateUri="https://github.com/neverweep/PlugOrbit"
+                                             Style="{StaticResource HlLinkButton}"
+                                             FontSize="14" />
+                        </Grid>
 
-                <Border Style="{StaticResource HlCard}">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="160" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="Daemon 连接" Style="{StaticResource HlFieldLabel}" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                            <Ellipse x:Name="StatusDot" Width="10" Height="10"
-                                     VerticalAlignment="Center"
-                                     Fill="{ThemeResource HlErrorBrush}" />
-                            <TextBlock x:Name="TxtDaemonStatus" Text="未连接" Style="{StaticResource HlBody}" />
-                        </StackPanel>
+                        <Rectangle Grid.Row="1" Style="{StaticResource HlDivider}" />
+
+                        <Grid Grid.Row="2" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Daemon 连接" Style="{StaticResource HlFieldLabel}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <Ellipse x:Name="StatusDot" Width="10" Height="10"
+                                         VerticalAlignment="Center"
+                                         Fill="{ThemeResource HlErrorBrush}" />
+                                <TextBlock x:Name="TxtDaemonStatus" Text="未连接" Style="{StaticResource HlBody}" />
+                            </StackPanel>
+                        </Grid>
                     </Grid>
                 </Border>
             </StackPanel>

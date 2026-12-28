@@ -11,6 +11,16 @@ namespace utils {
 std::wstring Utf8ToWide(const std::string& s);
 std::string WideToUtf8(const std::wstring& s);
 
+// 读取文本文件并规范化编码，返回 UTF-8 内容。
+//
+// 用户手工编辑的配置文件（记事本 / VS Code / PowerShell）可能带 BOM，
+// 甚至被存成 UTF-16（记事本「Unicode」保存方式）。UTF-16 文件若按 UTF-8 解析，
+// 每个字符都会变成乱码字节，JSON 解析必然失败 —— 配置文件解析失败会导致
+// 全部规则与设置被重置，因此这里统一把各种编码规整成无 BOM 的 UTF-8。
+//
+// 读取失败时返回 false，err 描述原因。
+bool ReadTextFileUtf8(const std::wstring& path, std::string& outUtf8, std::wstring& err);
+
 // 字符串处理
 std::wstring ToLower(std::wstring s);
 std::wstring Trim(const std::wstring& s);

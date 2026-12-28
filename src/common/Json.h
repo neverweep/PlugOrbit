@@ -89,8 +89,27 @@ public:
     void push_back(Json v) { if (type_ != Type::Array) type_ = Type::Array; arr_.push_back(std::move(v)); }
 
     // ------------------------------------------------------------ 解析
+    /// <summary>
+    /// 解析 JSON 文本。会自动跳过 UTF-8 BOM（EF BB BF）。
+    ///
+    /// <para>
+    /// 跳过 BOM 不是锦上添花，而是必需：Windows 上记事本、VS Code、PowerShell 的
+    /// <c>Set-Content -Encoding UTF8</c> 默认都会写 BOM，而配置文件恰恰是用户会手工编辑的文件。
+    /// 解析器若不识别 BOM，第一个字节 0xEF 就触发 "Unrecognized character"，
+    /// 整个文档解析失败 —— 而配置解析失败的代价是「全部规则与设置被重置为默认值」，
+    /// 用户只是加了个 BOM 就丢掉全部配置。
+    /// </para>
+    /// </summary>
     static bool parse(const std::string& text, Json& out, std::string& err) {
-        Parser p(text, err);
+        // BOM 只允许出现在文档开头；跳过 3 字节即可，其余内容原样解析。
+        size_t begin = 0;
+        if (text.size() >= 3 &&
+            static_cast<unsigned char>(text[0]) == 0xEF &&
+            static_cast<unsigned char>(text[1]) == 0xBB &&
+            static_cast<unsigned char>(text[2]) == 0xBF) {
+            begin = 3;
+        }
+        Parser p(text, err, begin);
         out = p.parseDocument();
         return !p.failed();
     }
@@ -179,7 +198,9 @@ private:
 
     class Parser {
     public:
-        Parser(const std::string& s, std::string& err) : s_(s), err_(err) {}
+        /// <param name="begin">起始偏移（用于跳过 UTF-8 BOM）。</param>
+        Parser(const std::string& s, std::string& err, size_t begin = 0)
+            : s_(s), err_(err), pos_(begin) {}
         bool failed() const { return failed_; }
 
         Json parseDocument() {

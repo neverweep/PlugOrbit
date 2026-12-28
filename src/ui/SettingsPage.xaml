@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 设置页：统一 Design System 页边距/标题/控件样式，常规 / 外观 / 监控 / 日志 / 数据与维护 五分区 + 保存/放弃底栏 -->
+<!--
+  设置页
+  ==================================================================
+  层级：标题区（标题 + 副标题）
+        → 五个设置分区（Expander 统一 HlExpander 样式：常规 / 外观 / 监控 / 日志 / 数据与维护）
+             每个分区内先「分组标签 + 说明」（HlCardTitle + HlCaption），再放字段
+        → 底栏（状态提示 + 放弃更改 / 保存设置）
+-->
 <Page
     x:Class="PlugOrbit.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -16,20 +23,19 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 四个设置分区（滚动条常显，与其它页面一致） -->
+        <!-- 设置分区（滚动条常显，与其它页面一致） -->
         <ScrollViewer Grid.Row="0"
                       HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Visible" VerticalScrollMode="Enabled"
                       IsVerticalRailEnabled="True">
-            <StackPanel Spacing="24" MaxWidth="1200" HorizontalAlignment="Stretch">
-                <StackPanel Spacing="6">
+            <StackPanel Spacing="12" MaxWidth="1200" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6" Margin="0,0,0,12">
                     <TextBlock Text="设置" Style="{StaticResource HlPageTitle}" />
                     <TextBlock Text="常规行为、外观、监控与数据维护" Style="{StaticResource HlPageSubtitle}" />
                 </StackPanel>
 
-                <!-- 常规 -->
-                <Expander Header="常规" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          IsExpanded="True">
+                <!-- 常规：启动与窗口行为 -->
+                <Expander Header="常规" Style="{StaticResource HlExpander}" IsExpanded="True">
                     <StackPanel Spacing="12" Margin="4,12">
                         <CheckBox x:Name="ChkAutoStart" Content="开机自动启动（随 Windows 登录）"
                           loc:Localize.Tip="Tip.Settings.AutoStart|随 Windows 登录自动启动应用与后台服务" />
@@ -37,6 +43,7 @@
                           loc:Localize.Tip="Tip.Settings.MinTrayStart|启动后不弹出主窗口，直接驻留系统托盘" />
                         <CheckBox x:Name="ChkMinTrayClose" Content="关闭窗口时最小化到托盘（不退出）"
                           loc:Localize.Tip="Tip.Settings.MinTrayClose|点窗口关闭按钮时仅隐藏窗口，后台监控继续运行" />
+                        <Rectangle Style="{StaticResource HlDivider}" Margin="0,4,0,4" />
                         <Grid ColumnSpacing="16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -59,11 +66,9 @@
                     </StackPanel>
                 </Expander>
 
-                <!-- 外观 -->
-                <Expander Header="外观" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          IsExpanded="True">
+                <!-- 外观：语言与主题（每项独占一行：标题左 / 控件右） -->
+                <Expander Header="外观" Style="{StaticResource HlExpander}" IsExpanded="True">
                     <StackPanel Spacing="12" Margin="4,12">
-                        <!-- 每项设置独占一行：标题（左）+ 值（右），说明文字不换行 -->
                         <Grid ColumnSpacing="16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -83,6 +88,7 @@
                                 <ComboBoxItem Content="English" Tag="en-US" />
                             </ComboBox>
                         </Grid>
+                        <Rectangle Style="{StaticResource HlDivider}" Margin="0,4,0,4" />
                         <Grid ColumnSpacing="16">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -102,51 +108,70 @@
                     </StackPanel>
                 </Expander>
 
-                <!-- 监控 -->
-                <Expander Header="监控" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          IsExpanded="True">
+                <!-- 监控：防抖过滤 + 稳定判定，各自成组（分组标签 + 说明），字段 4 列等宽对齐 -->
+                <Expander Header="监控" Style="{StaticResource HlExpander}" IsExpanded="True">
                     <StackPanel Spacing="12" Margin="4,12">
-                        <TextBlock Text="设备监控防抖（毫秒）：状态抖动过滤窗口" Style="{StaticResource HlCaption}"
-                                   TextWrapping="NoWrap" />
-                        <Grid ColumnSpacing="16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" x:Name="TxtUsbDebounce" Header="USB" Style="{StaticResource HlTextBox}"
-                                     loc:Localize.Tip="Tip.Settings.Debounce|设备状态变化后等待多少毫秒再确认，过滤瞬时抖动" />
-                            <TextBox Grid.Column="1" x:Name="TxtBtDebounce" Header="蓝牙" Style="{StaticResource HlTextBox}"
-                                     loc:Localize.Tip="Tip.Settings.Debounce|设备状态变化后等待多少毫秒再确认，过滤瞬时抖动" />
-                            <TextBox Grid.Column="2" x:Name="TxtDisplayDebounce" Header="显示器" Style="{StaticResource HlTextBox}"
-                                     loc:Localize.Tip="Tip.Settings.Debounce|设备状态变化后等待多少毫秒再确认，过滤瞬时抖动" />
-                            <TextBox Grid.Column="3" x:Name="TxtPnpDebounce" Header="PnP" Style="{StaticResource HlTextBox}"
-                                     loc:Localize.Tip="Tip.Settings.Debounce|设备状态变化后等待多少毫秒再确认，过滤瞬时抖动" />
-                        </Grid>
-                        <Grid ColumnSpacing="16" MaxWidth="480" HorizontalAlignment="Left">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" x:Name="TxtStableCount" Header="状态稳定次数"
-                                     Style="{StaticResource HlTextBox}"
-                                     loc:Localize.Tip="Tip.Settings.StableCount|连续 N 次检测结果一致才采信，N 越大越稳但响应越慢" />
-                            <TextBox Grid.Column="1" x:Name="TxtDupSuppress" Header="重复事件抑制（毫秒）"
-                                     loc:Localize.Tip="Tip.Settings.DupSuppress|同一设备短时间内反复上报相同事件时丢弃重复项"
-                                     Style="{StaticResource HlTextBox}" />
-                        </Grid>
-                        <TextBlock Text="「状态稳定次数」：连续 N 次一致才采信。" Style="{StaticResource HlCaption}"
-                                   TextWrapping="NoWrap" />
+
+                        <!-- 分组 1：防抖过滤 -->
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="防抖过滤（毫秒）" Style="{StaticResource HlCardTitle}" />
+                                <TextBlock Text="设备状态变化后等待该时长再确认，过滤瞬时抖动。"
+                                           Style="{StaticResource HlCaption}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" x:Name="TxtUsbDebounce" Header="USB" Style="{StaticResource HlTextBox}"
+                                         loc:Localize.Tip="Tip.Settings.Debounce|设备状态变化后等待多少毫秒再确认，过滤瞬时抖动" />
+                                <TextBox Grid.Column="1" x:Name="TxtBtDebounce" Header="蓝牙" Style="{StaticResource HlTextBox}"
+                                         loc:Localize.Tip="Tip.Settings.Debounce|设备状态变化后等待多少毫秒再确认，过滤瞬时抖动" />
+                                <TextBox Grid.Column="2" x:Name="TxtDisplayDebounce" Header="显示器" Style="{StaticResource HlTextBox}"
+                                         loc:Localize.Tip="Tip.Settings.Debounce|设备状态变化后等待多少毫秒再确认，过滤瞬时抖动" />
+                                <TextBox Grid.Column="3" x:Name="TxtPnpDebounce" Header="PnP" Style="{StaticResource HlTextBox}"
+                                         loc:Localize.Tip="Tip.Settings.Debounce|设备状态变化后等待多少毫秒再确认，过滤瞬时抖动" />
+                            </Grid>
+                        </StackPanel>
+
+                        <Rectangle Style="{StaticResource HlDivider}" Margin="0,4,0,4" />
+
+                        <!-- 分组 2：稳定判定（与上方 4 列同宽对齐，避免孤立半行） -->
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="稳定判定" Style="{StaticResource HlCardTitle}" />
+                                <TextBlock Text="同一设备短时间内反复上报相同事件时丢弃重复项。"
+                                           Style="{StaticResource HlCaption}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" x:Name="TxtStableCount" Header="状态稳定次数"
+                                         Style="{StaticResource HlTextBox}"
+                                         loc:Localize.Tip="Tip.Settings.StableCount|连续 N 次检测结果一致才采信，N 越大越稳但响应越慢" />
+                                <TextBox Grid.Column="1" x:Name="TxtDupSuppress" Header="重复事件抑制（毫秒）"
+                                         loc:Localize.Tip="Tip.Settings.DupSuppress|同一设备短时间内反复上报相同事件时丢弃重复项"
+                                         Style="{StaticResource HlTextBox}" />
+                            </Grid>
+                            <TextBlock Text="「状态稳定次数」：连续 N 次一致才采信。" Style="{StaticResource HlCaption}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
                     </StackPanel>
                 </Expander>
 
-                <!-- 日志 -->
-                <Expander Header="日志" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          IsExpanded="True">
+                <!-- 日志：开关 + 等级 / 保留 / 上限 + 目录 -->
+                <Expander Header="日志" Style="{StaticResource HlExpander}" IsExpanded="True">
                     <StackPanel Spacing="12" Margin="4,12">
                         <CheckBox x:Name="ChkEnableLogging" Content="启用日志记录"
                               loc:Localize.Tip="Tip.Settings.EnableLogging|把设备事件与规则执行记录写入日志文件" />
+                        <Rectangle Style="{StaticResource HlDivider}" Margin="0,4,0,4" />
                         <Grid ColumnSpacing="12" MaxWidth="640" HorizontalAlignment="Left">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -182,12 +207,11 @@
                     </StackPanel>
                 </Expander>
 
-                <!-- 数据与维护 -->
-                <Expander Header="数据与维护" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                          IsExpanded="True">
+                <!-- 数据与维护：备份说明 + 按钮组（HlExpander 自带下边距 16，末项去掉多余间距） -->
+                <Expander Header="数据与维护" Style="{StaticResource HlExpander}" IsExpanded="True" Margin="0">
                     <StackPanel Spacing="12" Margin="4,12">
                         <TextBlock Text="配置备份自动轮转，保留最近 3 份；可从备份还原完整配置。"
-                                   Style="{StaticResource HlCaption}" />
+                                   Style="{StaticResource HlCaption}" TextWrapping="Wrap" />
                         <helpers:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                             <Button x:Name="BtnImport" Content="导入配置" Click="BtnImport_Click" Style="{StaticResource HlCompactButton}"
                                     loc:Localize.Tip="Tip.Settings.Import|选择 JSON 配置文件，先预览与当前配置的差异，确认后才覆盖并写盘" />
@@ -217,10 +241,12 @@
                            VerticalAlignment="Center" TextWrapping="Wrap" />
                 <Button Grid.Column="1" Content="放弃更改" Click="BtnRevert_Click" Padding="16,6"
                         loc:Localize.Tip="Tip.Settings.Revert|丢弃未保存的修改，重新读取已保存的设置"
-                        IsEnabled="False" x:Name="BtnRevert" Style="{StaticResource HlButton}" />
+                        IsEnabled="False" x:Name="BtnRevert" Style="{StaticResource HlButton}"
+                        VerticalAlignment="Center" />
                 <Button Grid.Column="2" Content="保存设置" Click="BtnSave_Click" Padding="18,6"
                         loc:Localize.Tip="Tip.Settings.Save|把本页修改写入配置并让后台服务生效"
-                        Style="{StaticResource HlPrimaryButton}" IsEnabled="False" x:Name="BtnSave" />
+                        Style="{StaticResource HlPrimaryButton}" IsEnabled="False" x:Name="BtnSave"
+                        VerticalAlignment="Center" />
             </Grid>
         </Border>
     </Grid>

@@ -71,6 +71,16 @@ constexpr char kRuleTest[] = "rule.test";
 constexpr char kRuleDryRun[] = "rule.dry_run";
 // 规则诊断：只读求值 + 运行状态 + 最近触发/失败原因与相关日志；payload 可带 id 过滤。
 constexpr char kRuleDiagnose[] = "rule.diagnose";
+// 单条规则导出/导入（v3）：export 返回 rule JSON；import 把一条规则并入配置（重名/冲突自动生成新 Id）
+constexpr char kRuleExport[] = "rule.export";
+constexpr char kRuleImport[] = "rule.import";
+// 场景 / 模式（v3）：list / save / delete / apply
+constexpr char kSceneList[] = "scene.get_list";
+constexpr char kSceneSave[] = "scene.save";
+constexpr char kSceneDelete[] = "scene.delete";
+constexpr char kSceneApply[] = "scene.apply";
+// 当前生效场景 Id 与各规则启用状态（场景切换后附带在 scene.apply / scene.get_list 里）
+constexpr char kSceneActive[] = "scene.active";
 constexpr char kAppList[] = "application.get_list";
 constexpr char kAppCreate[] = "application.create";
 constexpr char kAppUpdate[] = "application.update";
@@ -98,6 +108,11 @@ constexpr char kDeviceConnected[] = "device.connected";
 constexpr char kDeviceDisconnected[] = "device.disconnected";
 constexpr char kDeviceUpdated[] = "device.updated";
 constexpr char kRuleStateChanged[] = "rule.state_changed";
+// 规则配置（含 enabled）被 daemon 侧改动（如托盘切换场景）后广播，供 UI 失效规则缓存
+constexpr char kRulesChanged[] = "rules.changed";
+// 场景列表（新建/删除/规则被移除导致场景成员变化）被 daemon 侧改动后广播，
+// 供 UI 失效场景缓存并刷新规则页场景下拉。
+constexpr char kScenesChanged[] = "scenes.changed";
 constexpr char kAppStarted[] = "application.started";
 constexpr char kAppFailed[] = "application.failed";
 constexpr char kAppStopped[] = "application.stopped";

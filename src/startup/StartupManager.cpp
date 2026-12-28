@@ -53,6 +53,8 @@ void StartupManager::migrateLegacyAutostart() {
     // 自愈（不动 UI 侧的写值主权，只做两类修复）：
     //   1) 命令缺少 --minimized（旧版本注册的开机会弹主窗口）→ 追加参数；
     //   2) 指向的 exe 已不存在（应用被移动/改名）→ 按当前 exe 路径重写。
+    // 保护：若 Run\PlugOrbit 指向「另一个仍存在的 exe」（例如用户正式安装版），
+    // 便携/测试实例绝不能改写它，否则测试后正式安装的开机自启会消失。
     len = sizeof(buf);
     if (RegQueryValueExW(hKey, kSelfRunValue, nullptr, nullptr, (LPBYTE)buf, &len) == ERROR_SUCCESS) {
         std::wstring cmd = buf;
@@ -68,6 +70,12 @@ void StartupManager::migrateLegacyAutostart() {
                 size_t sp = cmd.find(L' ');
                 path = sp == std::wstring::npos ? cmd : cmd.substr(0, sp);
             }
+        }
+        const std::wstring selfPath = utils::GetExePath();
+        if (!path.empty() && utils::FileExists(path) &&
+            utils::ToLower(path) != utils::ToLower(selfPath)) {
+            RegCloseKey(hKey);
+            return;   // 归属于另一个安装，不碰
         }
         if (cmd.find(L"--minimized") == std::wstring::npos) {
             std::wstring fixed = cmd;

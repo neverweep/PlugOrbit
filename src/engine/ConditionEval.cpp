@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace hl {
 namespace {
@@ -39,6 +40,8 @@ struct EvalIndex {
     std::unordered_map<std::wstring, size_t> deviceIndex;               // id → devices 下标（首个匹配）
     std::unordered_map<std::wstring, std::wstring> aliasByDevice;       // id → 首个非空别名
     std::unordered_map<std::wstring, std::vector<size_t>> groupMembers; // 组名 → 成员下标（metas 顺序）
+    std::unordered_map<DeviceType, std::vector<size_t>> byType;          // 二级分类 → 设备下标
+    std::unordered_map<DeviceCategory, std::vector<size_t>> byCategory;  // 一级分类 → 设备下标
 };
 
 // 构建索引。devices/metas 在索引生命周期内必须保持有效（由调用方保证）。
@@ -48,6 +51,8 @@ std::shared_ptr<const EvalIndex> BuildIndex(const std::vector<DeviceInfo>& devic
     idx->deviceIndex.reserve(devices.size() * 2 + 1);
     for (size_t i = 0; i < devices.size(); ++i) {
         idx->deviceIndex.emplace(devices[i].identity.id, i);   // emplace 保留首个，与 find_if 一致
+        idx->byType[devices[i].identity.type].push_back(i);
+        idx->byCategory[CategoryOfType(devices[i].identity.type)].push_back(i);
     }
     for (const auto& m : metas) {
         if (!m.alias.empty() && idx->aliasByDevice.find(m.deviceId) == idx->aliasByDevice.end()) {
@@ -258,9 +263,19 @@ bool EvaluateSpecificLeaf(const ConditionNode& node,
         return met;
     }
     case SpecificCondition::DeviceCount: {
+        // 按物理设备去重计数（与 DeviceRegistry::connectedCount 口径一致）：
+        // USB 复合设备会同时产生 UsbDevice 与 Volume/接口条目，若直接数条目数，
+        // 一个 U 盘会被算成 2 台；physicalId 为空时退化为 identity.id，保证每条
+        // 独立记录仍各计一次。
+        std::unordered_set<std::wstring> seenPhysical;
         int connected = 0;
-        for (const auto* d : candidates)
-            if (d->state == DeviceState::Connected) ++connected;
+        for (const auto* d : candidates) {
+            if (d->state != DeviceState::Connected) continue;
+            const std::wstring& key = d->identity.physicalId.empty()
+                ? d->identity.id : d->identity.physicalId;
+            if (!seenPhysical.insert(key).second) continue;
+            ++connected;
+        }
         const bool met = CompareCount(connected, node.countValue, node.countOp);
         if (desc) {
             *desc = std::wstring(L"Connected count ") + std::to_wstring(connected) + L" " +
@@ -282,18 +297,34 @@ bool EvaluateAttributeLeafImpl(const ConditionNode& node,
     std::wstring firstName;
     std::vector<const DeviceInfo*> candidates;
 
-    for (const auto& d : devices) {
-        if (d.ignored) continue;
+    // 按分类/类型索引缩小扫描范围：设备数较多时避免每个属性叶子线性扫全表。
+    // node.category/type 均为 Unknown 时（公开 API 允许）退回全量扫描。
+    static const std::vector<size_t> kEmptyIndices;
+    const std::vector<size_t>* scan = nullptr;
+    if (node.type != DeviceType::Unknown) {
+        auto it = idx.byType.find(node.type);
+        scan = it == idx.byType.end() ? &kEmptyIndices : &it->second;
+    } else if (node.category != DeviceCategory::Unknown) {
+        auto it = idx.byCategory.find(node.category);
+        scan = it == idx.byCategory.end() ? &kEmptyIndices : &it->second;
+    }
 
-        // 1) 二级分类：指定了 type 则必须一致
-        if (node.type != DeviceType::Unknown && d.identity.type != node.type) continue;
-        // 2) 一级分类：未指定 type 但指定了 category，则按派生分类比较
+    auto visitDevice = [&](size_t di) {
+        const DeviceInfo& d = devices[di];
+        if (d.ignored) return;
+
+        // 1) 分类/类型已由索引预筛，这里仅保留兜底校验
+        if (node.type != DeviceType::Unknown && d.identity.type != node.type) return;
         if (node.type == DeviceType::Unknown && node.category != DeviceCategory::Unknown &&
-            CategoryOfType(d.identity.type) != node.category) continue;
+            CategoryOfType(d.identity.type) != node.category) return;
 
         // 3) 名称匹配（别名优先于友好名；pattern 为空 = 不限）
-        const std::wstring displayName = DisplayNameOf(d, idx);
-        if (!matcher::MatchText(displayName, node.name)) continue;
+        // 名称为空时不构造 displayName，避免高频求值中每台设备一次字符串分配。
+        std::wstring displayName;
+        if (!node.name.pattern.empty()) {
+            displayName = DisplayNameOf(d, idx);
+            if (!matcher::MatchText(displayName, node.name)) return;
+        }
 
         // 4) 属性匹配（propertyKey 为空 = 不匹配属性）
         if (!node.propertyKey.empty()) {
@@ -302,7 +333,7 @@ bool EvaluateAttributeLeafImpl(const ConditionNode& node,
                 uint64_t bytes = 0;
                 auto it = d.attributes.find(L"capacity_bytes");
                 if (it != d.attributes.end()) bytes = ParseCapacityBytes(it->second);
-                if (!matcher::MatchCapacity(bytes, node.property)) continue;
+                if (!matcher::MatchCapacity(bytes, node.property)) return;
             } else {
                 std::wstring value;
                 if (node.propertyKey == L"device_id") {
@@ -310,20 +341,26 @@ bool EvaluateAttributeLeafImpl(const ConditionNode& node,
                                                           : d.identity.instanceId;
                 } else {
                     auto it = d.attributes.find(node.propertyKey);
-                    if (it == d.attributes.end()) continue;   // 缺失属性不匹配
+                    if (it == d.attributes.end()) return;   // 缺失属性不匹配
                     value = it->second;
                 }
-                if (!matcher::MatchText(value, node.property)) continue;
+                if (!matcher::MatchText(value, node.property)) return;
             }
         }
         candidates.push_back(&d);
 
         // 5) 状态（仅无专有条件时逐台判断）
-        if (node.specific == SpecificCondition::None && !StateSatisfied(d.state, node.state)) continue;
+        if (node.specific == SpecificCondition::None && !StateSatisfied(d.state, node.state)) return;
 
         // 全部命中
         ++hitCount;
-        if (firstName.empty()) firstName = displayName;
+        if (firstName.empty() && detail != nullptr) firstName = DisplayNameOf(d, idx);
+    };
+
+    if (scan) {
+        for (size_t di : *scan) visitDevice(di);
+    } else {
+        for (size_t di = 0; di < devices.size(); ++di) visitDevice(di);
     }
 
     // 专有条件：基于候选集合整体求值，取代 hitCount > 0
@@ -375,7 +412,95 @@ std::wstring GroupNameOf(const std::wstring& target) {
 
 bool IsAttributeLeaf(const ConditionNode& node) {
     return !node.isGroup && node.deviceId.empty() &&
+           node.source.type == EventSourceType::None &&
            (node.category != DeviceCategory::Unknown || node.type != DeviceType::Unknown);
+}
+
+bool IsSourceLeaf(const ConditionNode& node) {
+    return !node.isGroup && node.source.type != EventSourceType::None;
+}
+
+// ---------------------------------------------------------------- 事件源叶子（v3）
+
+namespace {
+
+// 进程匹配文本：兼容用户填 "chrome" / "chrome.exe" / 完整路径（大小写不敏感）。
+// 进程名/路径在 SourceContext 中统一小写存储；pattern 走 matcher（默认不区分大小写）。
+const wchar_t* SourceTypeText(EventSourceType t) {
+    switch (t) {
+    case EventSourceType::Process: return L"Process";
+    case EventSourceType::Window: return L"Window";
+    case EventSourceType::Schedule: return L"Schedule";
+    default: return L"Source";
+    }
+}
+
+} // namespace
+
+bool EvaluateSourceLeaf(const ConditionNode& node, const SourceContext& src,
+                        std::wstring* detail) {
+    const auto& s = node.source;
+    switch (s.type) {
+    case EventSourceType::Process: {
+        // 进程事件：按进程名或完整路径匹配（pattern 为空 = 任意进程）。
+        // Running = 有匹配进程在跑；NotRunning = 系统里没有匹配进程。
+        bool found = false;
+        std::wstring hitName;
+        for (const auto& p : src.processes) {
+            const bool nameHit = s.process.pattern.empty() ||
+                                 matcher::MatchText(p.name, s.process) ||
+                                 matcher::MatchText(p.path, s.process);
+            if (nameHit) { found = true; hitName = p.name; break; }
+        }
+        const bool met = s.processEvent == ProcessEventKind::Running ? found : !found;
+        if (detail) {
+            *detail = std::wstring(L"Process ") + MatchModeSymbol(s.process.mode) + s.process.pattern +
+                      (s.processEvent == ProcessEventKind::Running ? L" running" : L" not running") +
+                      (found ? L": met (" + hitName + L")" : L": not met");
+        }
+        return met;
+    }
+    case EventSourceType::Window: {
+        // 窗口事件：当前前台窗口的标题 / 类名同时匹配两个模式才成立。
+        // 没有前台窗口（空标题）视为不成立，避免无窗口时误触发。
+        const bool hasTitle = !s.windowTitle.pattern.empty();
+        const bool hasClass = !s.windowClass.pattern.empty();
+        if (!hasTitle && !hasClass) {
+            if (detail) *detail = L"Window (no title/class pattern): not met";
+            return false;
+        }
+        for (const auto& w : src.windows) {
+            if (w.title.empty() && w.className.empty()) continue;
+            if (hasTitle && !matcher::MatchText(w.title, s.windowTitle)) continue;
+            if (hasClass && !matcher::MatchText(w.className, s.windowClass)) continue;
+            if (detail) *detail = L"Window \"" + w.title + L"\": met (foreground)";
+            return true;
+        }
+        if (detail) *detail = L"Window \"" + s.windowTitle.pattern + L"\": not met (not foreground)";
+        return false;
+    }
+    case EventSourceType::Schedule: {
+        // 定时事件：当前本地时刻落在指定分钟（±30 秒容差视为同一分钟）且星期匹配。
+        // 求值时刻取自 src.now（0 = 当前系统时间），便于单测注入固定时间。
+        std::time_t now = src.now != 0 ? src.now : std::time(nullptr);
+        std::tm lt{};
+        localtime_s(&lt, &now);
+        const int curMin = lt.tm_hour * 60 + lt.tm_min;
+        const int weekday = (lt.tm_wday + 6) % 7;   // 周一=0 … 周日=6
+        const bool dayHit = DayMatchesMask(s.scheduleDaysMask, weekday);
+        // 分钟精度匹配：求值时刻的分钟数等于设定分钟
+        const bool met = dayHit && curMin == s.scheduleMinute;
+        if (detail) {
+            *detail = L"Schedule " + FormatHHMM(s.scheduleMinute) + L" on " +
+                      (dayHit ? L"matching day" : L"non-matching day") +
+                      (met ? L": met" : L": not met");
+        }
+        return met;
+    }
+    default:
+        if (detail) *detail = L"Unknown event source: not met";
+        return false;
+    }
 }
 
 DeviceStateGetter MakeDeviceStateGetter(const std::vector<DeviceInfo>& devices,
@@ -404,7 +529,8 @@ namespace {
 ConditionEval EvaluateGroupWithContext(const ConditionGroup& group,
                                        const std::vector<DeviceInfo>& devices,
                                        const EvalIndex& idx,
-                                       const DeviceStateGetter& get) {
+                                       const DeviceStateGetter& get,
+                                       const SourceContext& src) {
     ConditionEval out;
     out.isGroup = true;
     out.logic = group.logic;
@@ -418,11 +544,18 @@ ConditionEval EvaluateGroupWithContext(const ConditionGroup& group,
     for (const auto& node : group.children) {
         if (!node.enabled) continue;   // 条目级禁用：该条件不参与求值
         if (node.isGroup) {
-            out.children.push_back(EvaluateGroupWithContext(node.group, devices, idx, get));
+            out.children.push_back(EvaluateGroupWithContext(node.group, devices, idx, get, src));
             continue;
         }
         ConditionEval leaf;
-        if (IsAttributeLeaf(node)) {
+        if (IsSourceLeaf(node)) {
+            // v3 事件源叶子（进程 / 窗口 / 定时）：独立于设备快照求值
+            std::wstring detail;
+            leaf.met = EvaluateSourceLeaf(node, src, &detail);
+            leaf.target = detail;
+            leaf.state = node.state;
+            leaf.detail = detail;
+        } else if (IsAttributeLeaf(node)) {
             // 新版属性匹配叶子：扫描设备快照
             std::wstring detail;
             leaf.met = EvaluateAttributeLeafImpl(node, devices, idx, &detail);
@@ -469,6 +602,44 @@ ConditionEval EvaluateGroupWithContext(const ConditionGroup& group,
                  std::to_wstring(out.children.size()) + L" item(s))" +
                  (out.met ? L" met" : L" not met");
     return out;
+}
+
+// 规则引擎热路径：与 EvaluateGroupWithContext 语义完全一致，但不构建 ConditionEval
+// 结果树与描述字符串（仅试运行面板需要 detail），并支持逻辑短路，避免每次设备事件
+// 为每个叶子分配多个 std::wstring。
+bool EvaluateGroupFast(const ConditionGroup& group,
+                       const std::vector<DeviceInfo>& devices,
+                       const EvalIndex& idx,
+                       const DeviceStateGetter& get,
+                       const SourceContext& src) {
+    auto evalOne = [&](const ConditionNode& n) -> bool {
+        if (n.isGroup) return EvaluateGroupFast(n.group, devices, idx, get, src);
+        // 事件源叶子必须先于属性/设备分派：其 deviceId 为空，若落到设备 getter 恒为不成立
+        if (IsSourceLeaf(n)) return EvaluateSourceLeaf(n, src, nullptr);
+        if (IsAttributeLeaf(n)) return EvaluateAttributeLeafImpl(n, devices, idx, nullptr);
+        return get(n.deviceId, n.state);
+    };
+    bool hasEnabled = false;
+    switch (group.logic) {
+    case LogicOp::And:
+        for (const auto& n : group.children) {
+            if (!n.enabled) continue;
+            hasEnabled = true;
+            if (!evalOne(n)) return false;
+        }
+        return hasEnabled;
+    case LogicOp::Or:
+    case LogicOp::Not:
+        for (const auto& n : group.children) {
+            if (!n.enabled) continue;
+            hasEnabled = true;
+            const bool met = evalOne(n);
+            // Not = "None of"：任一子项为假即成立，与详细路径的 any_of(!c.met) 一致
+            if (group.logic == LogicOp::Or ? met : !met) return true;
+        }
+        return false;
+    }
+    return false;
 }
 
 } // namespace
@@ -536,9 +707,17 @@ ConditionEval EvaluateConditionGroupDetailed(const ConditionGroup& group,
 ConditionEval EvaluateConditionGroupDetailed(const ConditionGroup& group,
                                              const std::vector<DeviceInfo>& devices,
                                              const std::vector<DeviceMeta>& metas) {
+    // 无事件源上下文的旧 3 参数入口：事件源叶子按「未满足」处理
+    return EvaluateConditionGroupDetailed(group, devices, metas, SourceContext{});
+}
+
+ConditionEval EvaluateConditionGroupDetailed(const ConditionGroup& group,
+                                             const std::vector<DeviceInfo>& devices,
+                                             const std::vector<DeviceMeta>& metas,
+                                             const SourceContext& src) {
     auto idx = BuildIndex(devices, metas);
     auto get = MakeStateGetterFromIndex(devices, idx);
-    return EvaluateGroupWithContext(group, devices, *idx, get);
+    return EvaluateGroupWithContext(group, devices, *idx, get, src);
 }
 
 static bool HasEnabledCondition(const ConditionGroup& g) {
@@ -551,17 +730,16 @@ static bool HasEnabledCondition(const ConditionGroup& g) {
 
 bool EvaluateRuleConditions(const RuleConfig& rule,
                             const std::vector<DeviceInfo>& devices,
-                            const std::vector<DeviceMeta>& metas) {
+                            const std::vector<DeviceMeta>& metas,
+                            const SourceContext& src) {
     // 同一份设备快照同时服务 Include 与 Exclude 两组：索引只建一次。
     auto idx = BuildIndex(devices, metas);
     auto get = MakeStateGetterFromIndex(devices, idx);
     // Include：满足才成立
-    const auto include = EvaluateGroupWithContext(rule.conditions, devices, *idx, get);
-    if (!include.met) return false;
+    if (!EvaluateGroupFast(rule.conditions, devices, *idx, get, src)) return false;
     // Exclude：默认 OR 组，任意命中即否决；无启用项 = 无排除
     if (!HasEnabledCondition(rule.exclusions)) return true;
-    const auto exclude = EvaluateGroupWithContext(rule.exclusions, devices, *idx, get);
-    return !exclude.met;
+    return !EvaluateGroupFast(rule.exclusions, devices, *idx, get, src);
 }
 
 } // namespace hl

@@ -71,13 +71,20 @@ public sealed partial class OverviewPage : Page
                 Logs: _service.GetRecentLogs(4).ToList(),
                 Paused: _service.MonitoringPaused,
                 Connected: _service.DaemonConnected,
+                // 设备页「隐藏分类」同样作用于概览页：隐藏的分类不再计入「已连接设备」
+                // 也不出现在首页设备列表中（口径与设备页一致）。
+                HiddenTypes: _service.GetSettings().HiddenDeviceTypes,
                 Error: LauncherServiceProvider.Ipc?.LastError ?? ""
             ),
             data =>
             {
+                var hiddenTypes = new HashSet<string>(data.HiddenTypes, StringComparer.Ordinal);
+                bool Hidden(DeviceInfo d) => hiddenTypes.Contains(d.Identity.Type.ToString());
+
                 // 与下方设备列表、IPC connected_count 同口径：排除已忽略设备，
                 // 否则忽略一台设备后卡片数字不变、列表里却消失了。
-                TxtDevices.Text = data.Devices.Count(d => d.State == DeviceState.Connected && !d.Ignored).ToString();
+                TxtDevices.Text = data.Devices.Count(d =>
+                    d.State == DeviceState.Connected && !d.Ignored && !Hidden(d)).ToString();
                 TxtRules.Text = data.Rules.Count(r => r.Enabled).ToString();
                 TxtApps.Text = data.Apps.ToString();
 
@@ -98,10 +105,10 @@ public sealed partial class OverviewPage : Page
                 BtnToggleMonitor.IsEnabled = data.Connected;
                 BtnToggleMonitor.Content = L10n.Translate(data.Paused ? "恢复监控" : "暂停监控");
 
-                // 只显示未忽略的设备（首页只做一览，排序与分组在设备页）。
+                // 只显示未忽略且未被隐藏分类过滤的设备（首页只做一览，排序与分组在设备页）。
                 // 不做 Take(8) 截断：截断会「静默丢掉设备」，用户以为只连了 8 台。
                 // 表格高度由 XAML 的 ScrollViewer MaxHeight 约束，超出部分滚动查看。
-                var query = SortDevices(data.Devices.Where(d => !d.Ignored));
+                var query = SortDevices(data.Devices.Where(d => !d.Ignored && !Hidden(d)));
 
                 var rows = query
                     .Select(d => new DeviceRowViewModel(d))
@@ -135,6 +142,12 @@ public sealed partial class OverviewPage : Page
                 BtnToggleMonitor.IsEnabled = false;
             });
     }
+
+    /// <summary>概览页「查看全部」快捷入口：跳转到设备页（沿用 MainWindow.NavigateTo）。</summary>
+    private void BtnAllDevices_Click(object sender, RoutedEventArgs e) => MainWindow.Instance?.NavigateTo("DevicePage");
+
+    /// <summary>概览页「查看全部」快捷入口：跳转到日志页。</summary>
+    private void BtnAllEvents_Click(object sender, RoutedEventArgs e) => MainWindow.Instance?.NavigateTo("LogPage");
 
     /// <summary>暂停/恢复后台监控：与托盘菜单「暂停监控」同一状态（IPC monitor.pause/resume）。</summary>
     private void BtnToggleMonitor_Click(object sender, RoutedEventArgs e)

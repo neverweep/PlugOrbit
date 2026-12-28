@@ -1,5 +1,6 @@
 #include "DeviceRegistry.h"
 #include <algorithm>
+#include <unordered_set>
 
 namespace hl {
 
@@ -101,15 +102,12 @@ std::vector<DeviceInfo> DeviceRegistry::list(DeviceType type) const {
 
 size_t DeviceRegistry::connectedCount() const {
     std::lock_guard<std::mutex> lk(mu_);
-    std::vector<std::wstring> seenPhysical;
+    std::unordered_set<std::wstring> seenPhysical;
     size_t count = 0;
     for (const auto& kv : devices_) {
         if (kv.second.state != DeviceState::Connected) continue;
         const auto& pid = kv.second.identity.physicalId;
-        if (!pid.empty()) {
-            if (std::find(seenPhysical.begin(), seenPhysical.end(), pid) != seenPhysical.end()) continue;
-            seenPhysical.push_back(pid);
-        }
+        if (!pid.empty() && !seenPhysical.insert(pid).second) continue;
         ++count;
     }
     return count;

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 应用页：受管程序列表（搜索 / 按规则筛选 / 归属规则 / 运行状态 / 多实例策略与启动延迟） -->
+<!-- 应用页：受管程序列表（搜索 / 按规则筛选 / 归属规则 / 运行状态 / 多实例策略与启动延迟）
+     层级：标题区 → 工具行（搜索 + 按规则筛选 + 计数） → 列表卡（固定表头 + 行 + 空态）
+     列宽与表头共用同一套固定值（260 / * / 104），避免 Auto 列错位。 -->
 <Page
     x:Class="PlugOrbit.ApplicationPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -17,19 +19,19 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 标题区：与设备/规则/概览页统一 -->
+        <!-- 标题区：与设备/规则/概览页统一（计数移入工具行，不再与空态文案重复） -->
         <StackPanel Grid.Row="0" Spacing="6">
             <TextBlock Text="应用" Style="{StaticResource HlPageTitle}" />
             <TextBlock Text="规则关联的程序与运行状态" Style="{StaticResource HlPageSubtitle}" />
-            <TextBlock x:Name="TxtCount" Style="{StaticResource HlCaption}" />
         </StackPanel>
 
-        <!-- 工具行：搜索 + 按规则筛选 -->
+        <!-- 工具行：搜索（优先占宽）+ 按规则筛选（等宽）+ 计数（右对齐次级信息） -->
         <Border Grid.Row="1" Style="{StaticResource HlCardCompact}" Margin="0,24,0,0">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="2*" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBox x:Name="TxtSearch" Grid.Column="0"
                          PlaceholderText="搜索程序名称或路径"
@@ -42,68 +44,113 @@
                           SelectedIndex="0">
                     <ComboBoxItem Content="全部规则" Tag="" />
                 </ComboBox>
+                <TextBlock x:Name="TxtCount" Grid.Column="2" Style="{StaticResource HlCaption}"
+                           VerticalAlignment="Center" TextAlignment="Right" />
             </Grid>
         </Border>
 
-        <!-- 程序行列表 -->
-        <Grid Grid.Row="2" Margin="0,24,0,0">
-            <ListView x:Name="AppList" SelectionMode="None"
-                      ScrollViewer.VerticalScrollBarVisibility="Visible"
-                      ScrollViewer.VerticalScrollMode="Enabled"
-                      ScrollViewer.IsVerticalRailEnabled="True"
-                      ScrollViewer.HorizontalScrollMode="Disabled"
-                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Padding" Value="0" />
-                        <Setter Property="Margin" Value="0,0,0,8" />
-                    </Style>
-                </ListView.ItemContainerStyle>
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="local:AppRowViewModel">
-                        <Border Style="{StaticResource HlCardCompact}" Padding="16,10">
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="260" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+        <!-- 程序列表卡：固定表头 + 行 + 空态 -->
+        <Border Grid.Row="2" Style="{StaticResource HlCard}" Padding="0" Margin="0,24,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-                                <!-- 左：名称 + 策略/延迟 -->
-                                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
-                                    <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}" Style="{StaticResource HlCardTitle}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{x:Bind PolicySummary, Mode=OneWay}" Style="{StaticResource HlCaption}"
-                                               TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
+                <!-- 表头：与行模板共用列宽（程序 260 / 路径与所属规则 * / 运行状态 104） -->
+                <Grid Grid.Row="0" Height="40" Padding="16,0"
+                      Background="{ThemeResource HlSubtleBackgroundBrush}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="260" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="104" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="程序" Style="{StaticResource HlCaption}"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="路径与所属规则" Style="{StaticResource HlCaption}"
+                               VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="运行状态" Style="{StaticResource HlCaption}"
+                               VerticalAlignment="Center" />
+                </Grid>
 
-                                <!-- 中：路径 + 引用规则 -->
-                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                    <TextBlock Text="{x:Bind PathShort, Mode=OneWay}" Style="{StaticResource HlCaption}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Style="{StaticResource HlCaption}"
-                                               TextTrimming="CharacterEllipsis">
-                                        <Run Text="引用: " /><Run Text="{x:Bind RuleNames, Mode=OneWay}" />
-                                    </TextBlock>
-                                </StackPanel>
+                <ListView Grid.Row="1" x:Name="AppList" SelectionMode="None"
+                          Padding="0,0,0,8"
+                          ScrollViewer.VerticalScrollBarVisibility="Visible"
+                          ScrollViewer.VerticalScrollMode="Enabled"
+                          ScrollViewer.IsVerticalRailEnabled="True"
+                          ScrollViewer.HorizontalScrollMode="Disabled"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="MinHeight" Value="0" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:AppRowViewModel">
+                            <!-- 每行 = 数据行（列宽固定）+ 行尾分隔线（与表头同宽） -->
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" Padding="16,10" ColumnSpacing="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="260" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="104" />
+                                    </Grid.ColumnDefinitions>
 
-                                <!-- 右：运行状态（色点在左，文字在右，不用 Unicode 符号） -->
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
-                                            VerticalAlignment="Center">
-                                    <Ellipse Fill="{x:Bind RunningBrush, Mode=OneWay}" Width="9" Height="9"
-                                             VerticalAlignment="Center" />
-                                    <TextBlock Text="{x:Bind RunningText, Mode=OneWay}" Style="{StaticResource HlCaption}"
-                                               Foreground="{x:Bind RunningBrush, Mode=OneWay}" VerticalAlignment="Center" />
-                                </StackPanel>
+                                    <!-- 左：名称 + 策略/延迟 -->
+                                    <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center"
+                                                Margin="0,0,12,0">
+                                        <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}"
+                                                   Style="{StaticResource HlCardTitle}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind PolicySummary, Mode=OneWay}"
+                                                   Style="{StaticResource HlCaption}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <!-- 中：路径 + 引用规则 -->
+                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center"
+                                                Margin="0,0,12,0">
+                                        <TextBlock Text="{x:Bind PathShort, Mode=OneWay}"
+                                                   Style="{StaticResource HlCaption}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Style="{StaticResource HlCaption}"
+                                                   TextTrimming="CharacterEllipsis">
+                                            <Run Text="引用: " /><Run Text="{x:Bind RuleNames, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+
+                                    <!-- 右：运行状态（色点在左，文字在右，不用 Unicode 符号） -->
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
+                                                VerticalAlignment="Center">
+                                        <Ellipse Fill="{x:Bind RunningBrush, Mode=OneWay}" Width="9" Height="9"
+                                                 VerticalAlignment="Center" />
+                                        <TextBlock Text="{x:Bind RunningText, Mode=OneWay}"
+                                                   Style="{StaticResource HlCaption}"
+                                                   Foreground="{x:Bind RunningBrush, Mode=OneWay}"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- 行分隔线 -->
+                                <Rectangle Grid.Row="1" Margin="16,0,16,0" Style="{StaticResource HlDivider}" />
                             </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-            </ListView>
-            <TextBlock x:Name="TxtNoApp" Text="没有符合条件的程序"
-                       Style="{StaticResource HlCaption}" HorizontalAlignment="Center"
-                       VerticalAlignment="Center" Visibility="Collapsed" />
-        </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <!-- 空态：叠加在列表区，居中显示 -->
+                <TextBlock x:Name="TxtNoApp" Grid.Row="1" Text="没有符合条件的程序"
+                           Style="{StaticResource HlCaption}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center"
+                           Visibility="Collapsed" />
+            </Grid>
+        </Border>
     </Grid>
 </Page>

@@ -2,8 +2,10 @@
 <!--
   自动化规则页：紧凑列表
   ==================================================================
-  顶部：标题 + 副标题；工具行：搜索 / 状态筛选 / 新建规则
-  主体：规则列表（开关 + 名称 + 状态徽章 + 条件摘要 + 程序/断开策略 + 操作）
+  层级：标题区（标题 + 计数 + 主操作「新建规则」）
+        → 场景分组（分组标题「场景」+ 场景卡：选择与场景管理，置顶便于快速切换）
+        → 规则分组（分组标题「规则」+ 工具卡：搜索 / 状态筛选 / 辅助操作 + 规则列表）
+  两个一级分组均带标题、对齐层级；规则列表不额外套大卡片，避免卡片套卡片。
   不把规则做成含大量输入框的大卡片；编辑统一进规则编辑器。
 -->
 <Page
@@ -22,146 +24,228 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 标题区 -->
-        <StackPanel Grid.Row="0" Spacing="6">
-            <TextBlock Text="自动化规则" Style="{StaticResource HlPageTitle}" />
-            <TextBlock x:Name="TxtCount" Style="{StaticResource HlPageSubtitle}" />
+        <!-- 标题区：左侧标题与计数，右侧主操作（唯一主按钮，位于标题行） -->
+        <Grid Grid.Row="0" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="6">
+                <TextBlock Text="自动化规则" Style="{StaticResource HlPageTitle}" />
+                <TextBlock x:Name="TxtCount" Style="{StaticResource HlPageSubtitle}" />
+            </StackPanel>
+            <Button Grid.Column="1" x:Name="BtnNew" Click="BtnNew_Click"
+                    loc:Localize.Tip="Tip.Rule.New|新建一条自动化规则：设定触发条件（设备/网络/事件源）与启动程序或服务动作，保存后由后台服务自动执行。"
+                    Style="{StaticResource HlPrimaryButton}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                    <TextBlock Text="新建规则" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- 一级分组 1：场景（置顶，互斥启用一组规则；标题与规则分组对齐） -->
+        <StackPanel Grid.Row="1" Margin="0,24,0,0" Spacing="8">
+            <TextBlock Text="场景" Style="{StaticResource HlCardTitle}"
+                       loc:Localize.Tip="Tip.Scene.Card|场景是一组规则的快捷切换方案：应用后仅场景内规则启用、其余禁用；也可在托盘图标右键菜单中快速切换。" />
+            <Border Style="{StaticResource HlCardCompact}">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Button Grid.Column="0" x:Name="BtnSceneApply" Content="应用场景"
+                            Click="BtnSceneApply_Click"
+                            loc:Localize.Tip="Tip.Scene.Apply|立即启用所选场景内的全部规则并禁用其余规则（不删除规则本身）；保存场景清单后需点此按钮或托盘右键切换场景才会生效。"
+                            Style="{StaticResource HlButton}" VerticalAlignment="Center" />
+
+                    <ComboBox Grid.Column="1" x:Name="CmbScene"
+                              Style="{StaticResource HlComboBox}"
+                              PlaceholderText="选择场景（互斥启用一组规则）"
+                              loc:Localize.Tip="Tip.Scene.Combo|选择要应用或管理的场景；括号内数字为该场景包含的规则条数。列表为空时先点「新建场景」创建。"
+                              SelectionChanged="Scene_SelectionChanged"
+                              HorizontalAlignment="Stretch" MinWidth="180" />
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
+                                VerticalAlignment="Center">
+                        <Button x:Name="BtnSceneNew" Content="新建场景" Click="BtnSceneNew_Click"
+                                loc:Localize.Tip="Tip.Scene.New|把当前所有「已启用」的规则保存为一个新场景；若要精确挑选规则，可先新建场景再用「编辑规则」勾选。"
+                                Style="{StaticResource HlButton}" />
+                        <Button x:Name="BtnSceneEdit" Content="编辑规则" Click="BtnSceneEdit_Click"
+                                loc:Localize.Tip="Tip.Scene.Edit|逐条勾选加入所选场景的规则并保存；此操作只更新场景清单，需再点「应用场景」或托盘右键切换场景才会改变规则启用状态。"
+                                Style="{StaticResource HlButton}" />
+                        <Button x:Name="BtnSceneRename" Content="重命名" Click="BtnSceneRename_Click"
+                                loc:Localize.Tip="Tip.Scene.Rename|修改所选场景的显示名称，不影响场景内的规则与当前启用状态。"
+                                Style="{StaticResource HlButton}" />
+                        <Button x:Name="BtnSceneDelete" Content="删除场景" Click="BtnSceneDelete_Click"
+                                loc:Localize.Tip="Tip.Scene.Delete|仅删除所选场景清单，规则本身及当前启用状态均不受影响；删除不可撤销。"
+                                Style="{StaticResource HlDangerButton}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
         </StackPanel>
 
-        <!-- 工具行 -->
-        <Border Grid.Row="1" Style="{StaticResource HlCardCompact}" Margin="0,24,0,0">
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+        <!-- 一级分组 2：规则（分组标题 + 筛选工具栏 + 规则列表） -->
+        <Grid Grid.Row="2" Margin="0,20,0,0" RowSpacing="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-                <TextBox x:Name="TxtSearch" Grid.Column="0"
-                         PlaceholderText="搜索规则名称"
-                         loc:Localize.Tip="Tip.Rule.Search|按规则名称或描述筛选列表"
-                         TextChanged="Search_Changed" Style="{StaticResource HlTextBox}"
-                         MinWidth="180" />
+            <TextBlock Grid.Row="0" Text="规则" Style="{StaticResource HlCardTitle}"
+                       loc:Localize.Tip="Tip.Rule.Group|规则按触发条件自动执行程序或服务动作；场景则用于一键切换整组规则的启用状态。" />
 
-                <ComboBox x:Name="CmbState" Grid.Column="1"
-                          loc:Localize.Tip="Tip.Rule.FilterState|按启用状态筛选规则"
-                          SelectionChanged="Filter_Changed"
-                          Style="{StaticResource HlComboBox}" MinWidth="130" SelectedIndex="0">
-                    <ComboBoxItem Content="全部状态" Tag="all" />
-                    <ComboBoxItem Content="已启用" Tag="enabled" />
-                    <ComboBoxItem Content="已禁用" Tag="disabled" />
-                </ComboBox>
+            <!-- 工具卡：左侧筛选（搜索 + 状态），右侧辅助操作 -->
+            <Border Grid.Row="1" Style="{StaticResource HlCardCompact}">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
-                            HorizontalAlignment="Right">
-                    <Button x:Name="BtnDryRun" Content="试运行" Click="BtnDryRun_Click"
-                            loc:Localize.Tip="Tip.Rule.DryRun|不实际启动程序或服务，只预览每条规则当前会命中什么"
-                            Style="{StaticResource HlButton}" />
-                    <Button x:Name="BtnDiagnose" Content="诊断" Click="BtnDiagnose_Click"
-                            loc:Localize.Tip="Tip.Rule.Diagnose|查看每条规则当前条件求值明细、运行状态与最近一次触发/失败原因（只读）"
-                            Style="{StaticResource HlButton}" />
-                </StackPanel>
+                    <TextBox x:Name="TxtSearch" Grid.Column="0"
+                             PlaceholderText="搜索规则名称"
+                             loc:Localize.Tip="Tip.Rule.Search|按规则名称或描述实时筛选列表；清空输入框即显示全部规则。"
+                             TextChanged="Search_Changed" Style="{StaticResource HlTextBox}"
+                             MinWidth="180" />
 
-                <Button Grid.Column="3" x:Name="BtnNew" Click="BtnNew_Click"
-                        loc:Localize.Tip="Tip.Rule.New|新建一条自动化规则（设备触发 → 程序/服务动作）"
-                        Style="{StaticResource HlPrimaryButton}" HorizontalAlignment="Right">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE710;" FontSize="14" />
-                        <TextBlock Text="新建规则" />
+                    <ComboBox x:Name="CmbState" Grid.Column="1"
+                              loc:Localize.Tip="Tip.Rule.FilterState|按启用状态筛选：全部 / 已启用 / 已禁用；只影响列表显示，不改变规则开关。"
+                              SelectionChanged="Filter_Changed"
+                              Style="{StaticResource HlComboBox}" MinWidth="140" SelectedIndex="0">
+                        <ComboBoxItem Content="全部状态" Tag="all" />
+                        <ComboBoxItem Content="已启用" Tag="enabled" />
+                        <ComboBoxItem Content="已禁用" Tag="disabled" />
+                    </ComboBox>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
+                                VerticalAlignment="Center">
+                        <Button x:Name="BtnImport" Content="导入规则" Click="BtnImport_Click"
+                                loc:Localize.Tip="Tip.Rule.Import|从 JSON 文件导入单条规则；Id 冲突自动生成新 Id，重名自动加「 (2)」后缀，不覆盖现有规则。"
+                                Style="{StaticResource HlButton}" />
+                        <Button x:Name="BtnDryRun" Content="试运行" Click="BtnDryRun_Click"
+                                loc:Localize.Tip="Tip.Rule.DryRun|不启动程序或服务，逐条预览当前条件下哪些规则会命中、将执行哪些动作与延迟，适合保存前核对。"
+                                Style="{StaticResource HlButton}" />
+                        <Button x:Name="BtnDiagnose" Content="诊断" Click="BtnDiagnose_Click"
+                                loc:Localize.Tip="Tip.Rule.Diagnose|只读查看每条规则的逐条条件求值结果、当前状态与最近一次触发/失败原因，用于排查「为什么没触发」。"
+                                Style="{StaticResource HlButton}" />
                     </StackPanel>
-                </Button>
-            </Grid>
-        </Border>
+                </Grid>
+            </Border>
 
-        <!-- 规则列表 -->
-        <ListView Grid.Row="2" x:Name="RuleList" SelectionMode="None"
-                  IsItemClickEnabled="False" Margin="0,24,0,0"
-                  ScrollViewer.VerticalScrollBarVisibility="Visible"
-                  ScrollViewer.VerticalScrollMode="Enabled"
-                  ScrollViewer.IsVerticalRailEnabled="True"
-                  ScrollViewer.HorizontalScrollMode="Disabled"
-                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-            <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="Padding" Value="0" />
-                    <Setter Property="Margin" Value="0,0,0,12" />
-                </Style>
-            </ListView.ItemContainerStyle>
-            <ListView.ItemTemplate>
-                <DataTemplate x:DataType="local:RuleCardViewModel"
-                              xmlns:local="using:PlugOrbit">
-                    <Border Style="{StaticResource HlCard}">
-                        <Grid RowSpacing="12">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
+            <!-- 规则列表 + 空态（空态叠加在列表区域居中，不占额外行高） -->
+            <Grid Grid.Row="2" Margin="0,4,0,0">
+            <ListView x:Name="RuleList" SelectionMode="None"
+                      IsItemClickEnabled="False"
+                      ScrollViewer.VerticalScrollBarVisibility="Visible"
+                      ScrollViewer.VerticalScrollMode="Enabled"
+                      ScrollViewer.IsVerticalRailEnabled="True"
+                      ScrollViewer.HorizontalScrollMode="Disabled"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0,0,0,12" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="local:RuleCardViewModel"
+                                  xmlns:local="using:PlugOrbit">
+                        <Border Style="{StaticResource HlCard}">
+                            <Grid RowSpacing="12">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
 
-                            <!-- 行 1：开关 + 名称 + 状态徽章 -->
-                            <Grid Grid.Row="0" ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <!-- 空内容的 ToggleSwitch 模板仍保留内容列宽度（约 50px）导致间距过大；
-                                     固定宽度只保留开关轨道（约 44px），空内容列被裁掉且不会与名字重叠 -->
-                                <ToggleSwitch Grid.Column="0" IsOn="{x:Bind Enabled, Mode=OneWay}"
-                                              OnContent="" OffContent="" MinWidth="0" Width="48"
-                                              loc:Localize.Tip="Tip.Rule.RowEnable|启用或禁用这条规则（立即生效）"
-                                              Toggled="RuleToggle_Toggled" Margin="0,-6,0,-6" />
-                                <TextBlock Grid.Column="1" Text="{x:Bind Name, Mode=OneWay}"
-                                           Style="{StaticResource HlCardTitle}"
-                                           VerticalAlignment="Center" />
-                                <Border Grid.Column="2" Background="{x:Bind StatusBrush, Mode=OneWay}"
-                                        CornerRadius="10" Padding="10,3" VerticalAlignment="Center">
-                                    <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="11"
-                                               Foreground="{ThemeResource HlOnAccentTextBrush}" />
-                                </Border>
-                            </Grid>
+                                <!-- 行 1：开关 + 名称 + 状态徽章 -->
+                                <Grid Grid.Row="0" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <!-- 空内容的 ToggleSwitch 模板仍保留内容列宽度（约 50px）导致间距过大；
+                                         固定宽度只保留开关轨道（约 44px），空内容列被裁掉且不会与名字重叠 -->
+                                    <ToggleSwitch Grid.Column="0" IsOn="{x:Bind Enabled, Mode=OneWay}"
+                                                  OnContent="" OffContent="" MinWidth="0" Width="48"
+                                                  loc:Localize.Tip="Tip.Rule.RowEnable|启用或禁用这条规则（立即生效）"
+                                                  Toggled="RuleToggle_Toggled" Margin="0,-6,0,-6" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Name, Mode=OneWay}"
+                                               Style="{StaticResource HlCardTitle}"
+                                               VerticalAlignment="Center" />
+                                    <Border Grid.Column="2" Background="{x:Bind StatusBrush, Mode=OneWay}"
+                                            CornerRadius="10" Padding="10,3" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="11"
+                                                   Foreground="{ThemeResource HlOnAccentTextBrush}" />
+                                    </Border>
+                                </Grid>
 
-                            <Rectangle Grid.Row="1" Style="{StaticResource HlDivider}" />
+                                <Rectangle Grid.Row="1" Style="{StaticResource HlDivider}" />
 
-                            <!-- 行 2：条件摘要 -->
-                            <TextBlock Grid.Row="2" Style="{StaticResource HlCaption}"
-                                       TextTrimming="CharacterEllipsis">
-                                <Run Text="触发: " /><Run Text="{x:Bind ConditionSummary, Mode=OneWay}" />
-                            </TextBlock>
-
-                            <!-- 行 3：程序与断开策略 + 操作按钮 -->
-                            <Grid Grid.Row="3" ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Style="{StaticResource HlCaption}"
-                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-                                    <Run Text="{x:Bind AppSummary, Mode=OneWay}" /><Run Text="  ·  " />
-                                    <Run Text="断开: " /><Run Text="{x:Bind DisconnectSummaryText, Mode=OneWay}" />
+                                <!-- 行 2：条件摘要 -->
+                                <TextBlock Grid.Row="2" Style="{StaticResource HlCaption}"
+                                           TextTrimming="CharacterEllipsis">
+                                    <Run Text="触发: " /><Run Text="{x:Bind ConditionSummary, Mode=OneWay}" />
                                 </TextBlock>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                    <Button Content="编辑" Click="BtnEdit_Click" Tag="{x:Bind Rule, Mode=OneWay}"
-                                            loc:Localize.Tip="Tip.Rule.Edit|打开规则编辑器修改条件与动作"
-                                            Style="{StaticResource HlCompactButton}" />
-                                    <Button x:Name="BtnCopyRule" Content="复制" Click="BtnCopy_Click" Tag="{x:Bind Rule, Mode=OneWay}"
-                                            loc:Localize.Tip="Tip.Rule.Copy|复制一份规则副本（名称加「副本」）"
-                                            Style="{StaticResource HlCompactButton}" />
-                                    <Button Content="测试" Click="BtnTest_Click" Tag="{x:Bind Rule, Mode=OneWay}"
-                                            loc:Localize.Tip="Tip.Rule.Test|立即执行一次这条规则（会真实启动程序/服务）"
-                                            Style="{StaticResource HlCompactButton}" />
-                                    <Button Content="删除" Click="BtnDelete_Click" Tag="{x:Bind Rule, Mode=OneWay}"
-                                            loc:Localize.Tip="Tip.Rule.Delete|删除这条规则（需确认，不可撤销）"
-                                            Style="{StaticResource HlDangerButton}" />
-                                </StackPanel>
+
+                                <!-- 行 3：动作链摘要（无动作链时隐藏） -->
+                                <TextBlock Grid.Row="3" Style="{StaticResource HlCaption}"
+                                           TextTrimming="CharacterEllipsis"
+                                           Visibility="{x:Bind ActionSummaryVisible, Mode=OneWay}">
+                                    <Run Text="动作链: " /><Run Text="{x:Bind ActionSummary, Mode=OneWay}" />
+                                </TextBlock>
+
+                                <!-- 行 4：程序与断开策略 + 操作按钮 -->
+                                <Grid Grid.Row="4" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Style="{StaticResource HlCaption}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                        <Run Text="{x:Bind AppSummary, Mode=OneWay}" /><Run Text="  ·  " />
+                                        <Run Text="断开: " /><Run Text="{x:Bind DisconnectSummaryText, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                        <Button Content="编辑" Click="BtnEdit_Click" Tag="{x:Bind Rule, Mode=OneWay}"
+                                                loc:Localize.Tip="Tip.Rule.Edit|打开规则编辑器修改条件与动作"
+                                                Style="{StaticResource HlCompactButton}" />
+                                        <Button x:Name="BtnCopyRule" Content="复制" Click="BtnCopy_Click" Tag="{x:Bind Rule, Mode=OneWay}"
+                                                loc:Localize.Tip="Tip.Rule.Copy|复制一份规则副本（名称加「副本」）"
+                                                Style="{StaticResource HlCompactButton}" />
+                                        <Button Content="测试" Click="BtnTest_Click" Tag="{x:Bind Rule, Mode=OneWay}"
+                                                loc:Localize.Tip="Tip.Rule.Test|立即执行一次这条规则（会真实启动程序/服务）"
+                                                Style="{StaticResource HlCompactButton}" />
+                                        <Button Content="导出" Click="BtnExport_Click" Tag="{x:Bind Rule, Mode=OneWay}"
+                                                loc:Localize.Tip="Tip.Rule.Export|把这条规则导出为 JSON 文件（可分享给其它机器导入）"
+                                                Style="{StaticResource HlCompactButton}" />
+                                        <Button Content="删除" Click="BtnDelete_Click" Tag="{x:Bind Rule, Mode=OneWay}"
+                                                loc:Localize.Tip="Tip.Rule.Delete|删除这条规则（需确认，不可撤销）"
+                                                Style="{StaticResource HlDangerButton}" />
+                                    </StackPanel>
+                                </Grid>
                             </Grid>
-                        </Grid>
-                    </Border>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
+                        </Border>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <!-- 空态：与筛选条件为空区分文案，避免与标题副标题计数重复 -->
+            <TextBlock x:Name="TxtNoRule" Text="暂无规则，点击「新建规则」开始创建"
+                       Style="{StaticResource HlCaption}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420"
+                       Margin="16,24,16,24" Visibility="Collapsed" />
+            </Grid>
+        </Grid>
     </Grid>
 </Page>

@@ -161,6 +161,9 @@ public static class LauncherServiceProvider
 
     private static void Adopt(IpcLauncherService ipc, System.Text.StringBuilder trace)
     {
+        // 释放被替换实例的管道与事件线程，避免看门狗每次恢复都泄漏两条管道。
+        var old = Ipc;
+        if (!ReferenceEquals(old, ipc)) old?.MarkDisconnected();
         Ipc = ipc;
         Shared = ipc;
         StartupTrace = trace.ToString();

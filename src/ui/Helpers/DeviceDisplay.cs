@@ -195,7 +195,8 @@ public class LogRowViewModel
 {
     public LogRowViewModel(LogEntry l)
     {
-        TimeText = l.Time.ToString("MM-dd HH:mm:ss");
+        // 日志保留期可跨天：时间必须带年月日，否则跨天记录无法区分（EventGhost Log.py 同样带日期）
+        TimeText = l.Time.ToString("yyyy-MM-dd HH:mm:ss");
         Action = l.Action;
         Result = l.Result;
         Device = l.Device;

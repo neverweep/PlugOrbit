@@ -108,6 +108,15 @@ EXTRA_ACTIONS = r"""
     if ($null -eq $e) { Write-Output 'NO'; exit 0 }
     Write-Output $(if ($e.Current.IsOffscreen) { 'NO' } else { 'YES' })
   }
+  'expand' {
+    # arg = AutomationId；通过 ExpandCollapsePattern 展开「高级设置」Expander
+    $e = FindById $arg
+    if ($null -eq $e) { Write-Output 'NOTFOUND'; exit 0 }
+    try {
+      $e.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+      Write-Output 'OK'
+    } catch { Write-Output ('ERR:' + $_.Exception.Message) }
+  }
 """
 
 _head, _ = cg.ACTION_SCRIPT.rsplit("}", 1)
@@ -192,6 +201,8 @@ def main():
         print("  rowmenu 编辑:", edit, flush=True)
         ok &= check("row menu 编辑 did not hang", edit == "OK", edit)
         time.sleep(1.0)
+        print("  expand ExpCondAdvancedAttr:", uia("expand", "ExpCondAdvancedAttr", pid), flush=True)
+        time.sleep(0.5)
         sk = info("CmbSpecificKind")
         lk = info("CmbLinkState")
         ok &= check("link edit panel visible", lk is not None and lk["visible"], repr(lk))
@@ -218,6 +229,8 @@ def main():
         print("  pick CmbMatchKind=按属性匹配:", rc, flush=True)
         ok &= check("switch to attribute match", rc == "OK", rc)
         time.sleep(0.4)
+        print("  expand ExpCondAdvancedAttr:", uia("expand", "ExpCondAdvancedAttr", pid), flush=True)
+        time.sleep(0.5)
         for c, v in [("CmbCategory", "网络"), ("CmbSubType", "无线网络"),
                      ("CmbSpecificKind", "无线网络：SSID 连接 / 断开"),
                      ("CmbWifiMode", "断开指定 SSID（当前未连接）"),
@@ -241,6 +254,8 @@ def main():
         print("  pick CmbMatchKind=按属性匹配:", rc, flush=True)
         ok &= check("switch to attribute match", rc == "OK", rc)
         time.sleep(0.4)
+        print("  expand ExpCondAdvancedAttr:", uia("expand", "ExpCondAdvancedAttr", pid), flush=True)
+        time.sleep(0.5)
         for c, v in [("CmbCategory", "显示器"),
                      ("CmbSpecificKind", "同类设备接入数量"),
                      ("CmbCountOp", "大于")]:

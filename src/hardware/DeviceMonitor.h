@@ -31,6 +31,10 @@ public:
     // 由窗口过程调用，分发系统消息到子模块。
     bool handleWindowMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
+    // 设置热更新：settings.update / 配置导入后即时生效，无需重启 daemon。
+    // 目前只需要同步投屏设备过滤开关（后续防抖等若要热更也走这里）。
+    void applySettings(const Settings& settings);
+
     // 全量枚举当前设备，建立快照（初始化阶段调用，不触发普通插入逻辑）。
     void scanInitialDevices();
 

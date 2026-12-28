@@ -4,6 +4,7 @@
 // 本文件运行在 IPC 会话线程：所有业务单例调用需线程安全
 // （ConfigManager::mutateRules / applySettings 提供锁保护）。
 #include "../ipc/IpcServer.h"
+#include "IpcDataHandlers.h"
 
 #include "ConfigManager.h"
 #include "ModelJson.h"
@@ -44,6 +45,13 @@ std::wstring newRuleId() {
 std::wstring newAppId(const std::wstring& ruleId) {
     static std::atomic<unsigned> seq{0};
     return ruleId + L"_app_" + std::to_wstring(::GetTickCount64()) + L"_" + std::to_wstring(++seq);
+}
+
+// 配置类变更广播（规则/场景列表被 daemon 侧改动后通知所有 UI 会话刷新）。
+void broadcastConfigEvent(const char* type) {
+    hl::ipc::Message ev;
+    ev.type = type;
+    hl::ipc::IpcServer::instance().broadcast(ev);
 }
 
 // 规则 + 运行状态打包（rule.get_list 用）
@@ -221,6 +229,9 @@ bool handleRule(const Message& req, Message& resp, std::wstring& err) {
         ctx.devices = DeviceRegistry::instance().list();
         ctx.metas = cfg.deviceMetas;
         ctx.owned = ProcessManager::instance().all();
+        // 事件源上下文：与规则引擎共享同一份最新快照（进程/窗口/时间），
+        // 保证试运行与实际触发的求值结果一致。
+        ctx.source = RuleEngine::instance().sourceContext();
         std::vector<std::wstring> paths;
         for (const auto& r : rules)
             for (const auto& a : r.applications) if (!a.path.empty()) paths.push_back(a.path);
@@ -272,6 +283,7 @@ bool handleRule(const Message& req, Message& resp, std::wstring& err) {
         resp.payload["ok"] = true;
         resp.payload["id"] = utils::WideToUtf8(r.id);
         resp.payload["rule"] = modeljson::ruleToJson(r);
+        broadcastConfigEvent(msg::kRulesChanged);
         return true;
     }
 
@@ -287,6 +299,23 @@ bool handleRule(const Message& req, Message& resp, std::wstring& err) {
         }, err);
         resp.type = msg::kRuleDelete;
         resp.payload["ok"] = ok;
+        if (ok) {
+            // 删除规则后清理各场景 ruleIds 里的残留引用，否则场景计数虚高、
+            // 后续应用场景还会引用到已不存在的规则 Id。
+            bool sceneChanged = false;
+            std::wstring serr;
+            cm.mutateScenes([&](std::vector<SceneConfig>& scenes) {
+                for (auto& s : scenes) {
+                    const size_t before = s.ruleIds.size();
+                    s.ruleIds.erase(std::remove(s.ruleIds.begin(), s.ruleIds.end(), id),
+                                    s.ruleIds.end());
+                    if (s.ruleIds.size() != before) sceneChanged = true;
+                }
+                return sceneChanged;
+            }, serr);
+            broadcastConfigEvent(msg::kRulesChanged);
+            if (sceneChanged) broadcastConfigEvent(msg::kScenesChanged);
+        }
         return true;
     }
 
@@ -304,6 +333,7 @@ bool handleRule(const Message& req, Message& resp, std::wstring& err) {
         RuleEngine::instance().setRuleEnabled(id, enabled);
         resp.type = req.type;
         resp.payload["ok"] = true;
+        broadcastConfigEvent(msg::kRulesChanged);
         return true;
     }
 
@@ -419,6 +449,174 @@ bool handleRule(const Message& req, Message& resp, std::wstring& err) {
         resp.payload["diagnose"] = true;
         return true;
     }
+    return false;
+}
+
+// ---------------------------------------------------------------- 单条规则导出 / 导入（v3）
+
+// 导出：按 id 取一条规则，返回完整规则 JSON（含 action_steps / source 条件等 v3 字段）。
+bool handleRuleExport(const Message& req, Message& resp, std::wstring& err) {
+    using namespace hl::ipc;
+    const std::wstring id = utils::Utf8ToWide(req.payload["id"].asString());
+    if (id.empty()) { err = L"payload.id must not be empty"; return false; }
+    const auto cfg = ConfigManager::instance().snapshot();
+    for (const auto& r : cfg.rules) {
+        if (r.id != id) continue;
+        resp.type = msg::kRuleExport;
+        resp.payload["ok"] = true;
+        resp.payload["rule"] = modeljson::ruleToJson(r);
+        return true;
+    }
+    err = L"Rule not found: " + id;
+    return false;
+}
+
+// 导入：把 payload.rule（单条规则 JSON，可来自导出文件）并入配置。
+// 冲突处理：Id 已存在或未提供时自动生成新 Id（避免覆盖现有规则），名称重复加「 (导入)」后缀。
+bool handleRuleImport(const Message& req, Message& resp, std::wstring& err) {
+    using namespace hl::ipc;
+    const Json& rj = req.payload["rule"];
+    if (!rj.isObject()) { err = L"payload.rule must be an object"; return true; }
+    RuleConfig r;
+    if (!modeljson::ruleFromJson(rj, r, err)) return true;
+    auto& cm = ConfigManager::instance();
+    // 检查 Id 冲突：冲突则重新生成；名称冲突则追加后缀，便于用户辨识
+    bool idConflict = false;
+    {
+        const auto cfg = cm.snapshot();
+        for (const auto& existing : cfg.rules) {
+            if (!r.id.empty() && existing.id == r.id) { idConflict = true; break; }
+        }
+    }
+    if (r.id.empty() || idConflict) r.id = newRuleId();
+    if (r.name.empty()) r.name = r.id;
+    // 名称去重：
+    {
+        const auto cfg = cm.snapshot();
+        const std::wstring baseName = r.name;
+        int suffix = 1;
+        bool dupName = true;
+        while (dupName) {
+            dupName = false;
+            for (const auto& existing : cfg.rules) {
+                if (existing.name == r.name) { dupName = true; break; }
+            }
+            if (dupName) r.name = baseName + L" (" + std::to_wstring(++suffix) + L")";
+        }
+    }
+    for (auto& a : r.applications) if (a.id.empty()) a.id = newAppId(r.id);
+    const bool ok = cm.mutateRules([&](std::vector<RuleConfig>& rules) {
+        rules.push_back(r);
+        return true;
+    }, err);
+    if (!ok) return true;
+    resp.type = msg::kRuleImport;
+    resp.payload["ok"] = true;
+    resp.payload["id"] = utils::WideToUtf8(r.id);
+    resp.payload["name"] = utils::WideToUtf8(r.name);
+    resp.payload["rule"] = modeljson::ruleToJson(r);
+    broadcastConfigEvent(msg::kRulesChanged);
+    return true;
+}
+
+// ---------------------------------------------------------------- 场景 / 模式（v3）
+
+Json sceneToJsonIpc(const SceneConfig& s) {
+    Json j = Json::object();
+    j["id"] = utils::WideToUtf8(s.id);
+    j["name"] = utils::WideToUtf8(s.name);
+    Json ids = Json::array();
+    for (const auto& rid : s.ruleIds) ids.push_back(utils::WideToUtf8(rid));
+    j["rule_ids"] = ids;
+    return j;
+}
+
+// 当前各规则启用状态（场景切换后 UI 需要刷新规则卡片）
+Json ruleEnableStatesToJson(const Config& cfg) {
+    Json arr = Json::array();
+    for (const auto& r : cfg.rules) {
+        Json j = Json::object();
+        j["id"] = utils::WideToUtf8(r.id);
+        j["enabled"] = r.enabled;
+        arr.push_back(j);
+    }
+    return arr;
+}
+
+bool handleScene(const Message& req, Message& resp, std::wstring& err) {
+    using namespace hl::ipc;
+    auto& cm = ConfigManager::instance();
+
+    if (req.type == msg::kSceneList) {
+        const auto cfg = cm.snapshot();
+        Json arr = Json::array();
+        for (const auto& s : cfg.scenes) arr.push_back(sceneToJsonIpc(s));
+        resp.type = msg::kSceneList;
+        resp.payload["scenes"] = arr;
+        resp.payload["rules"] = ruleEnableStatesToJson(cfg);
+        return true;
+    }
+
+    // 新建/更新场景：payload.scene 携带 {id?, name, rule_ids}
+    if (req.type == msg::kSceneSave) {
+        const Json& sj = req.payload["scene"];
+        if (!sj.isObject()) { err = L"payload.scene must be an object"; return true; }
+        SceneConfig s;
+        std::wstring serr;
+        if (!modeljson::sceneFromJson(sj, s, serr)) { err = serr; return true; }
+        if (s.id.empty()) s.id = L"scene_" + std::to_wstring(::GetTickCount64());
+        if (s.name.empty()) s.name = s.id;
+        const bool created = req.payload["scene"]["id"].asString().empty();
+        bool ok = cm.mutateScenes([&](std::vector<SceneConfig>& scenes) {
+            for (auto& existing : scenes) {
+                if (existing.id == s.id) {
+                    if (created) { err = L"Scene id already exists: " + s.id; return false; }
+                    existing = s;
+                    return true;
+                }
+            }
+            if (!created) { err = L"Scene not found: " + s.id; return false; }
+            scenes.push_back(s);
+            return true;
+        }, err);
+        if (!ok) return true;
+        resp.type = msg::kSceneSave;
+        resp.payload["ok"] = true;
+        resp.payload["scene"] = sceneToJsonIpc(s);
+        // 场景清单变化：通知其它已打开界面刷新场景下拉（本端调用方还会自行 ReloadScenes）
+        broadcastConfigEvent(msg::kScenesChanged);
+        return true;
+    }
+
+    if (req.type == msg::kSceneDelete) {
+        const std::wstring id = utils::Utf8ToWide(req.payload["id"].asString());
+        bool removed = false;
+        bool ok = cm.mutateScenes([&](std::vector<SceneConfig>& scenes) {
+            for (size_t i = 0; i < scenes.size(); ++i) {
+                if (scenes[i].id == id) { scenes.erase(scenes.begin() + i); removed = true; break; }
+            }
+            if (!removed) err = L"Scene not found: " + id;
+            return removed;
+        }, err);
+        if (!ok) return true;
+        resp.type = msg::kSceneDelete;
+        resp.payload["ok"] = true;
+        broadcastConfigEvent(msg::kScenesChanged);
+        return true;
+    }
+
+    // 应用场景：被场景包含的规则启用、其余规则禁用（互斥）；随后让引擎重新求值。
+    if (req.type == msg::kSceneApply) {
+        const std::wstring id = utils::Utf8ToWide(req.payload["id"].asString());
+        if (!hl::daemonipc::applyScene(id, err)) return true;
+        const auto after = cm.snapshot();
+        resp.type = msg::kSceneApply;
+        resp.payload["ok"] = true;
+        resp.payload["active_scene_id"] = utils::WideToUtf8(id);
+        resp.payload["rules"] = ruleEnableStatesToJson(after);
+        return true;
+    }
+
     return false;
 }
 
@@ -542,6 +740,7 @@ bool handleApplication(const Message& req, Message& resp, std::wstring& err) {
         resp.type = req.type;
         resp.payload["ok"] = true;
         resp.payload["id"] = utils::WideToUtf8(a.id);
+        broadcastConfigEvent(msg::kRulesChanged);
         return true;
     }
     return false;
@@ -587,6 +786,13 @@ bool handleSystem(const Message& req, Message& resp, std::wstring& err) {
         resp.type = req.type;
         resp.payload["ok"] = true;
         resp.payload["monitoring_paused"] = paused;
+        // 广播监控状态给所有界面，保证托盘等其它入口暂停/恢复时概览页同步刷新
+        {
+            ipc::Message ev;
+            ev.type = ipc::msg::kDaemonStatusChanged;
+            ev.payload["monitoring_paused"] = paused;
+            hl::ipc::IpcServer::instance().broadcast(ev);
+        }
         return true;
     }
 
@@ -686,6 +892,9 @@ bool handleSystem(const Message& req, Message& resp, std::wstring& err) {
         resp.type = msg::kConfigImport;
         resp.payload["ok"] = true;
         resp.payload["rule_count"] = static_cast<int>(cm.snapshot().rules.size());
+        // 整份配置被替换：规则与场景列表都已变化，通知所有界面刷新
+        broadcastConfigEvent(msg::kRulesChanged);
+        broadcastConfigEvent(msg::kScenesChanged);
         return true;
     }
     if (req.type == msg::kConfigPreview) {
@@ -731,6 +940,36 @@ bool handleSystem(const Message& req, Message& resp, std::wstring& err) {
 namespace hl {
 namespace daemonipc {
 
+// 应用场景：被场景包含的规则启用、其余规则禁用（互斥）；随后让引擎重新求值。
+// IPC scene.apply 与 daemon 托盘右键菜单共用同一路径。
+bool applyScene(const std::wstring& id, std::wstring& err) {
+    auto& cm = ConfigManager::instance();
+    if (id.empty()) { err = L"payload.id must not be empty"; return false; }
+    const auto cfg = cm.snapshot();
+    const SceneConfig* scene = nullptr;
+    for (const auto& s : cfg.scenes) if (s.id == id) { scene = &s; break; }
+    if (!scene) { err = L"Scene not found: " + id; return false; }
+    std::vector<std::wstring> enabledIds = scene->ruleIds;
+    // 事务式修改规则启用状态：mutateRules 失败会回滚
+    bool ok = cm.mutateRules([&](std::vector<RuleConfig>& rules) {
+        for (auto& r : rules) {
+            const bool want = std::find(enabledIds.begin(), enabledIds.end(), r.id) != enabledIds.end();
+            r.enabled = want;
+        }
+        return true;
+    }, err);
+    if (!ok) return false;
+    // 逐条把启用状态同步到引擎（与 rule.enable/disable 相同路径）；再全量求值
+    const auto after = cm.snapshot();
+    for (const auto& r : after.rules) RuleEngine::instance().setRuleEnabled(r.id, r.enabled);
+    RuleEngine::instance().evaluateAll(false);
+    // 托盘切换场景时没有 UI 发起方，必须主动推送让已打开的主界面失效规则缓存并刷新开关
+    ipc::Message ev;
+    ev.type = ipc::msg::kRulesChanged;
+    hl::ipc::IpcServer::instance().broadcast(ev);
+    return true;
+}
+
 void setMonitoringPausedCallback(std::function<void(bool paused)> cb) {
     g_monitoringPausedCallback = std::move(cb);
 }
@@ -745,7 +984,16 @@ bool handleDataRequest(const ipc::Message& req, ipc::Message& resp) {
         return true;
     };
     if (handleDevice(req, resp)) return true;
+    if (req.type == msg::kRuleExport) {
+        if (handleRuleExport(req, resp, err)) return true;
+        return fail(req.type.c_str());
+    }
+    if (req.type == msg::kRuleImport) {
+        if (handleRuleImport(req, resp, err)) { if (!err.empty()) return fail(req.type.c_str()); return true; }
+        return fail(req.type.c_str());
+    }
     if (handleRule(req, resp, err)) { if (!err.empty()) return fail(req.type.c_str()); return true; }
+    if (handleScene(req, resp, err)) { if (!err.empty()) return fail(req.type.c_str()); return true; }
     if (handleApplication(req, resp, err)) { if (!err.empty()) return fail(req.type.c_str()); return true; }
     if (handleSystem(req, resp, err)) { if (!err.empty()) return fail(req.type.c_str()); return true; }
     return false;

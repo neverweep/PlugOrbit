@@ -32,6 +32,9 @@ public sealed partial class RuleEditorPage : Page
     private ServiceActionConfig? _selectedSvc;
     private bool _svcFormDirty;     // 服务动作表单是否有未保存的输入
     private int _svcListIndex = -1;
+    private ActionStep? _selectedAction;  // 动作链：当前编辑的步骤
+    private int _actionListIndex = -1;
+    private List<RuleConfig>? _allRulesForChain;  // 触发规则下拉：全部规则（后台加载）
     private string _currentTab = "conditions";
     private DispatcherTimer? _toastTimer;
     private Storyboard? _toastAnimation;
@@ -39,7 +42,7 @@ public sealed partial class RuleEditorPage : Page
     // 三个分页统一采用「列表视图 / 编辑视图」双层结构：
     // 列表页选中只定位操作目标，点「新建」或「编辑所选」才转入编辑页；
     // 编辑页右上「保存 / 取消编辑」决定是否写回草稿，再返回列表页。
-    private enum ViewMode { List, ConditionEdit, AppEdit, SvcEdit }
+    private enum ViewMode { List, ConditionEdit, AppEdit, SvcEdit, ActionEdit }
     private enum ConditionEditKind { None, NewLeaf, NewGroup, EditLeaf, EditGroup }
 
     private ViewMode _viewMode = ViewMode.List;
@@ -70,19 +73,28 @@ public sealed partial class RuleEditorPage : Page
         FillHeader();
         FillConditionPanel();
         FillAppPanel();
+        FillActionPanel();
         LoadConditionRows();
         LoadAppList(selectFirst: true);
         LoadSvcList(selectFirst: true);
-        // 选中第一个选项卡（触发 SelectionChanged → SelectTab，同时高亮导航项）
-        EditorNav.SelectedItem = EditorNav.MenuItems[0];
+        LoadActionList();
+        // 选中「设备」页签（触发 SelectionChanged → SelectTab，同时高亮导航项）。
+        EditorNav.SelectedItem = FindNavTag("conditions");
         // 测试钩子：HL_UI_TAB=apps|services|execution 让截图验收可直接定位到指定选项卡。
-        // 生产环境不设该变量，行为不变。
         var tab = Environment.GetEnvironmentVariable("HL_UI_TAB");
         if (!string.IsNullOrWhiteSpace(tab))
         {
-            var target = EditorNav.MenuItems.OfType<NavigationViewItem>()
-                .FirstOrDefault(i => i.Tag is string t && t == tab);
+            var target = FindNavTag(tab);
             if (target is not null) EditorNav.SelectedItem = target;
+        }
+        // 测试钩子：HL_UI_ADV=1 展开当前编辑表单的高级设置，便于截图验收；
+        // 生产环境不设该变量，所有高级设置保持默认折叠。
+        if (Environment.GetEnvironmentVariable("HL_UI_ADV") == "1")
+        {
+            ExpCondAdvancedDevice.IsExpanded = true;
+            ExpCondAdvancedAttr.IsExpanded = true;
+            ExpAppAdvanced.IsExpanded = true;
+            ExpSvcAdvanced.IsExpanded = true;
         }
         // 测试钩子：HL_UI_MATCHKIND=attr 让截图验收直接进入「新建条件」编辑页并切到属性匹配形态。
         var matchKind = Environment.GetEnvironmentVariable("HL_UI_MATCHKIND");
@@ -108,7 +120,9 @@ public sealed partial class RuleEditorPage : Page
     private void ShowToast(string msg, ToastKind kind = ToastKind.Info)
     {
         if (string.IsNullOrWhiteSpace(msg)) return;
-        ToastText.Text = msg;
+        // Toast 是动态弹出文本，不会经过 ApplyToPage 的可视化树翻译，必须在此按当前语言翻译
+        // （Translate 幂等：已是英文/数字/用户数据时原样返回）。
+        ToastText.Text = L10n.Translate(msg);
         ToastDot.Fill = Helpers.HlBrush.Get(kind switch
         {
             ToastKind.Error => "HlErrorBrush",
@@ -145,6 +159,23 @@ public sealed partial class RuleEditorPage : Page
         _toastTimer.Start();
     }
 
+    /// <summary>在导航菜单中按 Tag 查找页签（保留递归，兼容后续分组扩展）。</summary>
+    private NavigationViewItem? FindNavTag(string tag)
+    {
+        static NavigationViewItem? Walk(IEnumerable<object> items, string target)
+        {
+            foreach (var o in items)
+            {
+                if (o is not NavigationViewItem nvi) continue;
+                if (nvi.Tag is string t && t == target) return nvi;
+                var found = Walk(nvi.MenuItems, target);
+                if (found is not null) return found;
+            }
+            return null;
+        }
+        return Walk(EditorNav.MenuItems, tag);
+    }
+
     /// <summary>垂直选项卡切换：仅显示对应内容面板。</summary>
     private void EditorNav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
@@ -167,6 +198,12 @@ public sealed partial class RuleEditorPage : Page
         PanelApps.Visibility = tag == "apps" ? Visibility.Visible : Visibility.Collapsed;
         PanelServices.Visibility = tag == "services" ? Visibility.Visible : Visibility.Collapsed;
         PanelExecution.Visibility = tag == "execution" ? Visibility.Visible : Visibility.Collapsed;
+        PanelActions.Visibility = tag == "actions" ? Visibility.Visible : Visibility.Collapsed;
+        if (tag == "actions")
+        {
+            EnsureRuleListForChainAsync();
+            EnsureServiceCatalogAsync();
+        }
         // 停止策略已并入「程序控制」分页（PanelApps 内的卡片），不再有独立 disconnect 分页
         // 首次进入服务分页时加载系统服务目录（后台线程，不阻塞界面）
         if (tag == "services") EnsureServiceCatalogAsync();
@@ -198,6 +235,8 @@ public sealed partial class RuleEditorPage : Page
         AppEditView.Visibility = Visibility.Collapsed;
         SvcListView.Visibility = Visibility.Visible;
         SvcEditView.Visibility = Visibility.Collapsed;
+        ActionListView.Visibility = Visibility.Visible;
+        ActionEditView.Visibility = Visibility.Collapsed;
         _viewMode = ViewMode.List;
         EditorScroll?.ChangeView(null, 0, null, disableAnimation: true);
     }
@@ -219,6 +258,10 @@ public sealed partial class RuleEditorPage : Page
             return true;
         case ViewMode.SvcEdit:
             if (!TryCommitSvcForm(silent: false, out error)) return false;
+            ExitEditView();
+            return true;
+        case ViewMode.ActionEdit:
+            if (!TryCommitActionForm(silent: false, out error)) return false;
             ExitEditView();
             return true;
         default:
@@ -310,6 +353,18 @@ public sealed partial class RuleEditorPage : Page
         CmbNameMode.ItemsSource = new[] { MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex }
             .Select(EnumText.MatchModeText).ToList();
         CmbPropertyMode.ItemsSource = CmbNameMode.ItemsSource;
+        // v3 事件源表单：进程/窗口的匹配模式下拉同用匹配模式文案；事件源类型默认「进程」
+        CmbSourceProcessMode.ItemsSource = CmbNameMode.ItemsSource;
+        CmbSourceWindowTitleMode.ItemsSource = CmbNameMode.ItemsSource;
+        CmbSourceWindowClassMode.ItemsSource = CmbNameMode.ItemsSource;
+        CmbSourceType.SelectedIndex = 0;
+        CmbSourceProcessEvent.SelectedIndex = 0;
+        foreach (var chk in new[] { ChkDayMon, ChkDayTue, ChkDayWed, ChkDayThu, ChkDayFri, ChkDaySat, ChkDaySun })
+            chk.IsChecked = true;
+        RefreshSourcePanels();
+        // 形态列默认显示（新建条件时「指定设备」形态）
+        TxtStateLabel.Visibility = Visibility.Visible;
+        CmbState.Visibility = Visibility.Visible;
         CmbPropertyKey.ItemsSource = PropertyKeyOptions(DeviceCategory.Storage).Select(k => k.Label).ToList();
         _syncing = false;
         RefreshSpecificPanel();
@@ -361,7 +416,7 @@ public sealed partial class RuleEditorPage : Page
         (ConditionTree.ItemsSource as IEnumerable<EditorRow> ?? Enumerable.Empty<EditorRow>())
         .FirstOrDefault(r => r.IsSelected);
 
-    private string NodeText(ConditionNode n) => RuleDisplay.ConditionText(n);
+    private string NodeText(ConditionNode n) => L10n.Translate(RuleDisplay.ConditionText(n));
 
     /// <summary>把嵌套条件组平铺为带缩进的行列表，供多选 / 拖动 / 更多菜单统一操作。</summary>
     private void LoadConditionRows()
@@ -382,6 +437,7 @@ public sealed partial class RuleEditorPage : Page
         if (_syncing || CmbRootLogic is null) return;
         var op = EnumText.ParseLogic(CmbRootLogic.SelectedItem?.ToString() ?? "");
         if (RootGroup.Logic == op) return;
+        RecordUndoPoint();
         RootGroup.Logic = op;
         LoadConditionRows();
     }
@@ -459,9 +515,13 @@ public sealed partial class RuleEditorPage : Page
     {
         _syncing = true;
         bool attr = n.IsAttribute;
-        CmbMatchKind.SelectedIndex = attr ? 1 : 0;
-        PanelDeviceId.Visibility = attr ? Visibility.Collapsed : Visibility.Visible;
+        bool src = n.IsSource;
+        // 三种形态互斥：0=指定设备 1=按属性匹配 2=事件源
+        CmbMatchKind.SelectedIndex = src ? 2 : attr ? 1 : 0;
+        PanelDeviceId.Visibility = src || attr ? Visibility.Collapsed : Visibility.Visible;
         PanelAttr.Visibility = attr ? Visibility.Visible : Visibility.Collapsed;
+        PanelSource.Visibility = src ? Visibility.Visible : Visibility.Collapsed;
+        UpdateCondAdvancedVisibility(false, attr, src);
         CmbState.ItemsSource = (attr ? EnumText.AttributeConditionValues : EnumText.ConditionValues)
             .Select(EnumText.Condition).ToList();
         CmbState.SelectedItem = EnumText.Condition(n.State);
@@ -469,7 +529,11 @@ public sealed partial class RuleEditorPage : Page
             _condEditGroup?.Logic ?? (n.IsGroup ? n.Group.Logic : RootGroup.Logic));
         ChkAsExclusion.IsChecked = _condEditInExclusion;
         ChkAsExclusion.IsEnabled = !_condEditInExclusion;   // 编辑排除条件时不允许改成包含条件
-        if (attr)
+        if (src)
+        {
+            FillSourceForm(n);
+        }
+        else if (attr)
         {
             FillAttrForm(n);
         }
@@ -480,7 +544,67 @@ public sealed partial class RuleEditorPage : Page
             // 启动策略随条件保存：编辑已有设备/设备组条件时回填它自己的策略
             SelectDeviceStartupPolicy(n.StartupPolicy);
         }
+        // 事件源形态下「设备状态」列不参与（隐藏标题与下拉，避免 UI 误导）
+        TxtStateLabel.Visibility = src ? Visibility.Collapsed : Visibility.Visible;
+        CmbState.Visibility = src ? Visibility.Collapsed : Visibility.Visible;
         _syncing = false;
+    }
+
+    /// <summary>把事件源条件的值回填到表单字段（进程 / 窗口 / 定时）。</summary>
+    private void FillSourceForm(ConditionNode n)
+    {
+        var s = n.Source ?? new EventSourceCondition();
+        CmbSourceType.SelectedIndex = s.Type switch
+        {
+            EventSourceType.Process => 0,
+            EventSourceType.Window => 1,
+            EventSourceType.Schedule => 2,
+            _ => 0,
+        };
+        RefreshSourcePanels();
+        TxtSourceProcess.Text = s.Process.Pattern;
+        CmbSourceProcessMode.SelectedIndex = IndexOf(new[]
+        {
+            MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex,
+        }, s.Process.Mode);
+        if (CmbSourceProcessMode.SelectedIndex < 0) CmbSourceProcessMode.SelectedIndex = 0;
+        CmbSourceProcessEvent.SelectedIndex = s.ProcessEvent == ProcessEventKind.NotRunning ? 1 : 0;
+        TxtSourceWindowTitle.Text = s.WindowTitle.Pattern;
+        CmbSourceWindowTitleMode.SelectedIndex = IndexOf(new[]
+        {
+            MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex,
+        }, s.WindowTitle.Mode);
+        if (CmbSourceWindowTitleMode.SelectedIndex < 0) CmbSourceWindowTitleMode.SelectedIndex = 0;
+        TxtSourceWindowClass.Text = s.WindowClass.Pattern;
+        CmbSourceWindowClassMode.SelectedIndex = IndexOf(new[]
+        {
+            MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex,
+        }, s.WindowClass.Mode);
+        if (CmbSourceWindowClassMode.SelectedIndex < 0) CmbSourceWindowClassMode.SelectedIndex = 0;
+        TxtSourceTime.Text = s.ScheduleTimeText;
+        ChkDayMon.IsChecked = (s.ScheduleDaysMask & 0x01) != 0;
+        ChkDayTue.IsChecked = (s.ScheduleDaysMask & 0x02) != 0;
+        ChkDayWed.IsChecked = (s.ScheduleDaysMask & 0x04) != 0;
+        ChkDayThu.IsChecked = (s.ScheduleDaysMask & 0x08) != 0;
+        ChkDayFri.IsChecked = (s.ScheduleDaysMask & 0x10) != 0;
+        ChkDaySat.IsChecked = (s.ScheduleDaysMask & 0x20) != 0;
+        ChkDaySun.IsChecked = (s.ScheduleDaysMask & 0x40) != 0;
+    }
+
+    /// <summary>事件源类型切换：显示对应子面板（进程 / 窗口 / 定时）。</summary>
+    private void CmbSourceType_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncing || PanelSourceProcess is null) return;
+        RefreshSourcePanels();
+    }
+
+    private void RefreshSourcePanels()
+    {
+        if (PanelSourceProcess is null) return;
+        int idx = Math.Clamp(CmbSourceType.SelectedIndex, 0, 2);
+        PanelSourceProcess.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSourceWindow.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
+        PanelSourceSchedule.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>把属性匹配叶子的值回填到编辑器字段。</summary>
@@ -540,19 +664,37 @@ public sealed partial class RuleEditorPage : Page
 
     // ---- 匹配方式 / 分类联动 ----
 
-    /// <summary>匹配方式切换：设备 Id 形态 ↔ 属性匹配形态（面板可见性 + 状态选项切换）。</summary>
+    /// <summary>匹配方式切换：设备 Id / 属性匹配 / 事件源三形态（面板可见性 + 状态选项切换）。</summary>
     private void CmbMatchKind_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // XAML 里 SelectedIndex="0" 会在 InitializeComponent 解析期间触发本事件，
         // 此时 PanelDeviceId/PanelAttr 还未赋值，直接跳过
         if (_syncing || PanelDeviceId is null || PanelAttr is null) return;
-        bool attr = CmbMatchKind.SelectedIndex == 1;
-        PanelDeviceId.Visibility = attr ? Visibility.Collapsed : Visibility.Visible;
+        int kind = Math.Clamp(CmbMatchKind.SelectedIndex, 0, 2);
+        bool attr = kind == 1;
+        bool src = kind == 2;
+        PanelDeviceId.Visibility = kind == 0 ? Visibility.Visible : Visibility.Collapsed;
         PanelAttr.Visibility = attr ? Visibility.Visible : Visibility.Collapsed;
+        PanelSource.Visibility = src ? Visibility.Visible : Visibility.Collapsed;
+        // 事件源形态下设备状态列无意义：隐藏标题与下拉
+        TxtStateLabel.Visibility = src ? Visibility.Collapsed : Visibility.Visible;
+        CmbState.Visibility = src ? Visibility.Collapsed : Visibility.Visible;
+        UpdateCondAdvancedVisibility(false, attr, src);
         // 属性叶用单设备状态集合（不含全组聚合态，避免「全部已连接」在属性叶上误导）
         CmbState.ItemsSource = (attr ? EnumText.AttributeConditionValues : EnumText.ConditionValues)
             .Select(EnumText.Condition).ToList();
         CmbState.SelectedIndex = 0;
+    }
+
+    /// <summary>
+    /// 高级设置与「基础设置」平级、位于独立分区；仅叶子条件可见，且按匹配方式互斥显示内容。
+    /// 事件源形态两种高级设置都不显示（它没有设备启动策略/分类属性）。
+    /// </summary>
+    private void UpdateCondAdvancedVisibility(bool groupMode, bool attr, bool src = false)
+    {
+        if (ExpCondAdvancedDevice is null || ExpCondAdvancedAttr is null) return;
+        ExpCondAdvancedDevice.Visibility = groupMode || attr || src ? Visibility.Collapsed : Visibility.Visible;
+        ExpCondAdvancedAttr.Visibility = groupMode || !attr || src ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>一级分类变化：二级分类、属性键下拉、提示文案全部联动重建。</summary>
@@ -617,11 +759,11 @@ public sealed partial class RuleEditorPage : Page
     /// <summary>按分类给出属性匹配提示文案（与分类能力一一对应）。</summary>
     private static string HintFor(DeviceCategory category) => category switch
     {
-        DeviceCategory.Storage => "提示：U盘/移动硬盘/SD 卡以卷标、盘符、容量匹配；卷实体继承物理盘分类，插入后等待挂载完成再匹配卷标。下方「接入数量」可限定插入台数。",
-        DeviceCategory.Network => "提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。名称/SSID 支持包含、精确、通配符、正则四种模式。",
-        DeviceCategory.Display => "提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入）。",
-        DeviceCategory.Peripheral => "提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数。",
-        _ => "提示：选择一级分类后可选属性与专有设置随之变化；卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。",
+        DeviceCategory.Storage => "提示：U盘/移动硬盘/SD 卡以卷标、盘符、容量匹配；卷实体继承物理盘分类，插入后等待挂载完成再匹配卷标。下方「接入数量」按物理设备去重统计同类台数（同一 U 盘的接口与卷只计 1 台）。",
+        DeviceCategory.Network => "提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则四种模式。",
+        DeviceCategory.Display => "提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入，按物理设备去重）。",
+        DeviceCategory.Peripheral => "提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数（按物理设备去重）。",
+        _ => "提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。",
     };
 
     // ---- 设备类型专有设置（按分类/类型启用适用项，回填与提交）----
@@ -653,7 +795,7 @@ public sealed partial class RuleEditorPage : Page
             {
                 1 => "按有线网卡物理链路判断，取代上方设备状态；禁用的网卡不计入「未连接」。",
                 2 => "按无线网卡当前连接的 SSID 判断，不扫描附近网络；没有无线网卡时本条件不成立。",
-                3 => "统计满足上方分类/名称/属性筛选且已接入的设备台数，再与阈值比较。",
+                3 => "统计满足上方分类/名称/属性筛选且已接入的物理设备台数（同物理设备多接口/卷只计一次），再与阈值比较。",
                 _ => "专有设置会取代上方的「设备状态」逐台判断，直接对整个设备类别求值。",
             })
 ;
@@ -916,6 +1058,9 @@ public sealed partial class RuleEditorPage : Page
             TxtSvcName.Focus(FocusState.Programmatic);
             break;
         }
+        case ActionStep step:
+            EnterActionEdit(step);
+            break;
         }
     }
 
@@ -960,6 +1105,7 @@ public sealed partial class RuleEditorPage : Page
             : "填写匹配方式与设备状态后点右上角保存")
 ;
         CondLeafFormCard.Visibility = groupMode ? Visibility.Collapsed : Visibility.Visible;
+        UpdateCondAdvancedVisibility(groupMode, false);
         _syncing = true;
         // 条件组模式不保留上一次条件的「添加为排除条件」勾选态
         ChkAsExclusion.IsChecked = false;
@@ -1002,8 +1148,26 @@ public sealed partial class RuleEditorPage : Page
             CmbMatchKind.SelectedIndex = 0;
             PanelDeviceId.Visibility = Visibility.Visible;
             PanelAttr.Visibility = Visibility.Collapsed;
+            PanelSource.Visibility = Visibility.Collapsed;
+            TxtStateLabel.Visibility = Visibility.Visible;
+            CmbState.Visibility = Visibility.Visible;
+            UpdateCondAdvancedVisibility(false, false, false);
             CmbState.ItemsSource = EnumText.ConditionValues.Select(EnumText.Condition).ToList();
             CmbState.SelectedItem = EnumText.Condition(ConditionState.Connected);
+            // 事件源表单重置默认值
+            CmbSourceType.SelectedIndex = 0;
+            TxtSourceProcess.Text = "";
+            CmbSourceProcessMode.SelectedIndex = 0;
+            CmbSourceProcessEvent.SelectedIndex = 0;
+            TxtSourceWindowTitle.Text = "";
+            CmbSourceWindowTitleMode.SelectedIndex = 0;
+            TxtSourceWindowClass.Text = "";
+            CmbSourceWindowClassMode.SelectedIndex = 0;
+            TxtSourceTime.Text = "08:00";
+            ChkDayMon.IsChecked = true; ChkDayTue.IsChecked = true; ChkDayWed.IsChecked = true;
+            ChkDayThu.IsChecked = true; ChkDayFri.IsChecked = true; ChkDaySat.IsChecked = true;
+            ChkDaySun.IsChecked = true;
+            RefreshSourcePanels();
             CmbDevice.ItemsSource = _deviceLabels;
             CmbDevice.Text = "";
             CmbCategory.SelectedIndex = 0;
@@ -1041,6 +1205,7 @@ public sealed partial class RuleEditorPage : Page
         case ConditionEditKind.NewGroup:
         {
             var node = new ConditionNode { IsGroup = true, Group = new ConditionGroup { Logic = logic } };
+            RecordUndoPoint();
             _condEditGroup!.Children.Add(node);
             LoadConditionRows();
             // 新建条件组后自动勾选该组：紧接着点「新建条件」就会落进组内，
@@ -1056,6 +1221,7 @@ public sealed partial class RuleEditorPage : Page
         }
         case ConditionEditKind.EditGroup:
         {
+            RecordUndoPoint();
             _condEditTarget!.Group.Logic = logic;
             LoadConditionRows();
             break;
@@ -1063,7 +1229,9 @@ public sealed partial class RuleEditorPage : Page
         case ConditionEditKind.NewLeaf:
         case ConditionEditKind.EditLeaf:
         {
-            var node = CmbMatchKind.SelectedIndex == 1 ? BuildAttrLeaf() : BuildDeviceLeaf();
+            var node = CmbMatchKind.SelectedIndex == 2 ? BuildSourceLeaf()
+                : CmbMatchKind.SelectedIndex == 1 ? BuildAttrLeaf()
+                : BuildDeviceLeaf();
             if (node is null)
             {
                 error = _condLastError;
@@ -1076,6 +1244,7 @@ public sealed partial class RuleEditorPage : Page
             {
                 node.StartupPolicy = SelectedDeviceStartupPolicy();
             }
+            RecordUndoPoint();
             if (_condEditKind == ConditionEditKind.NewLeaf && ChkAsExclusion.IsChecked == true)
             {
                 // 排除条件独立成列（Exclude 组默认 OR：任一命中即否决），不进入主条件树
@@ -1187,6 +1356,108 @@ public sealed partial class RuleEditorPage : Page
         return node;
     }
 
+    /// <summary>构造事件源叶子（进程 / 前台窗口 / 定时）：逐字段校验，失败返回 null 并显示错误。</summary>
+    private ConditionNode? BuildSourceLeaf()
+    {
+        var node = new ConditionNode();
+        int kind = Math.Clamp(CmbSourceType.SelectedIndex, 0, 2);
+        if (kind == 0)
+        {
+            var pattern = TxtSourceProcess.Text.Trim();
+            if (pattern.Length == 0)
+            {
+                ShowError("请填写进程名或路径（如 chrome.exe），再保存条件。");
+                TxtSourceProcess.Focus(FocusState.Programmatic);
+                return null;
+            }
+            node.Source.Type = EventSourceType.Process;
+            node.Source.Process = new MatchPattern(
+                ParseMatchModeByIndex(CmbSourceProcessMode.SelectedIndex), pattern);
+            node.Source.ProcessEvent = CmbSourceProcessEvent.SelectedIndex == 1
+                ? ProcessEventKind.NotRunning : ProcessEventKind.Running;
+            // 正则即时预检
+            if (node.Source.Process is { Mode: MatchMode.Regex, IsEmpty: false }
+                && !RegexValid(node.Source.Process.Pattern))
+            {
+                ShowError($"进程正则表达式无效：{node.Source.Process.Pattern}");
+                return null;
+            }
+        }
+        else if (kind == 1)
+        {
+            var title = TxtSourceWindowTitle.Text.Trim();
+            var cls = TxtSourceWindowClass.Text.Trim();
+            if (title.Length == 0 && cls.Length == 0)
+            {
+                ShowError("前台窗口条件请至少填写「窗口标题」或「窗口类名」之一。");
+                return null;
+            }
+            node.Source.Type = EventSourceType.Window;
+            node.Source.WindowEvent = WindowEventKind.Foreground;
+            if (title.Length > 0)
+                node.Source.WindowTitle = new MatchPattern(
+                    ParseMatchModeByIndex(CmbSourceWindowTitleMode.SelectedIndex), title);
+            if (cls.Length > 0)
+                node.Source.WindowClass = new MatchPattern(
+                    ParseMatchModeByIndex(CmbSourceWindowClassMode.SelectedIndex), cls);
+            foreach (var (label, p) in new[]
+            {
+                ("窗口标题", node.Source.WindowTitle), ("窗口类名", node.Source.WindowClass),
+            })
+            {
+                if (p is { Mode: MatchMode.Regex, IsEmpty: false } && !RegexValid(p.Pattern))
+                {
+                    ShowError($"{label}正则表达式无效：{p.Pattern}");
+                    return null;
+                }
+            }
+        }
+        else
+        {
+            var text = TxtSourceTime.Text.Trim();
+            if (!TryParseHm(text, out var minute))
+            {
+                ShowError("定时条件的时间格式应为 HH:MM（如 08:00），请重新填写。");
+                TxtSourceTime.Focus(FocusState.Programmatic);
+                return null;
+            }
+            int mask = 0;
+            var checks = new[] { ChkDayMon, ChkDayTue, ChkDayWed, ChkDayThu, ChkDayFri, ChkDaySat, ChkDaySun };
+            for (int i = 0; i < 7; i++)
+                if (checks[i].IsChecked == true) mask |= 1 << i;
+            if (mask == 0)
+            {
+                ShowError("定时条件至少选择一天。");
+                return null;
+            }
+            node.Source.Type = EventSourceType.Schedule;
+            node.Source.ScheduleMinute = minute;
+            node.Source.ScheduleDaysMask = mask;
+        }
+        return node;
+    }
+
+    /// <summary>按匹配模式下拉索引取值（0=包含 1=精确 2=通配 3=正则）。</summary>
+    private static MatchMode ParseMatchModeByIndex(int idx) => idx switch
+    {
+        1 => MatchMode.Exact,
+        2 => MatchMode.Wildcard,
+        3 => MatchMode.Regex,
+        _ => MatchMode.Contains,
+    };
+
+    /// <summary>解析 HH:MM 为一天内分钟数（0..1439）；格式非法返回 false。</summary>
+    private static bool TryParseHm(string text, out int minute)
+    {
+        minute = 0;
+        var parts = (text ?? "").Trim().Split(':');
+        if (parts.Length != 2) return false;
+        if (!int.TryParse(parts[0], out var h) || !int.TryParse(parts[1], out var m)) return false;
+        if (h < 0 || h > 23 || m < 0 || m > 59) return false;
+        minute = h * 60 + m;
+        return true;
+    }
+
     /// <summary>构造设备 Id 形态叶子（兼容旧规则）；未选择设备时返回 null 并显示错误。</summary>
     private ConditionNode? BuildDeviceLeaf()
     {
@@ -1254,6 +1525,8 @@ public sealed partial class RuleEditorPage : Page
         string kind = ListKind(list);
         if (kind.Length == 0) return;
         var ordered = src.ToList();
+        // 顺序确有变化才记撤销点，避免无意义的“拖了又放回原位”产生一次撤销
+        if (_preDragOrder is not null && !ordered.SequenceEqual(_preDragOrder)) RecordUndoPoint();
         switch (kind)
         {
         case "condition":
@@ -1324,6 +1597,7 @@ public sealed partial class RuleEditorPage : Page
         _ when list == ExclusionList => "exclude",
         _ when list == AppList => "app",
         _ when list == SvcList => "svc",
+        _ when list == ActionList => "action",
         _ => "",
     };
 
@@ -1333,6 +1607,7 @@ public sealed partial class RuleEditorPage : Page
         "exclude" => ExclusionList,
         "app" => AppList,
         "svc" => SvcList,
+        "action" => ActionList,
         _ => AppList,
     };
 
@@ -1342,6 +1617,7 @@ public sealed partial class RuleEditorPage : Page
         "exclude" => (ExclSelectionBar, TxtExclSelCount),
         "app" => (AppSelectionBar, TxtAppSelCount),
         "svc" => (SvcSelectionBar, TxtSvcSelCount),
+        "action" => (ActionSelectionBar, TxtActionSelCount),
         _ => (AppSelectionBar, TxtAppSelCount),
     };
 
@@ -1353,6 +1629,7 @@ public sealed partial class RuleEditorPage : Page
         case "exclude": LoadExclusions(); break;
         case "app": LoadAppList(selectFirst: false); break;
         case "svc": LoadSvcList(selectFirst: false); break;
+        case "action": LoadActionList(); break;
         }
     }
 
@@ -1377,7 +1654,7 @@ public sealed partial class RuleEditorPage : Page
 
     private void UpdateSelectionBars()
     {
-        foreach (var kind in new[] { "condition", "exclude", "app", "svc" })
+        foreach (var kind in new[] { "condition", "exclude", "app", "svc", "action" })
         {
             var (bar, count) = BarOf(kind);
             if (bar is null || count is null) continue;
@@ -1575,6 +1852,7 @@ public sealed partial class RuleEditorPage : Page
             if (from is null) continue;
             origins.Add((n, from));
         }
+        RecordUndoPoint();
         foreach (var (n, from) in origins) from.Children.Remove(n);
         foreach (var (n, _) in origins) target.Children.Add(n);
 
@@ -1650,6 +1928,7 @@ public sealed partial class RuleEditorPage : Page
         case ConditionNode n: n.Enabled = enabled; break;
         case ApplicationConfig a: a.Enabled = enabled; break;
         case ServiceActionConfig s: s.Enabled = enabled; break;
+        case ActionStep st: st.Enabled = enabled; break;
         }
     }
 
@@ -1657,6 +1936,7 @@ public sealed partial class RuleEditorPage : Page
     {
         var list = rows.ToList();
         if (list.Count == 0) return;
+        RecordUndoPoint();
         ClearRowSelection(kind);   // 刷新后行对象重建，先清勾选态
         foreach (var r in list) SetEnabled(r, enabled);
         if (kind == "app") RefreshDiscCustomApp();
@@ -1676,6 +1956,7 @@ public sealed partial class RuleEditorPage : Page
     {
         var list = rows.ToList();
         if (list.Count == 0) return;
+        RecordUndoPoint();
         foreach (var r in list)
         {
             switch (kind, r.Model)
@@ -1691,6 +1972,9 @@ public sealed partial class RuleEditorPage : Page
                 break;
             case ("svc", ServiceActionConfig s):
                 _draft.Services.Remove(s);
+                break;
+            case ("action", ActionStep st):
+                _draft.ActionSteps.Remove(st);
                 break;
             }
         }
@@ -1776,7 +2060,7 @@ public sealed partial class RuleEditorPage : Page
             {
                 Kind = "exclude",
                 Model = n,
-                Text = RuleDisplay.ConditionText(n),
+                Text = L10n.Translate(RuleDisplay.ConditionText(n)),
                 Enabled = n.Enabled,
                 ParentGroup = _draft.Exclusions,
             }).ToList();
@@ -1789,6 +2073,7 @@ public sealed partial class RuleEditorPage : Page
 
     private void BtnClearExclusions_Click(object sender, RoutedEventArgs e)
     {
+        RecordUndoPoint();
         _draft.Exclusions.Children.Clear();
         LoadExclusions();
     }
@@ -2043,6 +2328,7 @@ public sealed partial class RuleEditorPage : Page
 
         bool creating = _selectedApp is null;
         int idx = creating || _selectedApp is null ? -1 : _draft.Applications.IndexOf(_selectedApp);
+        RecordUndoPoint();
         if (idx >= 0) _draft.Applications[idx] = app;
         else _draft.Applications.Add(app);
         _selectedApp = app;
@@ -2233,7 +2519,7 @@ public sealed partial class RuleEditorPage : Page
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = Content.XamlRoot,
         };
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowDialogAsync();
         if (result != ContentDialogResult.Primary) return;
 
         // 关键：WinUI 元素只能在 UI 线程访问。必须在 Task.Run 之前把纯数据对象提取出来，
@@ -2567,6 +2853,7 @@ public sealed partial class RuleEditorPage : Page
 
         bool creating = _selectedSvc is null;
         int idx = creating || _selectedSvc is null ? -1 : _draft.Services.IndexOf(_selectedSvc);
+        RecordUndoPoint();
         if (idx >= 0) _draft.Services[idx] = svc;
         else _draft.Services.Add(svc);
         _selectedSvc = svc;
@@ -2751,7 +3038,7 @@ public sealed partial class RuleEditorPage : Page
                 Content = ex.Message,
                 CloseButtonText = L10n.Translate("关闭"),
             };
-            await dialog.ShowAsync();
+            await dialog.ShowDialogAsync();
         }
         finally
         {
@@ -2818,10 +3105,20 @@ public sealed partial class RuleEditorPage : Page
             msg = $"条件组「{RuleDisplay.ConditionText(emptyGroup)}」内还没有条件，请往组内添加设备条件或删除该组。";
             return false;
         }
-        // 正则合法性总校验（主条件 + 排除条件；daemon 端加载时还有一道兜底迁移）
+        // 正则合法性总校验（主条件 + 排除条件；含事件源的进程/窗口匹配；daemon 端加载时还有一道兜底迁移）
         foreach (var n in WalkNodes(_draft.Conditions).Concat(WalkNodes(_draft.Exclusions)))
         {
-            foreach (var (label, p) in new[] { ("名称", n.Name), ("属性", n.Property), ("SSID", n.Ssid) })
+            var patterns = new List<(string label, MatchPattern p)>
+            {
+                ("名称", n.Name), ("属性", n.Property), ("SSID", n.Ssid),
+            };
+            if (n.IsSource && n.Source is not null)
+            {
+                patterns.Add(("进程", n.Source.Process));
+                patterns.Add(("窗口标题", n.Source.WindowTitle));
+                patterns.Add(("窗口类名", n.Source.WindowClass));
+            }
+            foreach (var (label, p) in patterns)
             {
                 if (p is { Mode: MatchMode.Regex, IsEmpty: false } && !RegexValid(p.Pattern))
                 {
@@ -2830,13 +3127,58 @@ public sealed partial class RuleEditorPage : Page
                 }
             }
         }
-        // 规则可以只控制服务而不启动程序：程序与服务动作至少有一个有效条目即可。
+        // 动作链步骤校验：启用步骤必须是完整可执行的（避免保存后 daemon 记错误而无从修改）
+        foreach (var step in _draft.ActionSteps)
+        {
+            if (!step.Enabled) continue;
+            switch (step.Kind)
+            {
+                case ActionStepKind.Wait:
+                    if (step.DelayMs < 0 || step.DelayMs > 600000)
+                    {
+                        msg = $"动作链：等待步骤的延迟必须在 0~600000 毫秒之间（当前 {step.DelayMs}）。";
+                        return false;
+                    }
+                    break;
+                case ActionStepKind.RunApplication:
+                    if (string.IsNullOrEmpty(step.TargetApplicationId) ||
+                        _draft.Applications.All(a => a.Id != step.TargetApplicationId))
+                    {
+                        msg = "动作链：存在未选择程序的「启动程序」步骤，请补全或删除。";
+                        return false;
+                    }
+                    break;
+                case ActionStepKind.RunService:
+                    if (string.IsNullOrWhiteSpace(step.TargetServiceName))
+                    {
+                        msg = "动作链：存在未选择服务的「服务控制」步骤，请补全或删除。";
+                        return false;
+                    }
+                    break;
+                case ActionStepKind.TriggerRule:
+                    if (string.IsNullOrWhiteSpace(step.TargetRuleId))
+                    {
+                        msg = "动作链：存在未选择目标规则的「触发规则」步骤，请补全或删除。";
+                        return false;
+                    }
+                    break;
+                case ActionStepKind.RunCommand:
+                    if (string.IsNullOrWhiteSpace(step.CommandLine))
+                    {
+                        msg = "动作链：存在命令为空的「执行命令」步骤，请补全或删除。";
+                        return false;
+                    }
+                    break;
+            }
+        }
+        // 规则可以只控制服务/动作链而不启动程序：程序、服务动作、启用动作步骤至少有一个有效条目即可。
         var activeApps = _draft.Applications.Where(a => a.Enabled).ToList();
         var activeSvcs = _draft.Services.Where(s => s.Enabled &&
             (s.ConnectAction != ServiceActionKind.None || s.DisconnectAction != ServiceActionKind.None)).ToList();
-        if (activeApps.Count == 0 && activeSvcs.Count == 0)
+        var activeSteps = _draft.ActionSteps.Where(s => s.Enabled).ToList();
+        if (activeApps.Count == 0 && activeSvcs.Count == 0 && activeSteps.Count == 0)
         {
-            msg = "请至少关联一个启用的程序或有效的服务动作。";
+            msg = "请至少关联一个启用的程序、有效的服务动作或动作链步骤。";
             return false;
         }
         var noPath = activeApps.FirstOrDefault(a => string.IsNullOrWhiteSpace(a.Path));
@@ -2861,11 +3203,11 @@ public sealed partial class RuleEditorPage : Page
         return true;
     }
 
-    /// <summary>设备 Id 形态的叶子必须有设备；属性匹配叶（IsAttribute）天然没有 DeviceId，豁免。
-    /// 条目级禁用的条件不参与校验，避免禁用项阻塞保存。</summary>
+    /// <summary>设备 Id 形态的叶子必须有设备；属性匹配叶（IsAttribute）与事件源叶（IsSource）
+    /// 天然没有 DeviceId，豁免。条目级禁用的条件不参与校验，避免禁用项阻塞保存。</summary>
     private static bool HasEmptyDeviceLeaf(ConditionGroup g) => g.Children.Any(n =>
         !n.Enabled ? false :
-        !n.IsGroup && !n.IsAttribute && string.IsNullOrWhiteSpace(n.DeviceId) ||
+        !n.IsGroup && !n.IsAttribute && !n.IsSource && string.IsNullOrWhiteSpace(n.DeviceId) ||
         n.IsGroup && HasEmptyDeviceLeaf(n.Group));
 
     /// <summary>查找启用的空条件组（组内没有任何启用的子条件；禁用的组不参与求值，豁免）。</summary>
@@ -2912,4 +3254,426 @@ public sealed partial class RuleEditorPage : Page
     }
 
     private void BtnCancel_Click(object sender, RoutedEventArgs e) => Frame.GoBack();
+
+    // ================================================================ 动作链（v3）
+
+    /// <summary>动作链步骤在列表中的显示文本。</summary>
+    private string ActionLabel(ActionStep s) => L10n.Translate(RuleDisplay.ActionStepText(s, _draft));
+
+    private void FillActionPanel()
+    {
+        _syncing = true;
+        CmbActionKind.SelectedIndex = 0;
+        ChkActionEnabled.IsChecked = true;
+        CmbActionSvcOp.SelectedIndex = 0;
+        CmbActionSvc.ItemsSource = null;
+        CmbActionRule.ItemsSource = _allRulesForChain;
+        RefreshActionPanels();
+        _syncing = false;
+    }
+
+    /// <summary>动作链列表加载（列表页/刷新）。</summary>
+    private void LoadActionList()
+    {
+        _syncing = true;
+        ActionList.ItemsSource = _draft.ActionSteps.Select(s => new EditorRow
+        {
+            Kind = "action",
+            Model = s,
+            Text = ActionLabel(s),
+            Enabled = s.Enabled,
+        }).ToList();
+        _syncing = false;
+        TxtNoAction.Visibility = _draft.ActionSteps.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSelectionBars();
+    }
+
+    private void ActionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncing) UpdateSelectionBars();
+    }
+
+    private void CmbActionKind_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncing || PanelActionWait is null) return;
+        RefreshActionPanels();
+        if (CmbActionKind.SelectedIndex == 3) EnsureRuleListForChainAsync();
+        if (CmbActionKind.SelectedIndex == 2) EnsureServiceCatalogAsync();
+    }
+
+    private void RefreshActionPanels()
+    {
+        if (PanelActionWait is null) return;
+        int idx = Math.Clamp(CmbActionKind.SelectedIndex, 0, 4);
+        PanelActionWait.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionApp.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionSvc.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionRule.Visibility = idx == 3 ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionCmd.Visibility = idx == 4 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>后台加载规则列表供「触发规则」下拉选择（排除当前规则自身，避免自触发循环）。</summary>
+    private async void EnsureRuleListForChainAsync()
+    {
+        if (_allRulesForChain is not null) { CmbActionRule.ItemsSource = _allRulesForChain; return; }
+        try
+        {
+            var rules = await Task.Run(() => _service.GetRules().ToList());
+            _allRulesForChain = rules.Where(r => r.Id != _draft.Id).ToList();
+            if (!_syncing) CmbActionRule.ItemsSource = _allRulesForChain;
+        }
+        catch { CmbActionRule.ItemsSource = new List<RuleConfig>(); }
+    }
+
+    private void CmbActionSvc_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+        EnsureServiceCatalogAsync();
+        var keyword = sender.Text.Trim();
+        sender.ItemsSource = string.IsNullOrEmpty(keyword) || _winServices is null
+            ? null
+            : _winServices.Where(s => s.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)
+                                   || s.DisplayName.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                         .Take(12).ToList();
+    }
+
+    private void CmbActionSvc_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
+    {
+        if (args.SelectedItem is WinServiceInfo s) sender.Text = s.Name;
+    }
+
+    private void CmbActionSvc_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        if (args.ChosenSuggestion is WinServiceInfo s) sender.Text = s.Name;
+    }
+
+    private void EnterActionEdit(ActionStep? step)
+    {
+        _selectedAction = step;
+        _actionListIndex = step is null ? -1 : _draft.ActionSteps.IndexOf(step);
+        _syncing = true;
+        if (step is null)
+        {
+            TxtActionFormTitle.Text = L10n.Translate("新建步骤");
+            CmbActionKind.SelectedIndex = 0;
+            ChkActionEnabled.IsChecked = true;
+            TxtActionDelayMs.Text = "1000";
+            // CmbActionApp 的数据源与默认选中（第一项）统一在方法末尾由 RefreshActionAppCombo 处理
+            CmbActionSvc.Text = "";
+            CmbActionSvcOp.SelectedIndex = 0;
+            ChkActionSvcAsk.IsChecked = false;
+            CmbActionRule.SelectedIndex = -1;
+            ChkActionRuleAsk.IsChecked = false;
+            TxtActionCommandLine.Text = "";
+            TxtActionWorkDir.Text = "";
+            ChkActionCmdAsk.IsChecked = false;
+        }
+        else
+        {
+            TxtActionFormTitle.Text = L10n.Translate("编辑步骤");
+            CmbActionKind.SelectedIndex = (int)step.Kind;   // 枚举顺序与下拉项一致：Wait/RunApplication/RunService/TriggerRule/RunCommand
+            ChkActionEnabled.IsChecked = step.Enabled;
+            TxtActionDelayMs.Text = step.DelayMs.ToString();
+            // CmbActionApp 的数据源与默认选中（按 TargetApplicationId 回填）统一在方法末尾处理
+            CmbActionSvc.Text = step.TargetServiceName;
+            CmbActionSvcOp.SelectedIndex = step.ServiceStart ? 0 : 1;
+            ChkActionSvcAsk.IsChecked = step.AskUser;
+            CmbActionRule.SelectedIndex = -1;
+            foreach (var r in _allRulesForChain ?? new())
+                if (r.Id == step.TargetRuleId) { CmbActionRule.SelectedItem = r; break; }
+            ChkActionRuleAsk.IsChecked = step.AskUser;
+            TxtActionCommandLine.Text = step.CommandLine;
+            TxtActionWorkDir.Text = step.WorkingDirectory;
+            ChkActionCmdAsk.IsChecked = step.AskUser;
+        }
+        RefreshActionPanels();
+        // 程序下拉必须在所有字段就绪后统一刷新并回填选中项：
+        // 设 ItemsSource 会把 SelectedIndex 清成 -1，所以 SelectedIndex 只能在 RefreshActionAppCombo 内、
+        // 设完 ItemsSource 之后再设（否则新建步骤默认无选中，保存时报「请选择要启动的程序。」）。
+        var appIdx = step is null
+            ? 0
+            : _draft.Applications.FindIndex(a => a.Id == step.TargetApplicationId);
+        RefreshActionAppCombo(appIdx >= 0 ? appIdx : 0);
+        _syncing = false;
+        TxtActionFormHint.Text = L10n.Translate(step is null ? "填写步骤参数后点右上角保存" : "修改后点右上角保存，或点「取消编辑」放弃本次改动");
+        EnterView(ActionListView, ActionEditView, ViewMode.ActionEdit);
+        if (CmbActionKind.SelectedIndex == 3) EnsureRuleListForChainAsync();
+        if (CmbActionKind.SelectedIndex == 2) EnsureServiceCatalogAsync();
+    }
+
+    /// <summary>刷新「启动程序」步骤的程序下拉（数据源=本规则已绑定的程序），
+    /// 并在设置完 ItemsSource 后补设选中项（preferredIndex，越界/无数据时为 -1）。
+    /// 调用方若正处于批量同步（_syncing）中会原样保留该标志，不提前解除。</summary>
+    private void RefreshActionAppCombo(int preferredIndex = 0)
+    {
+        var wasSyncing = _syncing;
+        _syncing = true;
+        CmbActionApp.DisplayMemberPath = "Name";
+        CmbActionApp.SelectedValuePath = "Id";
+        var apps = _draft.Applications.ToList();
+        CmbActionApp.ItemsSource = apps;
+        CmbActionApp.SelectedIndex = apps.Count == 0 ? -1 : Math.Clamp(preferredIndex, 0, apps.Count - 1);
+        _syncing = wasSyncing;
+    }
+
+    private bool TryCommitActionForm(bool silent, out string error)
+    {
+        error = "";
+        if (_selectedAction is null) { /* 新建 */ }
+        var kind = (ActionStepKind)Math.Clamp(CmbActionKind.SelectedIndex, 0, 4);
+        var step = new ActionStep
+        {
+            Kind = kind,
+            Enabled = ChkActionEnabled.IsChecked == true,
+        };
+        switch (kind)
+        {
+            case ActionStepKind.Wait:
+                if (!int.TryParse(TxtActionDelayMs.Text.Trim(), out var ms) || ms < 0 || ms > 600000)
+                {
+                    error = "等待时长请输入 0~600000 的整数毫秒。";
+                    return false;
+                }
+                step.DelayMs = ms;
+                break;
+            case ActionStepKind.RunApplication:
+                if (_draft.Applications.Count == 0)
+                {
+                    error = "本规则尚未绑定任何程序，请先在「程序控制」页添加程序。";
+                    return false;
+                }
+                step.TargetApplicationId = (CmbActionApp.SelectedItem as ApplicationConfig)?.Id
+                    ?? CmbActionApp.SelectedValue as string ?? "";
+                if (string.IsNullOrEmpty(step.TargetApplicationId))
+                {
+                    error = "请选择要启动的程序。";
+                    return false;
+                }
+                break;
+            case ActionStepKind.RunService:
+                step.TargetServiceName = CmbActionSvc.Text.Trim();
+                if (step.TargetServiceName.Length == 0)
+                {
+                    error = "请填写或选择服务名。";
+                    return false;
+                }
+                step.ServiceStart = CmbActionSvcOp.SelectedIndex != 1;
+                step.AskUser = ChkActionSvcAsk.IsChecked == true;
+                break;
+            case ActionStepKind.TriggerRule:
+                step.TargetRuleId = (CmbActionRule.SelectedItem as RuleConfig)?.Id ?? "";
+                if (step.TargetRuleId.Length == 0)
+                {
+                    error = "请选择要触发的目标规则。";
+                    return false;
+                }
+                step.AskUser = ChkActionRuleAsk.IsChecked == true;
+                break;
+            case ActionStepKind.RunCommand:
+                step.CommandLine = TxtActionCommandLine.Text.Trim();
+                if (step.CommandLine.Length == 0)
+                {
+                    error = "请填写要执行的命令行。";
+                    return false;
+                }
+                step.WorkingDirectory = TxtActionWorkDir.Text.Trim();
+                step.AskUser = ChkActionCmdAsk.IsChecked == true;
+                break;
+        }
+        RecordUndoPoint();
+        if (_selectedAction is not null && _draft.ActionSteps.Contains(_selectedAction))
+        {
+            var idx = _draft.ActionSteps.IndexOf(_selectedAction);
+            _draft.ActionSteps[idx] = step;
+        }
+        else
+        {
+            _draft.ActionSteps.Add(step);
+        }
+        _selectedAction = null;
+        _actionListIndex = -1;
+        LoadActionList();
+        RefreshDiscCustomApp();
+        if (!silent) ShowToast(L10n.Translate("已保存动作链步骤。"), ToastKind.Success);
+        return true;
+    }
+
+    private void BtnActionAdd_Click(object sender, RoutedEventArgs e)
+    {
+        EnterActionEdit(null);
+    }
+
+    private void BtnActionEdit_Click(object sender, RoutedEventArgs e)
+    {
+        var row = SelectedRows("action").FirstOrDefault();
+        if (row?.Model is not ActionStep step)
+        {
+            ShowToast(L10n.Translate("请先勾选要编辑的步骤。"), ToastKind.Error);
+            return;
+        }
+        EnterActionEdit(step);
+    }
+
+    private void BtnActionSave_Click(object sender, RoutedEventArgs e)
+    {
+        if (!TryCommitActionForm(silent: false, out var err))
+        {
+            ShowToast(err, ToastKind.Error);
+            return;
+        }
+        ExitEditView();
+    }
+
+    private void BtnActionCancel_Click(object sender, RoutedEventArgs e)
+    {
+        _selectedAction = null;
+        ExitEditView();
+        ShowToast(L10n.Translate("已取消编辑。"), ToastKind.Info);
+    }
+
+    private void BtnActionMoveUp_Click(object sender, RoutedEventArgs e) => MoveActionRow(-1);
+
+    private void BtnActionMoveDown_Click(object sender, RoutedEventArgs e) => MoveActionRow(+1);
+
+    private void MoveActionRow(int delta)
+    {
+        var row = SelectedRows("action").FirstOrDefault();
+        if (row?.Model is not ActionStep step)
+        {
+            ShowToast(L10n.Translate("请先勾选要移动的步骤。"), ToastKind.Error);
+            return;
+        }
+        var idx = _draft.ActionSteps.IndexOf(step);
+        var to = idx + delta;
+        if (idx < 0 || to < 0 || to >= _draft.ActionSteps.Count) return;
+        RecordUndoPoint();
+        _draft.ActionSteps.RemoveAt(idx);
+        _draft.ActionSteps.Insert(to, step);
+        LoadActionList();
+        // 保持勾选便于连续移动
+        var rows = ActionList.ItemsSource as IEnumerable<EditorRow>;
+        var target = rows?.FirstOrDefault(r => ReferenceEquals(r.Model, step));
+        if (target is not null)
+        {
+            target.IsSelected = true;
+            UpdateSelectionBars();
+        }
+    }
+
+    // 动作链行在「更多」菜单中的删除/启用/禁用由 DeleteRows/SetRowsEnabled 统一处理（kind = "action"）
+
+    // ================================================================ 撤销 / 重做（草稿 JSON 快照栈）
+
+    private readonly Stack<string> _undoStack = new();
+    private readonly Stack<string> _redoStack = new();
+    private string? _undoBaseline;
+    private const int kMaxUndo = 30;
+
+    private static readonly System.Text.Json.JsonSerializerOptions UndoJsonOptions = new()
+    {
+        WriteIndented = false,
+        IncludeFields = false,
+    };
+
+    private string SnapshotDraft() => System.Text.Json.JsonSerializer.Serialize(_draft, UndoJsonOptions);
+
+    /// <summary>在修改草稿前调用：把当前状态压入撤销栈并清空重做栈。</summary>
+    private void RecordUndoPoint()
+    {
+        var snap = SnapshotDraft();
+        // 与上一次记录的基线相同则避免重复入栈（例如重新提交无改动表单）
+        if (_undoBaseline == snap) return;
+        _undoStack.Push(snap);
+        while (_undoStack.Count > kMaxUndo)
+        {
+            // Stack 无法从底部移除：转数组重建保留最新 kMaxUndo 条
+            var keep = _undoStack.Take(kMaxUndo).Reverse().ToList();
+            _undoStack.Clear();
+            foreach (var s in keep) _undoStack.Push(s);
+        }
+        _redoStack.Clear();
+        _undoBaseline = snap;
+        UpdateUndoButtons();
+    }
+
+    private void UpdateUndoButtons()
+    {
+        if (BtnUndo is null || BtnRedo is null) return;
+        BtnUndo.IsEnabled = _undoStack.Count > 0;
+        BtnRedo.IsEnabled = _redoStack.Count > 0;
+    }
+
+    private void Undo_Accel_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender,
+                                    Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        DoUndo();
+    }
+
+    private void Redo_Accel_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender,
+                                    Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        DoRedo();
+    }
+
+    private void BtnUndo_Click(object sender, RoutedEventArgs e) => DoUndo();
+
+    private void BtnRedo_Click(object sender, RoutedEventArgs e) => DoRedo();
+
+    private void DoUndo()
+    {
+        if (_undoStack.Count == 0) return;
+        // 当前状态压入重做栈；还原前丢弃正在编辑的表单状态
+        _redoStack.Push(SnapshotDraft());
+        var prev = _undoStack.Pop();
+        _undoBaseline = _undoStack.Count > 0 ? _undoStack.Peek() : null;
+        RestoreDraft(prev);
+        UpdateUndoButtons();
+        ShowToast(L10n.Translate("已撤销上一步修改。"), ToastKind.Info);
+    }
+
+    private void DoRedo()
+    {
+        if (_redoStack.Count == 0) return;
+        _undoStack.Push(SnapshotDraft());
+        _undoBaseline = _undoStack.Peek();
+        var next = _redoStack.Pop();
+        RestoreDraft(next);
+        UpdateUndoButtons();
+        ShowToast(L10n.Translate("已重做修改。"), ToastKind.Info);
+    }
+
+    /// <summary>用快照 JSON 还原草稿并重新填充全部界面（控件与草稿重新对齐）。</summary>
+    private void RestoreDraft(string json)
+    {
+        RuleConfig? restored = null;
+        try { restored = System.Text.Json.JsonSerializer.Deserialize<RuleConfig>(json, UndoJsonOptions); }
+        catch { return; }
+        if (restored is null) return;
+        _draft = restored;
+        _draft.Execution ??= new ExecutionPolicy();
+        _draft.Conditions ??= new ConditionGroup();
+        _draft.Exclusions ??= new ConditionGroup();
+        _draft.Applications ??= new List<ApplicationConfig>();
+        _draft.Services ??= new List<ServiceActionConfig>();
+        _draft.ActionSteps ??= new List<ActionStep>();
+        _selectedApp = null;
+        _selectedSvc = null;
+        _selectedAction = null;
+        _appFormDirty = false;
+        _svcFormDirty = false;
+        _condEditTarget = null;
+        _condEditGroup = null;
+        ExitEditView();
+        FillHeader();
+        FillConditionPanel();
+        FillAppPanel();
+        FillActionPanel();
+        LoadConditionRows();
+        LoadExclusions();
+        LoadAppList(selectFirst: false);
+        LoadSvcList(selectFirst: false);
+        LoadActionList();
+    }
 }

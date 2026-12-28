@@ -26,31 +26,41 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- 标题区 -->
-        <StackPanel Grid.Row="0" Spacing="6">
-            <TextBlock x:Uid="DevicePage_Title" Text="设备"
-                       Style="{StaticResource HlPageTitle}" />
-            <TextBlock Text="实时设备状态与识别信息" Style="{StaticResource HlPageSubtitle}" />
-        </StackPanel>
+        <!-- 标题区：左侧标题与副标题，右侧主操作「重新扫描」 -->
+        <Grid Grid.Row="0" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="6">
+                <TextBlock x:Uid="DevicePage_Title" Text="设备"
+                           Style="{StaticResource HlPageTitle}" />
+                <TextBlock Text="实时设备状态与识别信息" Style="{StaticResource HlPageSubtitle}" />
+            </StackPanel>
+            <Button Grid.Column="1" x:Name="BtnScan"
+                    x:Uid="DevicePage_ScanButton" Content="重新扫描"
+                    loc:Localize.Tip="Tip.Device.Scan|重新枚举并刷新当前连接的所有设备"
+                    Click="BtnScan_Click" Style="{StaticResource HlPrimaryButton}"
+                    VerticalAlignment="Center" />
+        </Grid>
 
         <!--
-          工具行分两行排布，而不是一行塞 7 个控件。
+          工具卡分两行排布，而不是一行塞 7 个控件。
           原先 7 列同居一行：搜索框是 2*，其余 6 列全是 Auto（各带 MinWidth 120~130），
           Auto 列先按内容吃满，星号列只剩残渣 —— 实测搜索框被压到约 180px
           （正好是它的 MinWidth），而「搜索设备名称或标识」这句提示语根本显示不全。
           现在拆成两行：
-            第一行：搜索框（* 独占剩余宽度）+ 显示已忽略 + 重新扫描
-            第二行：类型 / 状态 / 分组 / 排序 四个筛选，等宽均分
+            第一行：搜索框（* 独占剩余宽度）+ 显示已忽略
+            第二行：类型 / 状态 / 分组 / 排序 四个筛选等宽均分 + 隐藏分类
           搜索是最常用的操作，优先给它宽度；筛选是低频操作，放在次行不影响效率。
         -->
         <Border Grid.Row="1" Style="{StaticResource HlCardCompact}" Margin="0,24,0,0">
             <StackPanel Spacing="12">
 
-                <!-- 第一行：搜索 + 次要操作 -->
+                <!-- 第一行：搜索 + 显示已忽略 -->
                 <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
@@ -65,13 +75,10 @@
                               loc:Localize.Tip="Tip.Device.ShowIgnored|勾选后在列表中一并显示已被忽略的设备"
                               Checked="Filter_Changed" Unchecked="Filter_Changed"
                               VerticalAlignment="Center" />
-
-                    <Button x:Name="BtnScan" Grid.Column="2"
-                            x:Uid="DevicePage_ScanButton" Content="重新扫描"
-                            loc:Localize.Tip="Tip.Device.Scan|重新枚举并刷新当前连接的所有设备"
-                            Click="BtnScan_Click" Style="{StaticResource HlPrimaryButton}"
-                            VerticalAlignment="Center" />
                 </Grid>
+
+                <!-- 细分割线：把「搜索」与「筛选 / 排序」两行分开 -->
+                <Rectangle Style="{StaticResource HlDivider}" />
 
                 <!-- 第二行：四个筛选等宽，视觉上整齐，也避免任一项被挤成省略号 -->
                 <Grid ColumnSpacing="12">
@@ -80,6 +87,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                 <ComboBox x:Name="CmbFilter" Grid.Column="0"
@@ -134,6 +142,38 @@
                     <ComboBoxItem Content="按类型" Tag="type" />
                     <ComboBoxItem Content="按分组" Tag="group" />
                 </ComboBox>
+
+                <!-- 隐藏分类：多选弹层。勾选 = 隐藏该类型的全部设备；
+                     「投屏与网络发现设备」走 daemon 侧 filter_cast_devices，默认隐藏。
+                     复选项在 code-behind 统一接线（Checked/Unchecked → 持久化 + 刷新）。 -->
+                <Button x:Name="BtnHiddenTypes" Grid.Column="4"
+                        x:Uid="DevicePage_HiddenTypes" Content="隐藏分类"
+                        loc:Localize.Tip="Tip.Device.HiddenTypes|勾选要隐藏的设备分类；投屏与网络发现设备默认隐藏"
+                        Style="{StaticResource HlButton}" VerticalAlignment="Center">
+                    <Button.Flyout>
+                        <Flyout x:Name="FlyHiddenTypes" Placement="Bottom">
+                            <StackPanel x:Name="PnlHiddenTypes" Spacing="8" Margin="4,2">
+                                <TextBlock x:Uid="DevicePage_HiddenTypesTitle" Text="勾选要隐藏的分类"
+                                           Style="{StaticResource HlCaption}" />
+                                <CheckBox x:Name="ChkHideUsb" Content="USB" Tag="Usb" />
+                                <CheckBox x:Name="ChkHideBluetooth" Content="蓝牙" Tag="Bluetooth" />
+                                <CheckBox x:Name="ChkHideWiredNetwork" Content="有线网络" Tag="WiredNetwork" />
+                                <CheckBox x:Name="ChkHideWirelessNetwork" Content="无线网络" Tag="WirelessNetwork" />
+                                <CheckBox x:Name="ChkHideUsbFlashDrive" Content="U盘" Tag="UsbFlashDrive" />
+                                <CheckBox x:Name="ChkHidePortableHardDrive" Content="移动硬盘" Tag="PortableHardDrive" />
+                                <CheckBox x:Name="ChkHideSdCard" Content="SD卡" Tag="SdCard" />
+                                <CheckBox x:Name="ChkHideVolume" Content="逻辑卷" Tag="Volume" />
+                                <CheckBox x:Name="ChkHideDisplay" Content="显示器" Tag="Display" />
+                                <CheckBox x:Name="ChkHideMouse" Content="鼠标" Tag="Mouse" />
+                                <CheckBox x:Name="ChkHideKeyboard" Content="键盘" Tag="Keyboard" />
+                                <CheckBox x:Name="ChkHideCamera" Content="摄像头" Tag="Camera" />
+                                <CheckBox x:Name="ChkHideMicrophone" Content="麦克风" Tag="Microphone" />
+                                <CheckBox x:Name="ChkHidePnp" Content="PnP" Tag="Pnp" />
+                                <CheckBox x:Name="ChkHideCast" Content="投屏与网络发现设备（DLNA / UPnP / WSD）" Tag="cast" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
                 </Grid>
             </StackPanel>
         </Border>
@@ -348,7 +388,9 @@
 
             <TextBlock x:Name="TxtNoDevice" Text="没有匹配当前筛选条件的设备。"
                        Visibility="Collapsed" Style="{StaticResource HlCaption}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420"
+                       Margin="16,24,16,24" />
         </Grid>
     </Grid>
 </Page>

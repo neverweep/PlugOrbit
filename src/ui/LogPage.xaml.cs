@@ -27,6 +27,11 @@ public sealed partial class LogPage : Page
     private List<LogEntry> _filteredLogs = new();
     private bool _ready;
 
+    /// <summary>右键快捷过滤：按设备名（空=不过滤）。</summary>
+    private string _filterDevice = "";
+    /// <summary>右键快捷过滤：按规则名（空=不过滤）。</summary>
+    private string _filterRule = "";
+
     public LogPage()
     {
         InitializeComponent();
@@ -80,9 +85,27 @@ public sealed partial class LogPage : Page
                 // 等级筛选：0=错误 1=警告 2=信息；「全部」不过滤
                 var logs = data.Logs
                     .Where(l => maxLevel is null || l.Level <= maxLevel)
+                    .Where(l => _filterDevice.Length == 0 || l.Device == _filterDevice)
+                    .Where(l => _filterRule.Length == 0 || l.Rule == _filterRule)
                     .Where(l => keyword.Length == 0 || MatchesKeyword(l, keyword))
                     .ToList();
                 _filteredLogs = logs;
+
+                // 过滤条件条
+                if (_filterDevice.Length > 0 || _filterRule.Length > 0)
+                {
+                    FilterBar.Visibility = Visibility.Visible;
+                    var parts = new List<string>();
+                    if (_filterDevice.Length > 0)
+                        parts.Add(string.Format(L10n.T("Log.FilterDevice", "设备：{0}"), _filterDevice));
+                    if (_filterRule.Length > 0)
+                        parts.Add(string.Format(L10n.T("Log.FilterRule", "规则：{0}"), _filterRule));
+                    TxtFilterChip.Text = L10n.T("Log.FilterChip", "已按以下条件过滤：") + string.Join("  ·  ", parts);
+                }
+                else
+                {
+                    FilterBar.Visibility = Visibility.Collapsed;
+                }
 
                 // 差分更新：日志只增不减，已有行容器复用，不重建整表。
                 // 键用「时间 + 内容」：日志没有唯一 Id，而同一毫秒两条不同内容必须区分开。
@@ -108,6 +131,83 @@ public sealed partial class LogPage : Page
     private static bool MatchesKeyword(LogEntry l, string keyword) =>
         Contains(l.Action, keyword) || Contains(l.Device, keyword) ||
         Contains(l.Rule, keyword) || Contains(l.Result, keyword);
+
+    /// <summary>右键某条日志：按设备 / 按规则快捷过滤（点击后加入筛选并刷新）。</summary>
+    /// <remarks>WinUI 3 ListView 的 ListViewItemPresenter 会吞掉行模板内的右键事件，
+    /// 因此挂在 LogList 上，再从 OriginalSource 沿可视化树向上定位行 DataContext。</remarks>
+    private void LogList_ContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs e)
+    {
+        FrameworkElement? fe = null;
+        LogRowViewModel? vm = null;
+        for (DependencyObject? cur = e.OriginalSource as DependencyObject; cur is not null;
+             cur = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(cur))
+        {
+            if (cur is not FrameworkElement f) continue;
+            fe ??= f;
+            if (f.DataContext is LogRowViewModel row) { vm = row; fe = f; break; }
+        }
+        if (vm is null || fe is null) return;
+        var menu = new MenuFlyout();
+        if (!string.IsNullOrEmpty(vm.Device))
+        {
+            var item = new MenuFlyoutItem { Text = L10n.T("Log.FilterByDevice", "按此设备过滤") };
+            item.Click += (_, _) => { _filterDevice = vm.Device; _filterRule = ""; Refresh(); };
+            menu.Items.Add(item);
+        }
+        if (!string.IsNullOrEmpty(vm.Rule))
+        {
+            var item = new MenuFlyoutItem { Text = L10n.T("Log.FilterByRule", "按此规则过滤") };
+            item.Click += (_, _) => { _filterRule = vm.Rule; _filterDevice = ""; Refresh(); };
+            menu.Items.Add(item);
+        }
+        if (menu.Items.Count == 0)
+        {
+            var copy = new MenuFlyoutItem { Text = L10n.T("Log.CopyLine", "复制此条日志") };
+            copy.Click += async (_, _) => await CopyLogLineAsync(vm);
+            menu.Items.Add(copy);
+        }
+        // L10n.ApplyTo 处理非可视化树里的菜单项文案
+        PlugOrbit.L10n.ApplyTo(menu);
+        if (e.TryGetPosition(fe, out var pos)) menu.ShowAt(fe, pos);
+        else menu.ShowAt(fe);
+        e.Handled = true;
+    }
+
+    private async Task CopyLogLineAsync(LogRowViewModel vm)
+    {
+        var l = vm.Entry;
+        var text = $"[{l.Time:yyyy-MM-dd HH:mm:ss}] {l.Action} | {l.Result}";
+        if (!string.IsNullOrEmpty(l.Device)) text += L10n.T("Log.ExportDevice", " | 设备: ") + l.Device;
+        if (!string.IsNullOrEmpty(l.Rule)) text += L10n.T("Log.ExportRule", " | 规则: ") + l.Rule;
+        var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        dp.SetText(text);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+        await Task.CompletedTask;
+    }
+
+    private void BtnClearFilter_Click(object sender, RoutedEventArgs e)
+    {
+        _filterDevice = "";
+        _filterRule = "";
+        Refresh();
+    }
+
+    /// <summary>清空全部日志历史（先确认，不可撤销）。</summary>
+    private async void BtnClear_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = L10n.T("Log.ClearTitle", "确认清空日志"),
+            Content = L10n.T("Log.ClearBody", "将清空全部历史日志，此操作不可撤销。"),
+            PrimaryButtonText = L10n.T("Log.ClearConfirm", "清空"),
+            CloseButtonText = L10n.T("Log.ClearCancel", "取消"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowDialogAsync() != ContentDialogResult.Primary) return;
+        var ok = await Task.Run(() => _service.ClearLogs());
+        if (!ok) TxtCount.Text = L10n.T("Log.ClearFail", "清空日志失败");
+    }
 
     private static bool Contains(string? text, string keyword) =>
         !string.IsNullOrEmpty(text) && text.Contains(keyword, StringComparison.OrdinalIgnoreCase);

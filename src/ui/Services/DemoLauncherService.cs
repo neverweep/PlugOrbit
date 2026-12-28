@@ -17,6 +17,7 @@ public class DemoLauncherService : ILauncherService
     private readonly ObservableCollection<DeviceInfo> _devices = new();
     private readonly ObservableCollection<RuleConfig> _rules = new();
     private readonly ObservableCollection<LogEntry> _logs = new();
+    private readonly ObservableCollection<SceneConfig> _scenes = new();
     private readonly Dictionary<string, RuleStatus> _ruleStatus = new();
     private readonly Dictionary<string, DeviceMeta> _metas = new();
     private Settings _settings = new();
@@ -29,6 +30,7 @@ public class DemoLauncherService : ILauncherService
     public event Action? StateChanged;
     public event Action<DeviceInfo>? DeviceChanged;
     public event Action? DevicesReset;
+    public event Action? ScenesChanged;
 
     // 接口要求的事件声明（演示源不模拟 daemon 主动退出，永不触发）
     public event Action? DaemonExiting
@@ -41,6 +43,7 @@ public class DemoLauncherService : ILauncherService
     {
         SeedDevices();
         SeedRules();
+        SeedScenes();
         SeedLogs();
         LoadSettingsFromDisk();
     }
@@ -597,9 +600,84 @@ public class DemoLauncherService : ILauncherService
     public ConfigPreview GetConfigPreview(string path) =>
         throw new NotSupportedException("演示数据源不支持导入配置");
 
-    public ConfigValidation ValidateConfig(string? path = null) => new() { Valid = true, Version = 2 };
+    public ConfigValidation ValidateConfig(string? path = null) => new() { Valid = true, Version = 3 };
 
     public IReadOnlyList<DryRunRule> GetRuleDiagnostics(string? ruleId = null) => GetDryRun();
+
+    // ---------------------------------------------------------------- v3：日志 / 场景 / 单条规则导入导出
+
+    public bool ClearLogs()
+    {
+        lock (_lock) _logs.Clear();
+        StateChanged?.Invoke();
+        return true;
+    }
+
+    public IReadOnlyList<SceneConfig> GetScenes()
+    {
+        lock (_lock) return _scenes.ToList();
+    }
+
+    public (SceneConfig? Scene, string Error) SaveScene(SceneConfig scene, bool isNew)
+    {
+        if (string.IsNullOrWhiteSpace(scene.Name)) return (null, "场景名称不能为空");
+        lock (_lock)
+        {
+            if (isNew || string.IsNullOrEmpty(scene.Id))
+            {
+                scene.Id = "scene_" + Guid.NewGuid().ToString("N")[..8];
+                while (_scenes.Any(s => s.Id == scene.Id)) scene.Id += "_1";
+                _scenes.Add(scene);
+            }
+            else
+            {
+                var idx = _scenes.ToList().FindIndex(s => s.Id == scene.Id);
+                if (idx < 0) _scenes.Add(scene);
+                else _scenes[idx] = scene;
+            }
+        }
+        ScenesChanged?.Invoke();
+        StateChanged?.Invoke();
+        return (scene, "");
+    }
+
+    public string DeleteScene(string sceneId)
+    {
+        lock (_lock)
+        {
+            var scene = _scenes.FirstOrDefault(s => s.Id == sceneId);
+            if (scene is null) return "场景不存在";
+            _scenes.Remove(scene);
+        }
+        ScenesChanged?.Invoke();
+        StateChanged?.Invoke();
+        return "";
+    }
+
+    public string ApplyScene(string sceneId)
+    {
+        lock (_lock)
+        {
+            var scene = _scenes.FirstOrDefault(s => s.Id == sceneId);
+            if (scene is null) return "场景不存在";
+            var ids = scene.RuleIds.ToHashSet();
+            foreach (var rule in _rules)
+            {
+                rule.Enabled = ids.Contains(rule.Id);
+                if (rule.Enabled) _ruleStatus[rule.Id] = RuleStatus.Waiting;
+                else _ruleStatus.Remove(rule.Id);
+            }
+        }
+        AddLog(EventType.Info, "", "应用场景", sceneId);
+        StateChanged?.Invoke();
+        return "";
+    }
+
+    public (string? Json, string Error) ExportRuleJson(string ruleId) =>
+        (null, "演示数据源不支持导出规则");
+
+    public (RuleConfig? Rule, string Error) ImportRuleJson(string json) =>
+        (null, "演示数据源不支持导入规则");
 
     /// <summary>写一条日志（演示数据源内部使用，IPC 版由 daemon 日志流推送）。</summary>
     private void AddLog(EventType type, string device, string action, string result)
@@ -737,6 +815,17 @@ public class DemoLauncherService : ILauncherService
                     new ConditionNode { DeviceId = "004C:0102", State = ConditionState.Connected },
                 },
             },
+        });
+    }
+
+    private void SeedScenes()
+    {
+        // 演示场景：包含当前已启用的两条规则（场景语义 = 启用集合）
+        _scenes.Add(new SceneConfig
+        {
+            Id = "scene_demo_work",
+            Name = "工作模式",
+            RuleIds = { "rule-demo-1", "rule-demo-2" },
         });
     }
 

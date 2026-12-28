@@ -14,7 +14,8 @@
     "display_debounce_ms": 1500,
     "pnp_debounce_ms": 500,
     "state_stable_count": 2,
-    "duplicate_suppress_ms": 2000
+    "duplicate_suppress_ms": 2000,
+    "filter_cast_devices": true
   },
   "rules": [
     {
@@ -27,7 +28,7 @@
         "logic": "AND",
         "conditions": [
           {
-            "device": "USB\\VID_0FD9&PID_0060",
+            "device": "USB\\VID_AAAA&PID_BBBB",
             "state": "connected"
           }
         ]

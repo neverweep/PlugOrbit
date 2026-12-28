@@ -3,6 +3,7 @@
 #include "Debouncer.h"
 #include "RuleEngine.h"
 #include "RuleStateMachine.h"
+#include "PnpMonitor.h"
 #include <chrono>
 #include <thread>
 #include <atomic>
@@ -106,6 +107,37 @@ TTEST(reg_trigger_delay_ignores_disabled_app) {
 
     r.execution.triggerDelayMs = 9000;
     EXPECT(ComputeTriggerDelayMs(r) == 9000);
+    return true;
+}
+
+// ---------------------------------------------------------------- 投屏设备过滤
+
+TTEST(reg_cast_device_filter_recognizes_network_discovery_ids) {
+    // DLNA/UPnP/WSD/Miracast 网络发现软件设备必须被识别为可过滤对象
+    // （实测今天网卡抖动时它们成批刷 DEV-IN/DEV-OUT 事件）。
+    EXPECT(hl::IsNetworkDiscoveryDeviceId(L"SWD\\DAFUPnPProvider\\5&123&0&DLNA媒体中心"));
+    EXPECT(hl::IsNetworkDiscoveryDeviceId(L"SWD\\DAFWSDProvider\\..."));
+    EXPECT(hl::IsNetworkDiscoveryDeviceId(L"SWD\\MSMIR\\5&abc&0&tv"));
+    EXPECT(hl::IsNetworkDiscoveryDeviceId(L"SWD\\MIRADIS\\7&def&0"));
+    // 大小写不敏感：真实上报路径大小写不保证
+    EXPECT(hl::IsNetworkDiscoveryDeviceId(L"swd\\dafupnpprovider\\..."));
+    EXPECT(hl::IsNetworkDiscoveryDeviceId(L"SWD\\msmir\\..."));
+    return true;
+}
+
+TTEST(reg_cast_device_filter_does_not_touch_real_devices) {
+    // 正常实体设备与本机软件设备不得误伤：
+    // USB 存储的接口路径、显示器的 instance、本机音频端点（SWD\MMDEVAPI）、
+    // 蓝牙 LE 设备节点都必须放行，否则设备列表会缺正常硬件。
+    EXPECT(!hl::IsNetworkDiscoveryDeviceId(L"\\\\?\\USB#VID_AAAA&PID_BBBB#...#{...}"));
+    EXPECT(!hl::IsNetworkDiscoveryDeviceId(L"USB\\VID_1111&PID_2222&MI_00\\7&1AAA2B3C&0&0000"));
+    EXPECT(!hl::IsNetworkDiscoveryDeviceId(L"DISPLAY\\AAA0001\\5&0abc1234&0&UID1000"));
+    EXPECT(!hl::IsNetworkDiscoveryDeviceId(L"SWD\\MMDEVAPI\\{0.0.0.00000000}.{guid}"));
+    EXPECT(!hl::IsNetworkDiscoveryDeviceId(L"BTHLE\\DEV_000000000001\\9&CC33D44&0"));
+    EXPECT(!hl::IsNetworkDiscoveryDeviceId(L"PCI\\VEN_1234&DEV_5678\\..."));
+    // 空串与纯前缀不算命中
+    EXPECT(!hl::IsNetworkDiscoveryDeviceId(L""));
+    EXPECT(!hl::IsNetworkDiscoveryDeviceId(L"SWD\\PRINTENUM\\..."));
     return true;
 }
 

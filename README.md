@@ -29,7 +29,7 @@ PlugOrbit 是一个 Windows 桌面工具。它把「设备接入 / 断开」和�
 | --- | --- |
 | **概览** | 一眼看到已连接设备数、启用规则数、运行中的程序、监控状态与最近事件 |
 | **设备** | 查看当前所有设备与连接状态，搜索、按类型/状态/分组筛选，设置别名与分组，忽略不关心的设备，从某台设备直接建规则 |
-| **自动化规则** | 规则的列表与总开关，一键试运行全部规则、批量启用/禁用/删除，查看每条规则包含的条件与程序 |
+| **自动化规则** | 规则的列表与总开关，一键试运行全部规则、批量启用/禁用/删除，查看每条规则包含的条件与程序；顶部「场景」卡可保存并切换规则组合 |
 | **应用** | 汇总所有规则关联的程序及其运行状态，可按规则筛选 |
 | **日志** | 查看硬件事件与规则执行记录，按关键字搜索，导出日志 |
 | **设置** | 主题、界面语言、开机自启、托盘行为、防抖与执行参数、日志配置、配置备份还原、界面语言 |
@@ -43,10 +43,11 @@ PlugOrbit 是一个 Windows 桌面工具。它把「设备接入 / 断开」和�
 2. 在「**触发条件**」页点「**新建条件**」，选择要监视的设备或条件类型（见下方「触发点」）。
 3. 切到「**启动程序**」页，点「**新建程序**」选择要启动的 `.exe`，可填参数、工作目录、启动延迟；也可以点「**从启动项导入**」，把原本开机自启的软件直接搬进来。需要同时控制 Windows 服务时，用「**服务控制**」页添加。
 4. 在「**断开时动作**」里决定设备拔掉后怎么处理每个程序（见下方「断开策略」）。
-5. 点「**试运行草稿**」先看一遍：它会逐条解释条件是否命中、列出将要启动的程序和延迟，**不会真的启动或关闭任何东西**。
-6. 确认无误后点右上角「**保存**」。
+5. 需要「先等待再启动」「触发另一条规则」或「执行一段命令」时，用「**动作链**」页按顺序添加步骤。
+6. 点「**试运行草稿**」先看一遍：它会逐条解释条件是否命中、列出将要启动的程序和延迟，**不会真的启动或关闭任何东西**。
+7. 确认无误后点右上角「**保存**」。
 
-规则列表里可随时开关单条规则；「试运行全部」可以不动系统就检查所有规则在当前设备状态下的求值结果。
+规则列表里可随时开关单条规则；「试运行全部」可以不动系统就检查所有规则在当前设备状态下的求值结果。编辑过程中可用工具栏的「**撤销** / **重做**」（Ctrl+Z / Ctrl+Y）回退条件、程序、服务或动作链的修改。规则卡片上的「**导出**」可把单条规则存成 JSON 文件，「导入规则」则从文件汇入一条规则（Id 冲突自动换新 Id、重名自动加序号，不会覆盖现有规则）。
 
 ### 触发点（条件类型）
 
@@ -57,6 +58,7 @@ PlugOrbit 是一个 Windows 桌面工具。它把「设备接入 / 断开」和�
 - **按名称或属性匹配**：按设备名、网卡名、别名、卷标、SSID 或设备属性匹配，支持「包含 / 精确 / 通配符 / 正则」四种方式（默认不区分大小写）。新插入的 U 盘、网络等无需记住设备 ID 也能匹配。
 - **同类设备接入数量**：例如「显示器 大于 1」表示接上了外接屏；也支持「大于 / 大于等于 / 小于 / 小于等于 / 等于」。
 - **按分组**：引用设备页建立的分组，一条条件覆盖整组设备。
+- **事件源（进程 / 窗口 / 定时）**：不依赖设备接入的触发方式——检测某个进程是否在运行 / 是否已启动；检测前台窗口的标题或窗口类；或每天指定时刻触发（可选择星期）。事件源条件同样支持 AND/OR/NOT 组合与排除条件。
 
 **按网络与无线**
 
@@ -102,12 +104,26 @@ PlugOrbit 是一个 Windows 桌面工具。它把「设备接入 / 断开」和�
 - **以管理员权限启动**：勾选后按程序单独提权；需要免 UAC 自动提权时，可在设置页开启「以管理员身份运行」（首次开启需一次 UAC 确认并重启应用）。
 - **等待进程**：需要时等待目标进程就绪。
 
+### 场景（模式）
+
+不同场合往往只需要一套规则生效。场景就是「一组规则的集合」：切换到某个场景后，仅该场景内的规则启用，其余规则自动禁用，规则本身不会被删除。
+
+- **入口**：「**自动化规则**」页顶部的「**场景**」卡（在页面标题下方、搜索/筛选栏上方）。
+- **新建场景**：把当前已启用的规则直接保存为一个新场景，适合先把规则开关调好再一键保存。
+- **给场景加入规则**：在下拉框选中场景后点「**编辑规则**」，逐条勾选要加入该场景的规则，点「保存」。
+- **应用场景**：选中场景后点「**应用场景**」，立即启用场景内规则、禁用其余规则。
+- **托盘快速切换**：创建过场景后，右键系统托盘图标即可在「切换场景」子菜单中一键切换，当前场景会带勾选标记。
+- **重命名 / 删除场景**：只管理场景清单，不影响规则本身。
+
 ### 其他实用功能
 
 - **从 Windows 启动项导入**：扫描注册表 `Run` 与启动文件夹，把现有自启程序批量导入规则；导入时会禁用原启动项，需要时可在设置页一键「恢复自启动」，且不会给启动项改名加后缀。
 - **设备别名与分组**：给设备起易记的名字、按用途分组、批量移动，规则里可直接引用分组。
 - **Windows 服务控制**：按规则启动或停止本机服务；权限不足时弹出一次系统确认框合并执行本条规则的全部服务动作。
 - **配置备份**：自动轮转保留最近 3 份备份，设置页可从备份还原完整配置。
+- **动作链**：规则触发后按顺序执行「等待 N 毫秒 / 启动程序 / 服务启停 / 触发另一条规则 / 执行命令」；触发其它规则最多嵌套 8 层并自动拦截循环引用。
+- **日志快捷过滤**：日志页右键任意一条记录，可「按此设备过滤」或「按此规则过滤」，顶部出现过滤条件条，点「清除过滤」恢复全部。
+- **托盘菜单**：右键系统托盘图标可「显示主窗口 / 暂停·恢复监控 / 设备状态 / 切换场景 / 退出程序」，菜单语言跟随界面语言，暂停状态与主界面实时同步。
 - **主题与语言**：跟随系统 / 浅色 / 深色；简体中文与 English 随时切换（切换后重启应用生效）。
 
 ### 开始使用
@@ -145,7 +161,7 @@ Unlike ordinary "startup items" that launch everything at login, PlugOrbit start
 | --- | --- |
 | **Overview** | At a glance: connected devices, enabled rules, running programs, monitoring status and recent events |
 | **Devices** | Inspect all devices and their connection state; search, filter by type/state/group, set aliases and groups, ignore devices you do not care about, or create a rule directly from a device |
-| **Automation rules** | Rule list and master toggle, dry-run all rules, batch enable/disable/delete, see conditions and programs per rule |
+| **Automation rules** | Rule list and master toggle, dry-run all rules, batch enable/disable/delete, see conditions and programs per rule; the **Scenes** card at the top saves and switches rule sets |
 | **Applications** | All programs referenced by rules and their running status, filterable by rule |
 | **Logs** | Hardware events and rule execution history, keyword search, export |
 | **Settings** | Theme, UI language, auto-start, tray behavior, debounce and execution parameters, logging, config backup/restore |
@@ -159,10 +175,11 @@ Closing the main window keeps PlugOrbit resident in the system tray; click the t
 2. On the **Trigger conditions** tab, click **New condition** and pick the device or condition type (see "Triggers" below).
 3. On the **Applications** tab, click **New program** and choose an `.exe`; you can set arguments, working directory and startup delay. Use **Import from startup** to bring in existing Windows startup programs in bulk. To control Windows services, add actions on the **Service control** tab.
 4. On the **On-disconnect action** section, decide what happens to each program when the device is unplugged (see "Disconnect policies").
-5. Click **Dry run draft** to preview: it explains every condition and lists the programs and delays that would run, **without launching or closing anything**.
-6. Click **Save** in the top right when satisfied.
+5. To "wait then launch", "trigger another rule" or "run a command", add ordered steps on the **Action chain** tab.
+6. Click **Dry run draft** to preview: it explains every condition and lists the programs and delays that would run, **without launching or closing anything**.
+7. Click **Save** in the top right when satisfied.
 
-You can toggle individual rules on the list at any time, or use **Dry run all** to check every rule against the current device state without touching your system.
+You can toggle individual rules on the list at any time, or use **Dry run all** to check every rule against the current device state without touching your system. The editor toolbar offers **Undo / Redo** (Ctrl+Z / Ctrl+Y) for changes to conditions, programs, services and action chains. Each rule card has **Export** to save that single rule as a JSON file, and **Import rule** brings one back (id conflicts get a fresh id, duplicate names get a numeric suffix — existing rules are never overwritten).
 
 ### Triggers (Condition Types)
 
@@ -173,6 +190,7 @@ You can toggle individual rules on the list at any time, or use **Dry run all** 
 - **Name or property match**: match by device name, adapter name, alias, volume label, SSID or device property, using `Contains` / `Exact` / `Wildcard` / `Regex` (case-insensitive by default). Newly plugged-in drives or networks can be matched without knowing their device ID.
 - **Connected count of a device type**: for example, `Displays > 1` means an external monitor is attached; supports greater than, greater or equal, less than, less or equal, and equals.
 - **By group**: reference a device group created on the Devices page so one condition covers the whole group.
+- **Event sources (process / window / schedule)**: triggers independent of hardware — whether a process is running or just started; the foreground window title or class; or a daily time (pick the weekdays). Event-source conditions combine with AND/OR/NOT and exclusions like any other condition.
 
 **Network & wireless**
 
@@ -218,12 +236,26 @@ Service actions support the same disconnect options: keep running, stop service,
 - **Run as administrator**: set per program; for UAC-free elevated launches, enable "Run as administrator" in Settings (first-time setup requires one UAC confirmation and an app restart).
 - **Wait for process**: wait for the target process when needed.
 
+### Scenes (Modes)
+
+Different situations usually need only one set of rules active. A scene is a **collection of rules**: applying a scene enables the rules inside it and disables all others, without deleting any rule.
+
+- **Where to find it**: the **Scenes** card at the top of the **Automation rules** page (below the page title, above the search/filter bar).
+- **New scene**: saves the currently enabled rules as a new scene — handy when you have already toggled the rules you want.
+- **Add rules to a scene**: select a scene in the dropdown, click **Edit rules**, tick the rules to include, and click **Save**.
+- **Apply scene**: select a scene and click **Apply scene** to enable its rules and disable the rest immediately.
+- **Quick switch from tray**: once you have scenes, right-click the system tray icon and pick one under **Scenes**; the active scene is marked with a check.
+- **Rename / Delete scene**: manages the scene list only; the rules themselves are untouched.
+
 ### More Useful Features
 
 - **Import from Windows startup**: scan registry `Run` entries and Startup folders, then import existing startup programs into a rule in bulk. Original startup entries are disabled on import and can be restored with one click in Settings — without renaming them or adding suffixes.
 - **Device aliases & groups**: give devices friendly names, group them by purpose, move them in bulk, and reference groups directly in rules.
 - **Windows service control**: start or stop local services by rule; when elevated rights are needed, a single system confirmation prompt authorizes all service actions of that rule together.
 - **Config backups**: rotate the latest 3 backups automatically; restore a full configuration from Settings.
+- **Action chain**: after a rule triggers, run ordered steps — wait N ms, launch a program, start/stop a service, trigger another rule, or run a command; rule-to-rule triggers nest at most 8 levels and loops are rejected.
+- **Quick log filters**: right-click any log row to filter **by this device** or **by this rule**; a filter bar appears at the top and **Clear filter** restores the full list.
+- **Tray menu**: right-click the tray icon for **Show main window / Pause·Resume monitoring / Device status / Scenes / Exit**; the menu follows the UI language and the pause state stays in sync with the main window.
 - **Themes & languages**: follow system / light / dark; switch between Simplified Chinese and English (restart the app for the language change to take effect).
 
 ### Getting Started

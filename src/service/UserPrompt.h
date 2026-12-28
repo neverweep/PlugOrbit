@@ -22,6 +22,11 @@ public:
     /// （daemon 退出时用于中止仍在等待的确认，不必等满超时）</param>
     static bool confirm(const std::wstring& title, const std::wstring& message,
                         DWORD timeoutMs = 60000, HANDLE cancelEvent = nullptr);
+
+    /// <summary>按 UI 语言设置选择中/英文案后弹出确认框（与托盘菜单同一注册表键）。</summary>
+    static bool confirmLocalized(const std::wstring& enTitle, const std::wstring& enMessage,
+                                 const std::wstring& zhTitle, const std::wstring& zhMessage,
+                                 DWORD timeoutMs = 60000, HANDLE cancelEvent = nullptr);
 };
 
 } // namespace hl

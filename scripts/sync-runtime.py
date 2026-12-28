@@ -31,7 +31,8 @@ def sha256(path: str) -> str:
 
 def should_skip(rel: str) -> bool:
     parts = rel.replace("\\", "/").lower().split("/")
-    return parts[0] in ("config", "logs") or rel.lower().endswith(".log")
+    # artifacts（开发/验收截图）不是运行时资源，以前会被一并同步进安装目录
+    return parts[0] in ("config", "logs", "artifacts") or rel.lower().endswith(".log")
 
 
 def main() -> int:

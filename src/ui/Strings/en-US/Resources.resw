@@ -266,6 +266,24 @@ Unsaved setting changes will be lost.</value>
   <data name="Keychron K2 键盘" xml:space="preserve">
     <value>Keychron K2 Keyboard</value>
   </data>
+  <data name="Log.ClearBody" xml:space="preserve">
+    <value>This will clear all historical logs. This action cannot be undone.</value>
+  </data>
+  <data name="Log.ClearCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Log.ClearConfirm" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="Log.ClearFail" xml:space="preserve">
+    <value>Failed to clear logs</value>
+  </data>
+  <data name="Log.ClearTitle" xml:space="preserve">
+    <value>Confirm clear logs</value>
+  </data>
+  <data name="Log.CopyLine" xml:space="preserve">
+    <value>Copy this log entry</value>
+  </data>
   <data name="Log.CountFmt" xml:space="preserve">
     <value>{0} entries (retained {1} days)</value>
   </data>
@@ -289,6 +307,21 @@ Unsaved setting changes will be lost.</value>
   </data>
   <data name="Log.ExportRule" xml:space="preserve">
     <value> | Rule: </value>
+  </data>
+  <data name="Log.FilterByDevice" xml:space="preserve">
+    <value>Filter by this device</value>
+  </data>
+  <data name="Log.FilterByRule" xml:space="preserve">
+    <value>Filter by this rule</value>
+  </data>
+  <data name="Log.FilterChip" xml:space="preserve">
+    <value>Filtered by: </value>
+  </data>
+  <data name="Log.FilterDevice" xml:space="preserve">
+    <value>Device: {0}</value>
+  </data>
+  <data name="Log.FilterRule" xml:space="preserve">
+    <value>Rule: {0}</value>
   </data>
   <data name="Log.Level.Debug" xml:space="preserve">
     <value>Debug</value>
@@ -423,7 +456,7 @@ Unsaved setting changes will be lost.</value>
     <value>Filter by device type</value>
   </data>
   <data name="Tip.Device.MenuAutoCreateRule" xml:space="preserve">
-    <value>Quickly generate a rule draft based on the device type</value>
+    <value>Generate a rule based on the connected count of devices of the same type (wired/wireless adapters keep link/SSID conditions)</value>
   </data>
   <data name="Tip.Device.MenuCreateRule" xml:space="preserve">
     <value>Open the rule editor with this device pre-filled as the condition</value>
@@ -456,16 +489,16 @@ Unsaved setting changes will be lost.</value>
     <value>Sort by connection state (click again to toggle ascending / descending)</value>
   </data>
   <data name="Tip.Editor.AddApp" xml:space="preserve">
-    <value>Add an app to launch / manage when the rule fires</value>
+    <value>A rule can bind multiple programs launched in list order. Multi-select for batch enable/disable/delete, drag the row handle to reorder, use the row's '...' for single actions, or click Edit selected to open the editor.</value>
   </data>
   <data name="Tip.Editor.AddCondition" xml:space="preserve">
     <value>Add a device condition; select a condition group first, or use the group row menu "Add condition in group"</value>
   </data>
   <data name="Tip.Editor.AddGroup" xml:space="preserve">
-    <value>Add a nested condition group (all / any / not); the new group is auto-selected so you can add devices into it</value>
+    <value>Add a nested condition group (a logic container, distinct from a Device group). Three ways to move existing conditions in: the row's '... -&gt; Move into group', multi-select + 'Move into group', or drag the row handle below the group row. 'Negate' = at least one child condition is false; keep one child per group.</value>
   </data>
   <data name="Tip.Editor.AddService" xml:space="preserve">
-    <value>Add a Windows service to start / stop with the device</value>
+    <value>A rule can bind multiple services executed in list order. Multi-select for batch enable/disable/delete, drag the row handle to reorder, use the row's '...' for single actions; choose Keep running on disconnect to leave the service running.</value>
   </data>
   <data name="Tip.Editor.AppAdmin" xml:space="preserve">
     <value>Launch the app elevated (may trigger UAC)</value>
@@ -510,7 +543,7 @@ Unsaved setting changes will be lost.</value>
     <value>Remove all exclusion conditions</value>
   </data>
   <data name="Tip.Editor.CountOp" xml:space="preserve">
-    <value>Compare the number of currently connected devices matching the category/name filters against the threshold</value>
+    <value>Compare the number of currently connected physical devices matching the category/name filters against the threshold (multiple interfaces or volumes of one physical device count once)</value>
   </data>
   <data name="Tip.Editor.CountValue" xml:space="preserve">
     <value>Connected-device count threshold (integer 0~64)</value>
@@ -561,7 +594,7 @@ Unsaved setting changes will be lost.</value>
     <value>Wait this many milliseconds after conditions are met before running; cancelled if conditions drop during the delay</value>
   </data>
   <data name="Tip.Editor.ExecMaxTriggers" xml:space="preserve">
-    <value>Maximum triggers per daemon session; 0 = unlimited, 1 = first trigger only</value>
+    <value>Maximum triggers during the current daemon session; 0 means unlimited, 1 means first trigger only. The counter resets when the daemon restarts.</value>
   </data>
   <data name="Tip.Editor.ExecReconnectGrace" xml:space="preserve">
     <value>Reconnect within this many milliseconds of disconnect to cancel the disconnect action; 0 runs it immediately</value>
@@ -591,7 +624,7 @@ Unsaved setting changes will be lost.</value>
     <value>Wired NIC physical link: connected = cable plugged in and link up; disconnected = cable unplugged or link down (disabled NICs are excluded)</value>
   </data>
   <data name="Tip.Editor.Logic" xml:space="preserve">
-    <value>How child conditions combine: all / any / not (not = at least one child is false)</value>
+    <value>How child conditions combine: All met = every child holds; Any met = at least one holds; Negate = at least one child does not hold (same as 'not all met', best with one child). The root logic can be changed directly after returning to the list.</value>
   </data>
   <data name="Tip.Editor.MatchKind" xml:space="preserve">
     <value>By device matches an ID or group; by property matches category plus name / label and other attributes, covering devices not yet seen</value>
@@ -648,7 +681,7 @@ Unsaved setting changes will be lost.</value>
     <value>Type part of a service name or display name to filter local services</value>
   </data>
   <data name="Tip.Editor.SpecificKind" xml:space="preserve">
-    <value>Device-type specific condition: wired link up/down, Wi-Fi connected to/disconnected from an SSID, or count of connected devices of the same category</value>
+    <value>Device-type specific condition: wired link up/down, Wi-Fi connected to/disconnected from an SSID, or count of connected physical devices of the same type (available for every device category). Choose "None" to evaluate each device's state individually</value>
   </data>
   <data name="Tip.Editor.SsidMode" xml:space="preserve">
     <value>SSID match mode: exact / contains / wildcard / regex (case-insensitive by default)</value>
@@ -690,25 +723,25 @@ Unsaved setting changes will be lost.</value>
     <value>Delete this rule (asks for confirmation, cannot be undone)</value>
   </data>
   <data name="Tip.Rule.Diagnose" xml:space="preserve">
-    <value>Show each rule's condition evaluation, runtime state and last trigger/failure reason (read-only)</value>
+    <value>Read-only view of each rule's condition evaluation, current state and last trigger/failure reason; use it to find out why a rule did not fire.</value>
   </data>
   <data name="Tip.Rule.DryRun" xml:space="preserve">
-    <value>Preview what each rule would match without launching anything</value>
+    <value>Preview which rules would match right now and which actions and delays would run, without launching or stopping anything. Useful before saving.</value>
   </data>
   <data name="Tip.Rule.Edit" xml:space="preserve">
     <value>Open the rule editor to change its conditions and actions</value>
   </data>
   <data name="Tip.Rule.FilterState" xml:space="preserve">
-    <value>Filter rules by enabled state</value>
+    <value>Filter by enabled state: All / Enabled / Disabled. Affects the list only, never changes rule switches.</value>
   </data>
   <data name="Tip.Rule.New" xml:space="preserve">
-    <value>Create an automation rule (device trigger → app / service actions)</value>
+    <value>Create an automation rule: set trigger conditions (device / network / event source) and application or service actions; the daemon runs it automatically once saved.</value>
   </data>
   <data name="Tip.Rule.RowEnable" xml:space="preserve">
     <value>Enable or disable this rule (takes effect immediately)</value>
   </data>
   <data name="Tip.Rule.Search" xml:space="preserve">
-    <value>Filter rules by name or description</value>
+    <value>Filter the list by rule name or description in real time; clear the box to show all rules.</value>
   </data>
   <data name="Tip.Rule.Test" xml:space="preserve">
     <value>Run this rule once right now (really launches apps / services)</value>
@@ -727,6 +760,9 @@ Unsaved setting changes will be lost.</value>
   </data>
   <data name="Tip.Settings.EnableLogging" xml:space="preserve">
     <value>Write device events and rule executions to the log file</value>
+  </data>
+  <data name="Tip.Settings.FilterCastDevices" xml:space="preserve">
+    <value>DLNA media centers, TV cast endpoints and similar network-discovery devices churn in and out of the event stream as the network flaps; they are not pluggable hardware, so they are hidden from the device list and events by default</value>
   </data>
   <data name="Tip.Settings.Export" xml:space="preserve">
     <value>Export the full configuration (rules, settings, device metadata) as a JSON file for later import</value>
@@ -1264,6 +1300,9 @@ Unsaved setting changes will be lost.</value>
   </data>
   <data name="启用日志记录" xml:space="preserve">
     <value>Enable logging</value>
+  </data>
+  <data name="过滤投屏与网络发现设备（DLNA / UPnP / WSD）" xml:space="preserve">
+    <value>Filter cast &amp; network-discovery devices (DLNA / UPnP / WSD)</value>
   </data>
   <data name="启用此规则" xml:space="preserve">
     <value>Enable this rule</value>
@@ -2010,6 +2049,18 @@ Unsaved setting changes will be lost.</value>
   <data name="是" xml:space="preserve">
     <value>Yes</value>
   </data>
+  <data name="隐藏分类" xml:space="preserve">
+    <value>Hidden categories</value>
+  </data>
+  <data name="勾选要隐藏的分类" xml:space="preserve">
+    <value>Select categories to hide</value>
+  </data>
+  <data name="投屏与网络发现设备（DLNA / UPnP / WSD）" xml:space="preserve">
+    <value>Cast &amp; network-discovery devices (DLNA / UPnP / WSD)</value>
+  </data>
+  <data name="Tip.Device.HiddenTypes" xml:space="preserve">
+    <value>Check categories to hide; cast and network-discovery devices are hidden by default</value>
+  </data>
   <data name="显示器" xml:space="preserve">
     <value>Display</value>
   </data>
@@ -2476,7 +2527,7 @@ Unsaved setting changes will be lost.</value>
     <value>Edit app</value>
   </data>
   <data name="编辑规则" xml:space="preserve">
-    <value>Edit rule</value>
+    <value>Edit rules</value>
   </data>
   <data name="编辑这一条" xml:space="preserve">
     <value>Edit this entry</value>
@@ -2975,5 +3026,668 @@ Unsaved setting changes will be lost.</value>
   </data>
   <data name="读取主题设置失败，使用系统默认：" xml:space="preserve">
     <value>Failed to read theme setting, using system default: </value>
+  </data>
+  <data name="例如「USB 大于等于 2」= 接入 2 台及以上 USB 设备时成立（按物理设备去重）。" xml:space="preserve">
+    <value>e.g. "USB &gt;= 2" = met when 2 or more USB devices are connected (deduplicated by physical device).</value>
+  </data>
+  <data name="提示：U盘/移动硬盘/SD 卡以卷标、盘符、容量匹配；卷实体继承物理盘分类，插入后等待挂载完成再匹配卷标。下方「接入数量」按物理设备去重统计同类台数（同一 U 盘的接口与卷只计 1 台）。" xml:space="preserve">
+    <value>Tip: Match USB flash drives / portable hard drives / SD cards by volume label, drive letter, or capacity; volume entities inherit the physical disk category, and volume labels are matched after mounting completes. "Connected count" below counts physical devices of the same type with deduplication (interfaces and volumes of one USB drive count as 1).</value>
+  </data>
+  <data name="提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入，按物理设备去重）。" xml:space="preserve">
+    <value>Tip: Match displays by model or device ID; set "Connected count of same type" below to e.g. "greater than 1" (external monitor attached, deduplicated by physical device).</value>
+  </data>
+  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则四种模式。" xml:space="preserve">
+    <value>Tip: Wired adapters support "link connected / disconnected"; wireless adapters support "connected to / disconnected from a specified or any SSID". All network types also support "connected count of same type". Name/SSID supports contains, exact, wildcard, and regex modes.</value>
+  </data>
+  <data name="提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。" xml:space="preserve">
+    <value>Tip: Available properties and specific conditions follow the selected category; every category supports "connected count of same type" (deduplicated by physical device), and volume label / SSID support contains, exact, wildcard, and regex modes (case-insensitive by default).</value>
+  </data>
+  <data name="提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数（按物理设备去重）。" xml:space="preserve">
+    <value>Tip: Match mice / keyboards / cameras / microphones by device name or device ID; "Connected count" below limits the number of connected peripherals of the same type (deduplicated by physical device).</value>
+  </data>
+  <data name="统计满足上方分类/名称/属性筛选且已接入的物理设备台数（同物理设备多接口/卷只计一次），再与阈值比较。" xml:space="preserve">
+    <value>Count connected physical devices matching the category/name/property filters above (multiple interfaces or volumes of one physical device count once), then compare with the threshold.</value>
+  </data>
+  <data name="基础设置" xml:space="preserve">
+    <value>Basic</value>
+  </data>
+  <data name="高级设置" xml:space="preserve">
+    <value>Advanced</value>
+  </data>
+  <data name="动作链: " xml:space="preserve">
+    <value>Action chain: </value>
+  </data>
+  <data name="动作链: {0}" xml:space="preserve">
+    <value>Action chain: {0}</value>
+  </data>
+  <data name="动作链" xml:space="preserve">
+    <value>Action chain</value>
+  </data>
+  <data name="场景" xml:space="preserve">
+    <value>Scene</value>
+  </data>
+  <data name="场景名称不能为空" xml:space="preserve">
+    <value>Scene name cannot be empty</value>
+  </data>
+  <data name="未选择场景" xml:space="preserve">
+    <value>No scene selected</value>
+  </data>
+  <data name="请先在下拉框中选择一个场景。" xml:space="preserve">
+    <value>Please select a scene from the list first.</value>
+  </data>
+  <data name="应用场景" xml:space="preserve">
+    <value>Apply scene</value>
+  </data>
+  <data name="应用场景失败" xml:space="preserve">
+    <value>Failed to apply scene</value>
+  </data>
+  <data name="新建场景" xml:space="preserve">
+    <value>New scene</value>
+  </data>
+  <data name="场景将保存当前已启用的规则（场景内规则启用，其余禁用）。" xml:space="preserve">
+    <value>The scene stores the currently enabled rules (rules in the scene are enabled, others disabled).</value>
+  </data>
+  <data name="重命名" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="重命名场景" xml:space="preserve">
+    <value>Rename scene</value>
+  </data>
+  <data name="删除场景" xml:space="preserve">
+    <value>Delete scene</value>
+  </data>
+  <data name="保存场景失败" xml:space="preserve">
+    <value>Failed to save scene</value>
+  </data>
+  <data name="确认删除场景" xml:space="preserve">
+    <value>Confirm delete scene</value>
+  </data>
+  <data name="确定删除场景「{0}」吗？规则本身不受影响。" xml:space="preserve">
+    <value>Delete scene "{0}"? The rules themselves are not affected.</value>
+  </data>
+  <data name="场景删除失败" xml:space="preserve">
+    <value>Failed to delete scene</value>
+  </data>
+  <data name="选择场景（互斥启用一组规则）" xml:space="preserve">
+    <value>Select a scene</value>
+  </data>
+  <data name="导出" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="导入规则" xml:space="preserve">
+    <value>Import rule</value>
+  </data>
+  <data name="导出规则失败" xml:space="preserve">
+    <value>Failed to export rule</value>
+  </data>
+  <data name="导入规则失败" xml:space="preserve">
+    <value>Failed to import rule</value>
+  </data>
+  <data name="导入规则成功" xml:space="preserve">
+    <value>Rule imported</value>
+  </data>
+  <data name="已导入规则「{0}」。" xml:space="preserve">
+    <value>Rule "{0}" imported.</value>
+  </data>
+  <data name="JSON 文件" xml:space="preserve">
+    <value>JSON file</value>
+  </data>
+  <data name="确定" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="按此设备过滤" xml:space="preserve">
+    <value>Filter by this device</value>
+  </data>
+  <data name="按此规则过滤" xml:space="preserve">
+    <value>Filter by this rule</value>
+  </data>
+  <data name="清除过滤" xml:space="preserve">
+    <value>Clear filter</value>
+  </data>
+  <data name="清空日志" xml:space="preserve">
+    <value>Clear logs</value>
+  </data>
+  <data name="清空" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="确认清空日志" xml:space="preserve">
+    <value>Confirm clear logs</value>
+  </data>
+  <data name="将清空全部历史日志，此操作不可撤销。" xml:space="preserve">
+    <value>All historical logs will be cleared. This action cannot be undone.</value>
+  </data>
+  <data name="清空日志失败" xml:space="preserve">
+    <value>Failed to clear logs</value>
+  </data>
+  <data name="复制此条日志" xml:space="preserve">
+    <value>Copy this log entry</value>
+  </data>
+  <data name="已按以下条件过滤：" xml:space="preserve">
+    <value>Filtered by: </value>
+  </data>
+  <data name="设备：{0}" xml:space="preserve">
+    <value>Device: {0}</value>
+  </data>
+  <data name="规则：{0}" xml:space="preserve">
+    <value>Rule: {0}</value>
+  </data>
+  <data name="规则「{0}」导入成功" xml:space="preserve">
+    <value>Rule "{0}" imported</value>
+  </data>
+  <data name="没有可选的场景" xml:space="preserve">
+    <value>No scenes available</value>
+  </data>
+  <data name="按规则名称或描述筛选列表" xml:space="preserve">
+    <value>Filter list by rule name or description</value>
+  </data>
+  <data name="状态筛选" xml:space="preserve">
+    <value>State filter</value>
+  </data>
+  <data name="新建场景需要先有已启用的规则" xml:space="preserve">
+    <value>Enable at least one rule before creating a scene</value>
+  </data>
+  <data name="提示：切换到场景会立即改变规则的启用状态" xml:space="preserve">
+    <value>Tip: switching scenes immediately changes rule enable states</value>
+  </data>
+  <data name="事件源" xml:space="preserve">
+    <value>Event source</value>
+  </data>
+  <data name="事件源类型" xml:space="preserve">
+    <value>Event source type</value>
+  </data>
+  <data name="事件源（进程/窗口/定时）" xml:space="preserve">
+    <value>Event source (process/window/schedule)</value>
+  </data>
+  <data name="进程" xml:space="preserve">
+    <value>Process</value>
+  </data>
+  <data name="前台窗口" xml:space="preserve">
+    <value>Foreground window</value>
+  </data>
+  <data name="定时" xml:space="preserve">
+    <value>Schedule</value>
+  </data>
+  <data name="任意进程" xml:space="preserve">
+    <value>Any process</value>
+  </data>
+  <data name="进程名或路径（如 chrome.exe）" xml:space="preserve">
+    <value>Process name or path (e.g. chrome.exe)</value>
+  </data>
+  <data name="匹配模式" xml:space="preserve">
+    <value>Match mode</value>
+  </data>
+  <data name="标题匹配模式" xml:space="preserve">
+    <value>Title match mode</value>
+  </data>
+  <data name="类名匹配模式" xml:space="preserve">
+    <value>Class match mode</value>
+  </data>
+  <data name="前台窗口标题（留空不限）" xml:space="preserve">
+    <value>Foreground window title (blank = any)</value>
+  </data>
+  <data name="窗口类名（留空不限，如 Chrome_WidgetWin_1）" xml:space="preserve">
+    <value>Window class (blank = any, e.g. Chrome_WidgetWin_1)</value>
+  </data>
+  <data name="窗口标题" xml:space="preserve">
+    <value>Window title</value>
+  </data>
+  <data name="窗口类名" xml:space="preserve">
+    <value>Window class</value>
+  </data>
+  <data name="标题" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="类名" xml:space="preserve">
+    <value>Class</value>
+  </data>
+  <data name="触发时刻（HH:MM）" xml:space="preserve">
+    <value>Trigger time (HH:MM)</value>
+  </data>
+  <data name="适用星期（至少选一天）" xml:space="preserve">
+    <value>Days of week (select at least one)</value>
+  </data>
+  <data name="周一" xml:space="preserve">
+    <value>Mon</value>
+  </data>
+  <data name="周二" xml:space="preserve">
+    <value>Tue</value>
+  </data>
+  <data name="周三" xml:space="preserve">
+    <value>Wed</value>
+  </data>
+  <data name="周四" xml:space="preserve">
+    <value>Thu</value>
+  </data>
+  <data name="周五" xml:space="preserve">
+    <value>Fri</value>
+  </data>
+  <data name="周六" xml:space="preserve">
+    <value>Sat</value>
+  </data>
+  <data name="周日" xml:space="preserve">
+    <value>Sun</value>
+  </data>
+  <data name=" 未运行" xml:space="preserve">
+    <value> not running</value>
+  </data>
+  <data name=" 运行中" xml:space="preserve">
+    <value> running</value>
+  </data>
+  <data name="未选星期" xml:space="preserve">
+    <value>No days selected</value>
+  </data>
+  <data name="请填写进程名或路径（如 chrome.exe），再保存条件。" xml:space="preserve">
+    <value>Enter a process name or path (e.g. chrome.exe) before saving the condition.</value>
+  </data>
+  <data name="前台窗口条件请至少填写「窗口标题」或「窗口类名」之一。" xml:space="preserve">
+    <value>A foreground-window condition requires at least a window title or a window class.</value>
+  </data>
+  <data name="定时条件的时间格式应为 HH:MM（如 08:00），请重新填写。" xml:space="preserve">
+    <value>Schedule time must use HH:MM format (e.g. 08:00). Please re-enter.</value>
+  </data>
+  <data name="定时条件至少选择一天。" xml:space="preserve">
+    <value>Select at least one day for a schedule condition.</value>
+  </data>
+  <data name="进程正则表达式无效：" xml:space="preserve">
+    <value>Process regex is invalid: </value>
+  </data>
+  <data name="动作链：存在命令为空的「执行命令」步骤，请补全或删除。" xml:space="preserve">
+    <value>Action chain: a "Run command" step has an empty command line. Complete or delete it.</value>
+  </data>
+  <data name="动作链：存在未选择服务的「服务控制」步骤，请补全或删除。" xml:space="preserve">
+    <value>Action chain: a "Service control" step has no service selected. Complete or delete it.</value>
+  </data>
+  <data name="动作链：存在未选择目标规则的「触发规则」步骤，请补全或删除。" xml:space="preserve">
+    <value>Action chain: a "Trigger rule" step has no target rule selected. Complete or delete it.</value>
+  </data>
+  <data name="动作链：存在未选择程序的「启动程序」步骤，请补全或删除。" xml:space="preserve">
+    <value>Action chain: a "Run app" step has no app selected. Complete or delete it.</value>
+  </data>
+  <data name="动作链：等待步骤的延迟必须在 0~600000 毫秒之间（当前 " xml:space="preserve">
+    <value>Action chain: a wait step delay must be within 0-600000 ms (currently </value>
+  </data>
+  <data name="动作链：等待步骤的延迟必须在 0~600000 毫秒之间（当前 {step.DelayMs}）。" xml:space="preserve">
+    <value>Action chain: a wait step delay must be within 0-600000 ms (currently {0}).</value>
+  </data>
+  <data name="新建步骤" xml:space="preserve">
+    <value>New step</value>
+  </data>
+  <data name="编辑步骤" xml:space="preserve">
+    <value>Edit step</value>
+  </data>
+  <data name="步骤类型" xml:space="preserve">
+    <value>Step type</value>
+  </data>
+  <data name="启用此步骤" xml:space="preserve">
+    <value>Enable this step</value>
+  </data>
+  <data name="动作" xml:space="preserve">
+    <value>Action</value>
+  </data>
+  <data name="执行前向用户询问确认" xml:space="preserve">
+    <value>Ask the user for confirmation before running</value>
+  </data>
+  <data name="要启动的程序（来自本规则已绑定的程序）" xml:space="preserve">
+    <value>App to launch (from apps bound to this rule)</value>
+  </data>
+  <data name="服务名（SCM 键名，输入即按包含过滤）" xml:space="preserve">
+    <value>Service name (SCM key; type to filter by containment)</value>
+  </data>
+  <data name="例如：Spooler" xml:space="preserve">
+    <value>e.g. Spooler</value>
+  </data>
+  <data name="例如：shutdown /s /t 60" xml:space="preserve">
+    <value>e.g. shutdown /s /t 60</value>
+  </data>
+  <data name="操作" xml:space="preserve">
+    <value>Action</value>
+  </data>
+  <data name="目标规则" xml:space="preserve">
+    <value>Target rule</value>
+  </data>
+  <data name="命令行（cmd.exe /c 执行）" xml:space="preserve">
+    <value>Command line (run via cmd.exe /c)</value>
+  </data>
+  <data name="工作目录（可留空，默认沿用程序目录）" xml:space="preserve">
+    <value>Working directory (optional; defaults to the app directory)</value>
+  </data>
+  <data name="填写步骤参数后点右上角保存" xml:space="preserve">
+    <value>Fill in the step parameters and click Save at top right</value>
+  </data>
+  <data name="尚无动作链步骤。点上方「新建步骤」添加。" xml:space="preserve">
+    <value>No action-chain steps yet. Click "New step" above to add one.</value>
+  </data>
+  <data name="规则触发后，在启动程序/服务动作之后按列表顺序依次执行这些步骤。可组合等待、启动程序、服务控制、触发其它规则（带防循环保护）、执行命令。" xml:space="preserve">
+    <value>After a rule fires, these steps run in list order after the app/service actions. You can combine wait, run app, service control, trigger another rule (with loop protection), and run command.</value>
+  </data>
+  <data name="说明：动作链在条件满足并执行本规则的程序/服务动作之后执行；等待步骤可被规则取消中断；「触发其它规则」最多嵌套 8 层并自动拦截循环引用。" xml:space="preserve">
+    <value>Note: the action chain runs after the conditions are met and this rule's app/service actions finish. Wait steps can be interrupted when the rule is cancelled. "Trigger another rule" nests up to 8 levels and blocks cyclic references automatically.</value>
+  </data>
+  <data name="等待" xml:space="preserve">
+    <value>Wait</value>
+  </data>
+  <data name="触发规则" xml:space="preserve">
+    <value>Trigger rule</value>
+  </data>
+  <data name="执行命令" xml:space="preserve">
+    <value>Run command</value>
+  </data>
+  <data name="等待时长（毫秒）" xml:space="preserve">
+    <value>Wait duration (ms)</value>
+  </data>
+  <data name="启动程序 " xml:space="preserve">
+    <value>Run app </value>
+  </data>
+  <data name="触发规则 " xml:space="preserve">
+    <value>Trigger rule </value>
+  </data>
+  <data name="执行命令 " xml:space="preserve">
+    <value>Run command </value>
+  </data>
+  <data name="等待 " xml:space="preserve">
+    <value>Wait </value>
+  </data>
+  <data name="等待 {s.DelayMs} 毫秒" xml:space="preserve">
+    <value>Wait {0} ms</value>
+  </data>
+  <data name="定时 " xml:space="preserve">
+    <value>Schedule </value>
+  </data>
+  <data name="定时 {s.ScheduleTimeText} · {dayText}" xml:space="preserve">
+    <value>Schedule {0} · {1}</value>
+  </data>
+  <data name="（未选择）" xml:space="preserve">
+    <value>(not selected)</value>
+  </data>
+  <data name="（空）" xml:space="preserve">
+    <value>(empty)</value>
+  </data>
+  <data name="请先勾选要编辑的步骤。" xml:space="preserve">
+    <value>Tick a step to edit first.</value>
+  </data>
+  <data name="请先勾选要移动的步骤。" xml:space="preserve">
+    <value>Tick a step to move first.</value>
+  </data>
+  <data name="请填写或选择服务名。" xml:space="preserve">
+    <value>Enter or select a service name.</value>
+  </data>
+  <data name="请填写要执行的命令行。" xml:space="preserve">
+    <value>Enter a command line to run.</value>
+  </data>
+  <data name="请选择要启动的程序。" xml:space="preserve">
+    <value>Select an app to launch.</value>
+  </data>
+  <data name="请选择要触发的目标规则。" xml:space="preserve">
+    <value>Select a target rule to trigger.</value>
+  </data>
+  <data name="等待时长请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>Enter a wait duration as an integer from 0 to 600000 ms.</value>
+  </data>
+  <data name="本规则尚未绑定任何程序，请先在「程序控制」页添加程序。" xml:space="preserve">
+    <value>This rule has no app bound yet. Add one on the "App control" tab first.</value>
+  </data>
+  <data name="已保存动作链步骤。" xml:space="preserve">
+    <value>Action step saved.</value>
+  </data>
+  <data name="请至少关联一个启用的程序、有效的服务动作或动作链步骤。" xml:space="preserve">
+    <value>Link at least one enabled app, valid service action, or action-chain step.</value>
+  </data>
+  <data name="撤销" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="重做" xml:space="preserve">
+    <value>Redo</value>
+  </data>
+  <data name="上移" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="下移" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="已撤销上一步修改。" xml:space="preserve">
+    <value>Undid the last change.</value>
+  </data>
+  <data name="已重做修改。" xml:space="preserve">
+    <value>Redid the change.</value>
+  </data>
+  <data name="规则导出失败" xml:space="preserve">
+    <value>Failed to export rule</value>
+  </data>
+  <data name="规则文件格式不正确" xml:space="preserve">
+    <value>Invalid rule file format</value>
+  </data>
+  <data name="删除场景失败" xml:space="preserve">
+    <value>Failed to delete scene</value>
+  </data>
+  <data name="Tip.Editor.Undo" xml:space="preserve">
+    <value>Undo the last change to conditions/apps/services/action chain (Ctrl+Z)</value>
+  </data>
+  <data name="Tip.Editor.Redo" xml:space="preserve">
+    <value>Redo an undone change (Ctrl+Y)</value>
+  </data>
+  <data name="Tip.Editor.SourceType" xml:space="preserve">
+    <value>Event source type: process (running or not) / foreground window (title or class) / schedule (daily time)</value>
+  </data>
+  <data name="Tip.Editor.SourceProcessEvent" xml:space="preserve">
+    <value>Running = met when a matching process exists; Not running = met when none exists</value>
+  </data>
+  <data name="Tip.Editor.AddActionStep" xml:space="preserve">
+    <value>Add an action-chain step. The chain runs in order after the rule's application/service actions; wait steps can be cancelled when conditions stop holding; 'Trigger rule' is limited to 8 nesting levels with cycle detection.</value>
+  </data>
+  <data name="Tip.Editor.EditActionStep" xml:space="preserve">
+    <value>Edit the selected step</value>
+  </data>
+  <data name="Tip.Editor.ActionMoveUp" xml:space="preserve">
+    <value>Move the selected step up one position (runs earlier)</value>
+  </data>
+  <data name="Tip.Editor.ActionMoveDown" xml:space="preserve">
+    <value>Move the selected step down one position (runs later)</value>
+  </data>
+  <data name="Tip.Editor.ActionKind" xml:space="preserve">
+    <value>Action step kind: wait / run app / service control / trigger rule / run command</value>
+  </data>
+  <data name="Tip.Log.Clear" xml:space="preserve">
+    <value>Clear all historical logs (asks for confirmation)</value>
+  </data>
+  <data name="Tip.Log.ClearFilter" xml:space="preserve">
+    <value>Clear the quick filter by device or rule</value>
+  </data>
+  <data name="Tip.Rule.Export" xml:space="preserve">
+    <value>Export this rule to a JSON file (importable on other machines)</value>
+  </data>
+  <data name="Tip.Rule.Import" xml:space="preserve">
+    <value>Import one rule from a JSON file. Conflicting IDs are regenerated and duplicate names get a " (2)" suffix; existing rules are never overwritten.</value>
+  </data>
+  <data name="Tip.Scene.Apply" xml:space="preserve">
+    <value>Immediately enable all rules in the selected scene and disable every other rule (rules are never deleted). After editing a scene, apply it here or from the tray menu for changes to take effect.</value>
+  </data>
+  <data name="Tip.Scene.New" xml:space="preserve">
+    <value>Save all currently enabled rules as a new scene. To pick specific rules, create a scene first and then use Edit rules.</value>
+  </data>
+  <data name="Tip.Scene.Rename" xml:space="preserve">
+    <value>Rename the selected scene without affecting its rules or their current enabled state.</value>
+  </data>
+  <data name="Tip.Scene.Delete" xml:space="preserve">
+    <value>Delete only the selected scene entry; the rules themselves and their enabled state remain unchanged. This cannot be undone.</value>
+  </data>
+  <data name="Scene.ApplyFail" xml:space="preserve">
+    <value>Failed to apply scene</value>
+  </data>
+  <data name="Scene.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Scene.Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Scene.DeleteBody" xml:space="preserve">
+    <value>Delete scene "{0}"? The rules themselves are not affected.</value>
+  </data>
+  <data name="Scene.DeleteFail" xml:space="preserve">
+    <value>Failed to delete scene</value>
+  </data>
+  <data name="Scene.DeleteTitle" xml:space="preserve">
+    <value>Confirm delete scene</value>
+  </data>
+  <data name="Scene.NameEmpty" xml:space="preserve">
+    <value>Scene name cannot be empty</value>
+  </data>
+  <data name="Scene.NewBody" xml:space="preserve">
+    <value>The scene stores the currently enabled rules (rules in the scene are enabled, all others disabled).</value>
+  </data>
+  <data name="Scene.NewTitle" xml:space="preserve">
+    <value>New scene</value>
+  </data>
+  <data name="Scene.None" xml:space="preserve">
+    <value>No scene selected</value>
+  </data>
+  <data name="Scene.NoneBody" xml:space="preserve">
+    <value>Please select a scene from the list first.</value>
+  </data>
+  <data name="Scene.RenameTitle" xml:space="preserve">
+    <value>Rename scene</value>
+  </data>
+  <data name="Scene.SaveFail" xml:space="preserve">
+    <value>Failed to save scene</value>
+  </data>
+  <data name="Rule.ExportFail" xml:space="preserve">
+    <value>Failed to export rule</value>
+  </data>
+  <data name="Rule.ImportDone" xml:space="preserve">
+    <value>Rule imported</value>
+  </data>
+  <data name="Rule.ImportDoneBody" xml:space="preserve">
+    <value>Rule "{0}" imported.</value>
+  </data>
+  <data name="Rule.ImportFail" xml:space="preserve">
+    <value>Failed to import rule</value>
+  </data>
+  <data name="Rule.JsonFile" xml:space="preserve">
+    <value>JSON file</value>
+  </data>
+  <data name="」的" xml:space="preserve">
+    <value>" </value>
+  </data>
+  <data name="未命名" xml:space="preserve">
+    <value>(unnamed)</value>
+  </data>
+  <data name="」未设置程序路径。" xml:space="preserve">
+    <value>" has no app path set.</value>
+  </data>
+  <data name="已创建：" xml:space="preserve">
+    <value>Created: </value>
+  </data>
+  <data name="已保存更改：" xml:space="preserve">
+    <value>Saved: </value>
+  </data>
+  <data name="已创建服务动作：" xml:space="preserve">
+    <value>Created service action: </value>
+  </data>
+  <data name="已保存更改服务动作：" xml:space="preserve">
+    <value>Saved service action: </value>
+  </data>
+  <data name="项。" xml:space="preserve">
+    <value> item(s).</value>
+  </data>
+  <data name="不匹配" xml:space="preserve">
+    <value>not matched</value>
+  </data>
+  <data name="查看全部" xml:space="preserve">
+    <value>View all</value>
+  </data>
+  <data name="基础信息" xml:space="preserve">
+    <value>Basic info</value>
+  </data>
+  <data name="触发条件" xml:space="preserve">
+    <value>Trigger conditions</value>
+  </data>
+  <data name="满足以下条件时执行本规则的动作；支持指定设备、按属性匹配与事件源（进程 / 前台窗口 / 定时）。" xml:space="preserve">
+    <value>Actions run when these conditions are met; supports specific devices, attribute matching and event sources (process / foreground window / scheduled time).</value>
+  </data>
+  <data name="设备条件满足后按列表顺序依次启动的程序。" xml:space="preserve">
+    <value>Programs launched in list order once the device conditions are met.</value>
+  </data>
+  <data name="随设备插入 / 拔出启停的 Windows 服务，按列表顺序依次执行。" xml:space="preserve">
+    <value>Windows services started or stopped on device connect/disconnect, executed in list order.</value>
+  </data>
+  <data name="程序" xml:space="preserve">
+    <value>Programs</value>
+  </data>
+  <data name="使用说明" xml:space="preserve">
+    <value>Instructions</value>
+  </data>
+  <data name="路径与所属规则" xml:space="preserve">
+    <value>Path &amp; rules</value>
+  </data>
+  <data name="尚未关联任何程序" xml:space="preserve">
+    <value>No programs linked yet</value>
+  </data>
+  <data name="尚未关联任何程序。在规则编辑器里为规则绑定程序后会显示在这里。" xml:space="preserve">
+    <value>No programs linked yet. Bind programs to a rule in the rule editor and they will appear here.</value>
+  </data>
+  <data name="没有符合筛选条件的规则" xml:space="preserve">
+    <value>No rules match the current filters</value>
+  </data>
+  <data name="多个场景互斥启用规则：应用后仅场景内规则启用，其余禁用。" xml:space="preserve">
+    <value>Scenes enable rule groups exclusively: applying a scene enables its rules and disables the rest.</value>
+  </data>
+  <data name="防抖过滤（毫秒）" xml:space="preserve">
+    <value>Debounce filter (ms)</value>
+  </data>
+  <data name="设备状态变化后等待该时长再确认，过滤瞬时抖动。" xml:space="preserve">
+    <value>Wait this long after a device state change before confirming, to filter transient jitter.</value>
+  </data>
+  <data name="稳定判定" xml:space="preserve">
+    <value>Stability check</value>
+  </data>
+  <data name="同一设备短时间内反复上报相同事件时丢弃重复项。" xml:space="preserve">
+    <value>Drop duplicates when the same device reports the same event repeatedly within a short time.</value>
+  </data>
+  <data name="Tip.Overview.ViewAllDevices" xml:space="preserve">
+    <value>Open the Devices page to see all devices and filters</value>
+  </data>
+  <data name="Tip.Overview.ViewAllEvents" xml:space="preserve">
+    <value>Open the Logs page to see all event records</value>
+  </data>
+  <data name="项目与运行状态" xml:space="preserve">
+    <value>Project &amp; runtime status</value>
+  </data>
+  <data name="内容" xml:space="preserve">
+    <value>Content</value>
+  </data>
+  <data name="Scene.EditTitle" xml:space="preserve">
+    <value>Edit scene rules</value>
+  </data>
+  <data name="Scene.Edit" xml:space="preserve">
+    <value>Edit rules</value>
+  </data>
+  <data name="Scene.Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Scene.RulesEmpty" xml:space="preserve">
+    <value>No rules yet. Create a rule first.</value>
+  </data>
+  <data name="Tip.Scene.Edit" xml:space="preserve">
+    <value>Tick the rules to include in the selected scene and save. This only updates the scene list; click Apply scene or switch from the tray menu to change which rules are enabled.</value>
+  </data>
+  <data name="Tip.Scene.Card" xml:space="preserve">
+    <value>A scene is a shortcut for switching rule sets: applying one enables its rules and disables all others. You can also switch scenes from the tray icon context menu.</value>
+  </data>
+  <data name="Tip.Scene.Combo" xml:space="preserve">
+    <value>Select the scene to apply or manage; the number in parentheses is how many rules it contains. Use New scene first when the list is empty.</value>
+  </data>
+  <data name="暂无规则，请先创建规则。" xml:space="preserve">
+    <value>No rules yet. Create a rule first.</value>
+  </data>
+  <data name="编辑场景规则" xml:space="preserve">
+    <value>Edit scene rules</value>
+  </data>
+  <data name="规则" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="Tip.Rule.Group" xml:space="preserve">
+    <value>Rules run application or service actions when their trigger conditions are met; scenes switch entire rule sets on or off in one click.</value>
+  </data>
+  <data name="Scene.ItemFmt" xml:space="preserve">
+    <value>{0} ({1} rules)</value>
   </data>
 </root>

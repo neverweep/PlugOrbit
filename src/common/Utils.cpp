@@ -10,6 +10,7 @@
 #include <objidl.h>
 #include <setupapi.h>
 #include <cfgmgr32.h>
+#include <fstream>
 #include <unordered_map>
 
 namespace hl {
@@ -31,6 +32,57 @@ std::string WideToUtf8(const std::wstring& s) {
     std::string out((size_t)len, '\0');
     WideCharToMultiByte(CP_UTF8, 0, s.c_str(), (int)s.size(), &out[0], len, nullptr, nullptr);
     return out;
+}
+
+// UTF-16（LE/BE）字节流 → UTF-8
+static std::string Utf16ToUtf8(const unsigned char* data, size_t bytes, bool littleEndian) {
+    // BOM 之后的字节数必须是偶数，否则末尾有半个字符，视为非法。
+    size_t units = bytes / 2;
+    std::wstring wide;
+    wide.reserve(units);
+    for (size_t i = 0; i < units; ++i) {
+        unsigned char lo = data[i * 2];
+        unsigned char hi = data[i * 2 + 1];
+        wide.push_back(littleEndian ? (wchar_t)(lo | (hi << 8)) : (wchar_t)(hi | (lo << 8)));
+    }
+    // 去掉可能存在的结尾 NUL（有些编辑器会多写一个）
+    while (!wide.empty() && wide.back() == L'\0') wide.pop_back();
+    return WideToUtf8(wide);
+}
+
+bool ReadTextFileUtf8(const std::wstring& path, std::string& outUtf8, std::wstring& err) {
+    outUtf8.clear();
+    std::ifstream ifs(utils::WideToUtf8(path), std::ios::binary);
+    if (!ifs.is_open()) { err = L"Cannot open file: " + path; return false; }
+    std::ostringstream ss;
+    ss << ifs.rdbuf();
+    std::string raw = ss.str();
+
+    // UTF-16 BOM：FF FE = 小端，FE FF = 大端
+    if (raw.size() >= 2) {
+        const unsigned char b0 = static_cast<unsigned char>(raw[0]);
+        const unsigned char b1 = static_cast<unsigned char>(raw[1]);
+        if (b0 == 0xFF && b1 == 0xFE) {
+            outUtf8 = Utf16ToUtf8(reinterpret_cast<const unsigned char*>(raw.data()) + 2,
+                                  raw.size() - 2, /*littleEndian=*/true);
+            return true;
+        }
+        if (b0 == 0xFE && b1 == 0xFF) {
+            outUtf8 = Utf16ToUtf8(reinterpret_cast<const unsigned char*>(raw.data()) + 2,
+                                  raw.size() - 2, /*littleEndian=*/false);
+            return true;
+        }
+    }
+    // UTF-8 BOM 交给 JSON 解析器跳过即可，这里原样返回；
+    // 但为了统一语义，这里直接剥掉，调用方拿到的始终是无 BOM 的 UTF-8。
+    if (raw.size() >= 3 &&
+        static_cast<unsigned char>(raw[0]) == 0xEF &&
+        static_cast<unsigned char>(raw[1]) == 0xBB &&
+        static_cast<unsigned char>(raw[2]) == 0xBF) {
+        raw.erase(0, 3);
+    }
+    outUtf8 = std::move(raw);
+    return true;
 }
 
 std::wstring ToLower(std::wstring s) {

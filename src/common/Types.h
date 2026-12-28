@@ -252,6 +252,60 @@ enum class CountCompare : int {
     LessOrEqual = 4,
 };
 
+// ---------------------------------------------------------------- 事件源条件（v3 新增）
+// 借鉴 EventGhost 的「更多事件源」：除设备插拔外，规则还可以由
+// 进程启动/退出、前台窗口变化、定时时刻触发。
+// 与「设备 Id 形态」「属性匹配形态」并列，为条件叶子的第三种形态：
+//   eventSource != None 即为事件源条件叶子（deviceId 为空，category/type 为 Unknown）。
+enum class EventSourceType : int {
+    None = 0,
+    Process = 1,   // 进程事件：指定进程名的启动 / 退出
+    Window = 2,    // 窗口事件：指定标题/类名的窗口成为前台
+    Schedule = 3,  // 定时事件：每天/星期掩码在指定时刻触发
+};
+
+enum class ProcessEventKind : int {
+    Running = 0,      // 进程正在运行（启动后满足，退出后失效；对应进程启动/退出事件）
+    NotRunning = 1,   // 进程当前未运行
+};
+
+enum class WindowEventKind : int {
+    Foreground = 0,   // 该窗口当前是前台窗口
+};
+
+// 事件源求值上下文（只读快照）：由 daemon 的 SourceMonitor 定期采集注入，
+// 单元测试可直接构造后传给 ConditionEval 做纯逻辑验证。
+struct ProcessEntry {
+    std::wstring name;     // 进程名（如 chrome.exe，小写）
+    std::wstring path;     // 完整可执行路径（小写）
+};
+
+struct WindowEntry {
+    std::wstring title;       // 窗口标题
+    std::wstring className;   // 窗口类名
+};
+
+struct SourceContext {
+    std::vector<ProcessEntry> processes;   // 当前系统进程快照
+    std::vector<WindowEntry> windows;      // 当前前台窗口（0..1 项）
+    std::time_t now = 0;                   // 求值时刻（Unix 秒；0 = 取系统当前时间）
+};
+
+// 事件源条件叶子的参数（与设备条件字段互斥；随规则持久化在 JSON: source 对象）。
+struct EventSourceCondition {
+    EventSourceType type = EventSourceType::None;
+    // Process：进程名（可含 .exe）或路径匹配；事件类型（启动 / 正在运行）
+    MatchPattern process;
+    ProcessEventKind processEvent = ProcessEventKind::Running;
+    // Window：窗口标题匹配 & 类名匹配（空 = 不限）
+    MatchPattern windowTitle;
+    MatchPattern windowClass;
+    WindowEventKind windowEvent = WindowEventKind::Foreground;
+    // Schedule：每天触发时刻（HH:MM，分钟精度）；星期掩码位 0=周一…6=周日
+    int scheduleMinute = 8 * 60;    // 默认 08:00
+    int scheduleDaysMask = 0x7F;    // 默认每天
+};
+
 // ---------------------------------------------------------------- 条件（支持嵌套）
 
 struct ConditionNode;
@@ -288,6 +342,9 @@ struct ConditionNode {
     MatchPattern ssid;                              // WifiSsid: 指定 SSID（空 pattern 时 ConnectedTo/DisconnectedFrom 回退为 Any/None）
     CountCompare countOp = CountCompare::GreaterThan;
     int countValue = 1;                             // DeviceCount: 比较阈值（0..64）
+
+    // ---- 形态三：事件源条件（v3 新增；source.type != None 即为该形态）----
+    EventSourceCondition source;
 };
 
 // ---------------------------------------------------------------- 程序
@@ -401,6 +458,40 @@ inline bool InTimeWindow(const ExecutionPolicy& p, std::time_t now) {
     return false;
 }
 
+// ---------------------------------------------------------------- 动作链（v3 新增）
+// 借鉴 EventGhost 的动作链：规则触发后按顺序执行的一串步骤，
+// 除原有的「启动程序 / 服务控制」外，还支持延迟等待、触发另一条规则、执行命令。
+enum class ActionStepKind : int {
+    Wait = 0,            // 等待指定毫秒后再执行后续步骤
+    RunApplication = 1,  // 启动指定程序（引用本例规则 applications 中的程序 Id）
+    RunService = 2,      // 启动/停止指定 Windows 服务
+    TriggerRule = 3,     // 触发另一条规则（规则间联动；带防循环深度限制）
+    RunCommand = 4,      // 执行一段命令行（经 cmd.exe /c）
+};
+
+// 动作链步骤：有序，随规则持久化（JSON: action_steps 数组）。
+struct ActionStep {
+    ActionStepKind kind = ActionStepKind::Wait;
+    bool enabled = true;
+    int delayMs = 0;                    // Wait：等待毫秒数（0..600000）
+    std::wstring targetRuleId;          // TriggerRule：目标规则 Id
+    std::wstring targetApplicationId;   // RunApplication：应用的 Id（引用 applications）
+    std::wstring targetServiceName;     // RunService：服务名
+    bool serviceStart = true;           // RunService：true=启动 / false=停止
+    std::wstring commandLine;           // RunCommand：命令行
+    std::wstring workingDirectory;      // RunCommand：工作目录（可空）
+    bool askUser = false;               // 执行前询问
+};
+
+// ---------------------------------------------------------------- 场景 / 模式（v3 新增）
+// 借鉴 EventGhost 的 EnableExclusive：场景（模式）是一组规则 Id 的集合，
+// 切换到某个场景时，被它包含的规则启用、其它规则禁用，实现「模式切换」。
+struct SceneConfig {
+    std::wstring id;
+    std::wstring name;
+    std::vector<std::wstring> ruleIds;   // 本场景启用（独占）的规则 Id 列表
+};
+
 struct RuleConfig {
     std::wstring id;
     std::wstring name;
@@ -414,6 +505,7 @@ struct RuleConfig {
     DisconnectPolicy disconnect;      // 已废弃（v4 起程序级断开策略）：仅载入旧配置时迁移到各程序
     std::vector<ServiceActionConfig> services;   // 规则对 Windows 服务的动作（v3 新增，可空）
     ExecutionPolicy execution;        // 规则级执行策略（v5 新增；旧配置缺省全 0 = 不限制）
+    std::vector<ActionStep> actionSteps;   // 动作链（v3 新增；旧配置缺省为空 = 仅原有程序/服务动作）
 };
 
 // ---------------------------------------------------------------- 进程归属
@@ -448,15 +540,25 @@ struct Settings {
     int networkDebounceMs = 1000;     // 网络/SSID 状态防抖（SSID 变化需连续两次轮询一致）
     int stateStableCount = 2;
     int duplicateSuppressMs = 2000;
+    // 过滤投屏/网络发现设备（DLNA 媒体中心、电视投屏端点等 UPnP/WSD 软件设备）。
+    // 这类设备随局域网/网络适配器状态成批进出事件流（网络一抖就刷屏），
+    // 且用户无法对其配置启动规则，默认过滤（新功能 1.1.0，可关）。
+    bool filterCastDevices = true;
+    // 设备页「隐藏分类」多选：要隐藏的设备类型名集合（DeviceType 枚举名，
+    // 如 "Bluetooth"/"Display"/"Microphone"）。仅 UI 层消费（daemon 持久化但不解释）。
+    // 空集 = 不隐藏任何类型；投屏/网络发现设备的隐藏由 filterCastDevices 单独控制。
+    std::vector<std::string> hiddenDeviceTypes;
 };
 
 struct Config {
     // v2：规则新增 exclusions（排除条件组）、条件支持类别/属性匹配、设备带属性快照。
-    // v1 配置可无损读取（旧条件退化为按设备 ID 匹配，exclusions 为空组）。
-    int version = 2;
+    // v3：规则新增事件源条件（进程/窗口/定时）、动作链（action_steps）、场景（scenes）。
+    // v1/v2 配置可无损读取（旧字段按默认值解析）。
+    int version = 3;
     Settings settings;
     std::vector<RuleConfig> rules;
     std::vector<DeviceMeta> deviceMetas;   // 别名/分组；旧配置缺失即为空
+    std::vector<SceneConfig> scenes;       // 场景/模式（v3 新增）；旧配置缺失即为空
 };
 
 /// <summary>配置导入预览：只读对比导入文件与当前配置的差异，供用户确认后再覆盖。</summary>
@@ -594,6 +696,7 @@ struct RulePlan {
     int delayMs = 0;                  // 取所有程序 startupDelayMs 的最大值
     std::vector<ActionPlan> actions;
     std::vector<std::wstring> serviceSummary;  // 服务动作摘要（每行一条，人可读）
+    std::vector<std::wstring> actionStepSummary;  // 动作链摘要（v3：每个启用步骤一行，人可读）
     std::wstring disconnectSummary;   // 条件失效时的处置摘要
     std::wstring executionSummary;    // 规则执行策略摘要（试运行只读展示）
 };
@@ -606,6 +709,8 @@ struct DryRunContext {
     std::unordered_map<std::wstring, uint32_t> running;
     // 由 Launcher 管理的进程（用于 SingleInstance 判定）。
     std::vector<OwnedProcess> owned;
+    // 事件源上下文（v3：进程/窗口/定时条件求值用）；缺省为空 → 事件源条件视为未满足。
+    SourceContext source;
 };
 
 // ---------------------------------------------------------------- 日志/启动项

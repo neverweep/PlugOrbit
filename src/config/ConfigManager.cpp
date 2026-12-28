@@ -26,7 +26,9 @@ int SanitizeRegexPatterns(ConditionGroup& g) {
             fixed += SanitizeRegexPatterns(node.group);
             continue;
         }
-        for (MatchPattern* p : { &node.name, &node.property }) {
+        // 事件源条件的匹配模式（进程名 / 窗口标题 / 窗口类名）同样需要正则校验。
+        for (MatchPattern* p : { &node.name, &node.property, &node.ssid,
+                                 &node.source.process, &node.source.windowTitle, &node.source.windowClass }) {
             const std::wstring err = matcher::Validate(*p);
             if (!err.empty()) {
                 HL_LOG(1, EventType::Warning, L"", L"", L"Config migration",
@@ -55,7 +57,38 @@ int MigrateConfig(Config& cfg) {
                    ? L" (fixed " + std::to_wstring(fixed) + L" invalid regex pattern(s))" : L""));
         cfg.version = 2;
     }
+    if (cfg.version < 3) {
+        // v2 → v3：事件源条件 / 动作链 / 场景均为新增字段，旧配置按默认值解析即可；
+        // 这里只对事件源与设备条件的正则做一次兜底校验（旧配置没有事件源，通常无修正）。
+        for (auto& r : cfg.rules) {
+            fixed += SanitizeRegexPatterns(r.conditions);
+            fixed += SanitizeRegexPatterns(r.exclusions);
+        }
+        HL_LOG(2, EventType::Info, L"", L"", L"Config migration", L"v2 -> v3 done");
+        cfg.version = 3;
+    }
     return fixed;
+}
+
+// 无法解析的配置文件另存副本，保留用户原始内容。
+// 返回副本路径；复制失败时返回空串（不阻断主流程）。
+std::wstring PreserveUnparsableConfig(const std::wstring& path) {
+    try {
+        // 时间戳后缀：同一份坏配置反复触发时不会互相覆盖，
+        // 也不会与既有的 .bak 轮转文件混淆。
+        SYSTEMTIME st{};
+        GetLocalTime(&st);
+        wchar_t stamp[32];
+        swprintf(stamp, 32, L"%04d%02d%02d-%02d%02d%02d",
+                 st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+        const std::wstring dest = path + L".corrupt-" + stamp;
+        std::error_code ec;
+        fs::copy_file(path, dest, fs::copy_options::overwrite_existing, ec);
+        if (ec) return {};
+        return dest;
+    } catch (...) {
+        return {};
+    }
 }
 
 // 读取并解析一份配置文件，执行与 load() 相同的版本迁移。
@@ -63,11 +96,12 @@ int MigrateConfig(Config& cfg) {
 bool ReadConfigFile(const std::wstring& path, Config& out, std::wstring& err,
                     int* migrationFixed = nullptr) {
     if (migrationFixed) *migrationFixed = 0;
-    std::ifstream ifs(utils::WideToUtf8(path), std::ios::binary);
-    if (!ifs.is_open()) { err = L"Cannot open config file"; return false; }
-    std::ostringstream ss;
-    ss << ifs.rdbuf();
-    if (!ConfigManager::deserialize(ss.str(), out, err)) {
+    // 用 ReadTextFileUtf8 而不是直接读字节流：用户手工编辑的配置文件可能带 BOM
+    // 或存成 UTF-16，这些都会让 JSON 解析失败，而解析失败的后果是
+    // 「全部规则与设置被重置为默认值」—— 用户只是换了个编辑器就丢掉配置。
+    std::string text;
+    if (!utils::ReadTextFileUtf8(path, text, err)) return false;
+    if (!ConfigManager::deserialize(text, out, err)) {
         err = L"Config validation failed: " + err;
         return false;
     }
@@ -107,7 +141,7 @@ int ConfigManager::ApplyMigrations(Config& cfg) {
     return MigrateConfig(cfg);
 }
 
-static const int kCurrentVersion = 2;
+static const int kCurrentVersion = 3;
 
 ConfigManager& ConfigManager::instance() {
     static ConfigManager inst;
@@ -161,8 +195,16 @@ bool ConfigManager::load(std::wstring& err) {
     // 读取 + 反序列化 + 版本迁移（v1 -> v2 等）统一走 ReadConfigFile，
     // 与 importFrom / previewFile / validateFile 保持单一解析语义。
     if (!ReadConfigFile(target, parsed, err)) {
+        // 解析失败绝不能「静默重置」：默认配置会被写回 rules.json，
+        // 用户手工编辑出来的规则就这样被彻底覆盖，且当时毫无提示。
+        // 这里先把无法解析的原文件另存一份（带时间戳，保留用户原始内容），
+        // 再退回默认配置运行；损坏副本路径随错误信息一起报出来，便于找回。
+        const std::wstring kept = PreserveUnparsableConfig(target);
         resetToDefault();
         err = L"Invalid config file: " + err;
+        if (!kept.empty()) err += L" (original preserved as: " + kept + L")";
+        HL_LOG(0, EventType::Error, L"", L"", L"Config load failed",
+               err);
         return false;
     }
     {
@@ -415,6 +457,23 @@ bool ConfigManager::mutateDeviceMetas(const std::function<bool(std::vector<Devic
     notifyChanged();
     return true;
 }
+
+bool ConfigManager::mutateScenes(const std::function<bool(std::vector<SceneConfig>&)>& fn,
+                                 std::wstring& err) {
+    std::vector<SceneConfig> backup;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        backup = config_.scenes;
+        if (!fn(config_.scenes)) return false;
+    }
+    if (!save(err)) {
+        std::lock_guard<std::mutex> lk(mu_);
+        config_.scenes = std::move(backup);
+        return false;
+    }
+    notifyChanged();
+    return true;
+}
 // ------------------------------------------------------------------ 序列化
 // 字段映射统一由 modeljson 提供（ConfigManager 与 daemon IPC 数据面共用，
 // 保证配置文件 JSON 与 IPC JSON 永不漂移）。
@@ -429,6 +488,10 @@ bool ConfigManager::serialize(const Config& cfg, std::string& outJson) {
     Json metas = Json::array();
     for (const auto& m : cfg.deviceMetas) metas.push_back(modeljson::deviceMetaToJson(m));
     root["device_meta"] = metas;
+    // v3：场景（模式）列表；旧配置缺失时为空数组，不影响 v2 兼容
+    Json scenes = Json::array();
+    for (const auto& s : cfg.scenes) scenes.push_back(modeljson::sceneToJson(s));
+    root["scenes"] = scenes;
     outJson = root.dump(2);
     return true;
 }
@@ -496,6 +559,27 @@ bool ConfigManager::deserialize(const std::string& jsonText, Config& out, std::w
                 [&](const DeviceMeta& x) { return x.deviceId == m.deviceId; });
             if (it != cfg.deviceMetas.end()) *it = m;
             else cfg.deviceMetas.push_back(m);
+        }
+    }
+
+    // 场景（v3）：旧配置缺失该字段 → 空列表，向前兼容。
+    const Json& scenes = root["scenes"];
+    if (!scenes.isNull() && !scenes.isArray()) { err = L"scenes must be an array"; return false; }
+    if (scenes.isArray()) {
+        for (size_t i = 0; i < scenes.size(); ++i) {
+            SceneConfig s;
+            std::wstring serr;
+            if (!modeljson::sceneFromJson(scenes[i], s, serr)) {
+                err = L"Scene #" + std::to_wstring(i) + L": " + serr;
+                return false;
+            }
+            if (s.id.empty()) s.id = L"scene_" + std::to_wstring(i);
+            if (s.name.empty()) s.name = s.id;
+            // 同一场景 Id 去重：后者覆盖前者（与 device_meta 一致）
+            auto it = std::find_if(cfg.scenes.begin(), cfg.scenes.end(),
+                [&](const SceneConfig& x) { return x.id == s.id; });
+            if (it != cfg.scenes.end()) *it = s;
+            else cfg.scenes.push_back(s);
         }
     }
 

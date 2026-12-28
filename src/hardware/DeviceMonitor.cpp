@@ -41,6 +41,8 @@ bool DeviceMonitor::initialize(HWND hwnd, const Settings& settings, DeviceEventC
     pnpNotify_ = pnp_->registerNotification(hwnd);
     btNotify_ = bluetooth_->registerNotification(hwnd);
     storageNotify_ = storage_->registerNotification(hwnd);
+    // 投屏/网络发现设备过滤开关随设置注入（默认开，见 Settings.filterCastDevices）
+    pnp_->setFilterCastDevices(settings_.filterCastDevices);
 
     usb_->setCallback([this](const DeviceEvent& e) { emit(e); });
     pnp_->setCallback([this](const DeviceEvent& e) { emit(e); });
@@ -51,6 +53,11 @@ bool DeviceMonitor::initialize(HWND hwnd, const Settings& settings, DeviceEventC
 
     initialized_.store(true);
     return true;
+}
+
+void DeviceMonitor::applySettings(const Settings& settings) {
+    settings_ = settings;
+    pnp_->setFilterCastDevices(settings_.filterCastDevices);
 }
 
 void DeviceMonitor::shutdown() {

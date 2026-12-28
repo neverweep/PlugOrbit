@@ -1,3 +1,4 @@
+using PlugOrbit.Helpers;
 using PlugOrbit.Models;
 using PlugOrbit.Services;
 using Microsoft.UI.Xaml;
@@ -196,8 +197,18 @@ public sealed partial class SettingsPage : Page
         a.DisplayDebounceMs == b.DisplayDebounceMs &&
         a.PnpDebounceMs == b.PnpDebounceMs &&
         a.StateStableCount == b.StateStableCount &&
-        a.DuplicateSuppressMs == b.DuplicateSuppressMs;
+        a.DuplicateSuppressMs == b.DuplicateSuppressMs &&
+        a.FilterCastDevices == b.FilterCastDevices &&
+        a.HiddenDeviceTypes.Count == b.HiddenDeviceTypes.Count &&
+        a.HiddenDeviceTypes.OrderBy(x => x, StringComparer.Ordinal)
+            .SequenceEqual(b.HiddenDeviceTypes.OrderBy(x => x, StringComparer.Ordinal), StringComparer.Ordinal);
 
+    // 注意：Clone 必须带上设备页管理的字段（隐藏分类 / 投屏过滤开关）。
+    //
+    // 设置页保存时走的是「读全量设置 → 改几个字段 → 整包写回」，
+    // 而 SettingsToJson 每次都会把 hidden_device_types 一并写出。
+    // 若 Clone 漏掉这些字段，草稿里的 HiddenDeviceTypes 就是空列表，
+    // 用户在设置页随手点一次「保存设置」，设备页精心勾选的隐藏分类就被清空。
     private static Settings Clone(Settings s) => new()
     {
         StartWithWindows = s.StartWithWindows,
@@ -215,6 +226,8 @@ public sealed partial class SettingsPage : Page
         PnpDebounceMs = s.PnpDebounceMs,
         StateStableCount = s.StateStableCount,
         DuplicateSuppressMs = s.DuplicateSuppressMs,
+        FilterCastDevices = s.FilterCastDevices,
+        HiddenDeviceTypes = new List<string>(s.HiddenDeviceTypes),
     };
 
     // ---------------------------------------------------------------- 保存 / 放弃 / 主题预览
@@ -367,7 +380,7 @@ public sealed partial class SettingsPage : Page
                     CloseButtonText = L10n.Translate("取消"),
                     DefaultButton = ContentDialogButton.Primary,
                 };
-                if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+                if (await confirm.ShowDialogAsync() != ContentDialogResult.Primary)
                 {
                     _syncing = true; tgl.IsOn = false; _syncing = false;
                     return;
@@ -404,7 +417,7 @@ public sealed partial class SettingsPage : Page
                         CloseButtonText = L10n.Translate("取消"),
                         DefaultButton = ContentDialogButton.Primary,
                     };
-                    if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+                    if (await confirm.ShowDialogAsync() == ContentDialogResult.Primary)
                     {
                         Elevation.RestartUnelevated();
                         Environment.Exit(0);
@@ -534,7 +547,7 @@ public sealed partial class SettingsPage : Page
                 CloseButtonText = L10n.Translate("取消"),
                 DefaultButton = ContentDialogButton.Close,
             };
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            if (await dialog.ShowDialogAsync() != ContentDialogResult.Primary)
             {
                 TxtStatus.Text = L10n.Translate("已取消导入，配置未改动");
                 return;
@@ -581,7 +594,7 @@ public sealed partial class SettingsPage : Page
             CloseButtonText = L10n.Translate("取消"),
             DefaultButton = ContentDialogButton.Close,
         };
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await dialog.ShowDialogAsync() == ContentDialogResult.Primary)
         {
             _draft = new Settings();
             SyncControls();

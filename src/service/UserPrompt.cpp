@@ -24,7 +24,34 @@ std::wstring sanitize(const std::wstring& s) {
     return out;
 }
 
+/// <summary>与 UI L10n.SelectedLanguage / 托盘菜单共用的语言判定。</summary>
+bool promptChinese() {
+    wchar_t buf[32]{};
+    DWORD n = GetEnvironmentVariableW(L"HL_TRAY_LANG", buf, 32);
+    std::wstring sel;
+    if (n > 0 && n < 32) {
+        sel = buf;
+    } else {
+        wchar_t reg[32]{};
+        DWORD size = sizeof(reg);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"SOFTWARE\\PlugOrbit\\UI", L"Language",
+                         RRF_RT_REG_SZ, nullptr, reg, &size) == ERROR_SUCCESS) {
+            sel = reg;
+        }
+    }
+    if (sel == L"zh-CN") return true;
+    if (sel == L"en-US") return false;
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
+}
+
 } // namespace
+
+bool UserPrompt::confirmLocalized(const std::wstring& enTitle, const std::wstring& enMessage,
+                                  const std::wstring& zhTitle, const std::wstring& zhMessage,
+                                  DWORD timeoutMs, HANDLE cancelEvent) {
+    return promptChinese() ? confirm(zhTitle, zhMessage, timeoutMs, cancelEvent)
+                           : confirm(enTitle, enMessage, timeoutMs, cancelEvent);
+}
 
 bool UserPrompt::confirm(const std::wstring& title, const std::wstring& message,
                          DWORD timeoutMs, HANDLE cancelEvent) {

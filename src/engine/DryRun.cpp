@@ -92,6 +92,36 @@ ActionPlan PlanApplication(const ApplicationConfig& app, const DryRunContext& ct
     return plan;
 }
 
+// ---------------------------------------------------------------- 动作链摘要（v3）
+// 每个启用的步骤输出一行，顺序与执行顺序一致；试运行只读展示，不执行。
+std::wstring ActionStepLine(const ActionStep& s, const RuleConfig& rule) {
+    std::wstring verb;
+    switch (s.kind) {
+    case ActionStepKind::Wait:
+        return L"Wait " + std::to_wstring(std::max(0, s.delayMs)) + L" ms";
+    case ActionStepKind::RunApplication: {
+        std::wstring label = s.targetApplicationId;
+        for (const auto& a : rule.applications) {
+            if (a.id == s.targetApplicationId) {
+                label = a.name.empty() ? a.path : a.name;
+                if (!a.path.empty()) label += L" (" + a.path + L")";
+                break;
+            }
+        }
+        return L"Run application " + label;
+    }
+    case ActionStepKind::RunService:
+        return std::wstring(s.serviceStart ? L"Start service " : L"Stop service ") +
+               (s.targetServiceName.empty() ? L"<not set>" : s.targetServiceName);
+    case ActionStepKind::TriggerRule:
+        return L"Trigger rule " + (s.targetRuleId.empty() ? L"<not set>" : s.targetRuleId);
+    case ActionStepKind::RunCommand:
+        return L"Run command: " + (s.commandLine.empty() ? L"<empty>" : s.commandLine) +
+               (s.workingDirectory.empty() ? L"" : L" (in " + s.workingDirectory + L")");
+    }
+    return L"Unknown step";
+}
+
 // 规则级执行策略摘要（试运行只读展示，含当前时间窗是否放行）
 std::wstring ExecutionSummaryText(const ExecutionPolicy& ex, std::time_t now) {
     std::wstring out;
@@ -132,11 +162,12 @@ RulePlan PlanRule(const RuleConfig& rule, const DryRunContext& ctx,
     plan.executionSummary = ExecutionSummaryText(rule.execution, Clock::to_time_t(Clock::now()));
     plan.delayMs = std::max(0, rule.execution.triggerDelayMs);
 
-    // 设备快照版求值：属性匹配叶子（类别/名称/卷标/SSID 等）与旧设备 Id 叶子共用
-    plan.conditions = EvaluateConditionGroupDetailed(rule.conditions, ctx.devices, metas);
+    // 设备快照版求值：属性匹配叶子（类别/名称/卷标/SSID 等）与旧设备 Id 叶子共用；
+    // 事件源上下文（进程/窗口/定时）随 ctx.source 注入：试运行与规则引擎共用同一求值器。
+    plan.conditions = EvaluateConditionGroupDetailed(rule.conditions, ctx.devices, metas, ctx.source);
     // 排除条件单独求值展示；最终 matched = include 满足且 exclude 不命中
     // 排除组全被禁用时求值返回 met=false，不会误否决
-    const auto exclusionEval = EvaluateConditionGroupDetailed(rule.exclusions, ctx.devices, metas);
+    const auto exclusionEval = EvaluateConditionGroupDetailed(rule.exclusions, ctx.devices, metas, ctx.source);
     const bool excludeHit = exclusionEval.met;
     plan.exclusions = exclusionEval;
     plan.matched = plan.conditions.met && !excludeHit;
@@ -161,6 +192,11 @@ RulePlan PlanRule(const RuleConfig& rule, const DryRunContext& ctx,
         std::wstring label = s.displayName.empty() ? s.name : s.displayName + L"(" + s.name + L")";
         plan.serviceSummary.push_back(label + L": connect " + actionText(s.connectAction)
                                       + L"; disconnect " + actionText(s.disconnectAction));
+    }
+    // 动作链摘要：每个启用步骤一行，按执行顺序
+    for (const auto& s : rule.actionSteps) {
+        if (!s.enabled) continue;
+        plan.actionStepSummary.push_back(ActionStepLine(s, rule));
     }
     return plan;
 }

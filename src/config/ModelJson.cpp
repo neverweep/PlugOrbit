@@ -122,6 +122,126 @@ static DisconnectAction stringToDisconnectAction(const std::string& s) {
     return DisconnectAction::KeepRunning;
 }
 
+// ---- v3 新增枚举映射：事件源 / 动作步骤 ----
+static std::string eventSourceToString(EventSourceType t) {
+    switch (t) {
+    case EventSourceType::Process: return "process";
+    case EventSourceType::Window: return "window";
+    case EventSourceType::Schedule: return "schedule";
+    case EventSourceType::None: break;
+    }
+    return "none";
+}
+static EventSourceType stringToEventSource(const std::string& s) {
+    std::string u = s;
+    std::transform(u.begin(), u.end(), u.begin(), [](char c) { return (char)tolower(c); });
+    if (u == "process") return EventSourceType::Process;
+    if (u == "window") return EventSourceType::Window;
+    if (u == "schedule") return EventSourceType::Schedule;
+    return EventSourceType::None;
+}
+static std::string processEventToString(ProcessEventKind k) {
+    return k == ProcessEventKind::NotRunning ? "not_running" : "running";
+}
+static ProcessEventKind stringToProcessEvent(const std::string& s) {
+    return utils::Utf8ToWide(s) == L"not_running" ? ProcessEventKind::NotRunning : ProcessEventKind::Running;
+}
+static std::string windowEventToString(WindowEventKind k) {
+    (void)k;
+    return "foreground";
+}
+static WindowEventKind stringToWindowEvent(const std::string&) {
+    return WindowEventKind::Foreground;
+}
+static std::string actionStepToString(ActionStepKind k) {
+    switch (k) {
+    case ActionStepKind::Wait: return "wait";
+    case ActionStepKind::RunApplication: return "run_application";
+    case ActionStepKind::RunService: return "run_service";
+    case ActionStepKind::TriggerRule: return "trigger_rule";
+    case ActionStepKind::RunCommand: return "run_command";
+    }
+    return "wait";
+}
+static ActionStepKind stringToActionStep(const std::string& s) {
+    std::string u = s;
+    std::transform(u.begin(), u.end(), u.begin(), [](char c) { return (char)tolower(c); });
+    if (u == "run_application") return ActionStepKind::RunApplication;
+    if (u == "run_service") return ActionStepKind::RunService;
+    if (u == "trigger_rule") return ActionStepKind::TriggerRule;
+    if (u == "run_command") return ActionStepKind::RunCommand;
+    return ActionStepKind::Wait;
+}
+
+// 事件源条件 -> JSON。空/默认参数按类型省略，保持 JSON 精简且向前兼容。
+static Json eventSourceToJson(const EventSourceCondition& src) {
+    Json j = Json::object();
+    j["type"] = eventSourceToString(src.type);
+    switch (src.type) {
+    case EventSourceType::Process: {
+        Json p = Json::object();
+        p["mode"] = matchModeToString(src.process.mode);
+        p["pattern"] = utils::WideToUtf8(src.process.pattern);
+        j["process"] = p;
+        j["process_event"] = processEventToString(src.processEvent);
+        break;
+    }
+    case EventSourceType::Window: {
+        if (!src.windowTitle.pattern.empty()) {
+            Json t = Json::object();
+            t["mode"] = matchModeToString(src.windowTitle.mode);
+            t["pattern"] = utils::WideToUtf8(src.windowTitle.pattern);
+            j["window_title"] = t;
+        }
+        if (!src.windowClass.pattern.empty()) {
+            Json c = Json::object();
+            c["mode"] = matchModeToString(src.windowClass.mode);
+            c["pattern"] = utils::WideToUtf8(src.windowClass.pattern);
+            j["window_class"] = c;
+        }
+        j["window_event"] = windowEventToString(src.windowEvent);
+        break;
+    }
+    case EventSourceType::Schedule: {
+        j["schedule_minute"] = src.scheduleMinute;
+        j["schedule_days_mask"] = src.scheduleDaysMask;
+        break;
+    }
+    default:
+        break;
+    }
+    return j;
+}
+
+static void jsonToEventSource(const Json& j, EventSourceCondition& src) {
+    if (!j.isObject()) return;
+    src.type = stringToEventSource(j["type"].asString("none"));
+    if (src.type == EventSourceType::Process) {
+        if (j.contains("process") && j["process"].isObject()) {
+            const Json& p = j["process"];
+            src.process.mode = stringToMatchMode(p["mode"].asString("contains"));
+            src.process.pattern = utils::Utf8ToWide(p["pattern"].asString());
+        }
+        src.processEvent = stringToProcessEvent(j["process_event"].asString("running"));
+    } else if (src.type == EventSourceType::Window) {
+        if (j.contains("window_title") && j["window_title"].isObject()) {
+            const Json& t = j["window_title"];
+            src.windowTitle.mode = stringToMatchMode(t["mode"].asString("contains"));
+            src.windowTitle.pattern = utils::Utf8ToWide(t["pattern"].asString());
+        }
+        if (j.contains("window_class") && j["window_class"].isObject()) {
+            const Json& c = j["window_class"];
+            src.windowClass.mode = stringToMatchMode(c["mode"].asString("contains"));
+            src.windowClass.pattern = utils::Utf8ToWide(c["pattern"].asString());
+        }
+        src.windowEvent = stringToWindowEvent(j["window_event"].asString("foreground"));
+    } else if (src.type == EventSourceType::Schedule) {
+        const int m = j["schedule_minute"].asInt(8 * 60);
+        src.scheduleMinute = (m >= 0 && m < 24 * 60) ? m : 8 * 60;
+        src.scheduleDaysMask = j["schedule_days_mask"].asInt(0x7F) & 0x7F;
+    }
+}
+
 // DeviceType / DeviceState / EventType / RuleStatus 走整数编码
 // （0 = Unknown/Info/Disabled，与 Types.h 枚举默认值一致）。
 
@@ -143,6 +263,9 @@ static Json conditionGroupToJson(const ConditionGroup& g) {
         n["enabled"] = node.enabled;
         if (node.isGroup) {
             n["group"] = conditionGroupToJson(node.group);
+        } else if (node.source.type != EventSourceType::None) {
+            // 形态三：事件源条件（进程 / 窗口 / 定时）。不写 state / category / device。
+            n["source"] = eventSourceToJson(node.source);
         } else {
             n["state"] = conditionStateToString(node.state);
             if (!node.deviceId.empty()) {
@@ -216,6 +339,10 @@ static bool jsonToConditionGroup(const Json& j, ConditionGroup& g, std::wstring&
                 err = localErr;
                 return false;
             }
+        } else if (item.contains("source") && item["source"].isObject()) {
+            // 形态三：事件源条件（进程/窗口/定时）；与设备形态互斥，不校验 device/category
+            node.isGroup = false;
+            jsonToEventSource(item["source"], node.source);
         } else {
             node.isGroup = false;
             node.state = stringToConditionState(item["state"].asString("connected"));
@@ -345,6 +472,24 @@ Json ruleToJson(const RuleConfig& r) {
     ex["time_window_days"] = r.execution.daysMask;
     rj["execution"] = ex;
 
+    // v3：动作链步骤（旧配置缺省为空数组 = 仅原有程序/服务动作）
+    Json steps = Json::array();
+    for (const auto& step : r.actionSteps) {
+        Json sj = Json::object();
+        sj["kind"] = actionStepToString(step.kind);
+        sj["enabled"] = step.enabled;
+        sj["delay_ms"] = step.delayMs;
+        sj["target_rule_id"] = utils::WideToUtf8(step.targetRuleId);
+        sj["target_application_id"] = utils::WideToUtf8(step.targetApplicationId);
+        sj["target_service_name"] = utils::WideToUtf8(step.targetServiceName);
+        sj["service_start"] = step.serviceStart;
+        sj["command_line"] = utils::WideToUtf8(step.commandLine);
+        sj["working_directory"] = utils::WideToUtf8(step.workingDirectory);
+        sj["ask_user"] = step.askUser;
+        steps.push_back(sj);
+    }
+    rj["action_steps"] = steps;
+
     // v4：停止策略已下沉到每个程序（applications[].disconnect），规则级不再写出
     return rj;
 }
@@ -455,6 +600,26 @@ bool ruleFromJson(const Json& rj, RuleConfig& r, std::wstring& err) {
         }
     }
 
+    // v3：动作链步骤（旧配置缺失 → 空列表，完全兼容）
+    const Json& steps = rj["action_steps"];
+    if (steps.isArray()) {
+        for (size_t k = 0; k < steps.size(); ++k) {
+            const Json& sj = steps[k];
+            ActionStep step;
+            step.kind = stringToActionStep(sj["kind"].asString("wait"));
+            step.enabled = sj["enabled"].asBool(true);
+            step.delayMs = std::max(0, std::min(600000, sj["delay_ms"].asInt(0)));
+            step.targetRuleId = utils::Utf8ToWide(sj["target_rule_id"].asString());
+            step.targetApplicationId = utils::Utf8ToWide(sj["target_application_id"].asString());
+            step.targetServiceName = utils::Utf8ToWide(sj["target_service_name"].asString());
+            step.serviceStart = sj["service_start"].asBool(true);
+            step.commandLine = utils::Utf8ToWide(sj["command_line"].asString());
+            step.workingDirectory = utils::Utf8ToWide(sj["working_directory"].asString());
+            step.askUser = sj["ask_user"].asBool(false);
+            r.actionSteps.push_back(step);
+        }
+    }
+
     // 规则级 disconnect 已在 applications 之前解析（供旧配置迁移继承）
     return true;
 }
@@ -479,30 +644,80 @@ Json settingsToJson(const Settings& s) {
     settings["network_debounce_ms"] = s.networkDebounceMs;
     settings["state_stable_count"] = s.stateStableCount;
     settings["duplicate_suppress_ms"] = s.duplicateSuppressMs;
+    settings["filter_cast_devices"] = s.filterCastDevices;
+    // hidden_device_types：字符串数组；空数组也写出，保证 UI 删除全部分类后能落盘清空。
+    Json arr = Json::array();
+    for (size_t i = 0; i < s.hiddenDeviceTypes.size(); ++i)
+        arr[static_cast<size_t>(i)] = Json(s.hiddenDeviceTypes[i]);
+    settings["hidden_device_types"] = arr;
     return settings;
 }
 
 void settingsFromJson(const Json& s, Settings& cfg) {
     if (!s.isObject()) return;
-    cfg.startWithWindows = s["start_with_windows"].asBool(false);
-    cfg.minimizeToTrayOnStart = s["minimize_to_tray"].asBool(true);
-    cfg.minimizeToTrayOnClose = s["close_to_tray"].asBool(true);
-    cfg.theme = utils::Utf8ToWide(s["theme"].asString("system"));
-    cfg.enableLogging = s["enable_logging"].asBool(true);
-    cfg.logLevel = s["log_level"].asInt(2);
-    cfg.logRetentionDays = s["log_retention_days"].asInt(30);
-    // 缺省时保留 cfg 现有值（settings.update 增量覆盖时不被默认值冲掉）。
+
+    // 增量覆盖语义：键缺失 = 保留 cfg 现值；键存在 = 用 JSON 里的值覆盖。
+    //
+    // 为什么必须逐键判断存在性，而不是直接 asInt(默认值)：
+    //   1) settings.update 的契约是「客户端只发部分字段时，其余设置保持原值」。
+    //      原实现对多数字段无条件写入硬编码默认值，客户端少发一个字段，
+    //      该字段就被悄悄改回默认值 —— 契约与实现不符。
+    //   2) 默认值有且只有一处来源：Settings 结构体字段初始值。
+    //      原实现里残留着 enable_logging=true / log_retention_days=30 /
+    //      minimize_to_tray=true 这套老版本默认值，与结构体默认值
+    //      （日志默认关闭、只留 1 天、启动不最小化）冲突，
+    //      于是「配置文件损坏时重置」与「设置页恢复默认」得到两套不同结果。
+    //      现在缺键一律沿用 cfg 里的结构体默认值，两条路径口径统一。
+    auto has = [&s](const char* key) { return s.contains(key); };
+
+    if (has("start_with_windows"))
+        cfg.startWithWindows = s["start_with_windows"].asBool(cfg.startWithWindows);
+    if (has("minimize_to_tray"))
+        cfg.minimizeToTrayOnStart = s["minimize_to_tray"].asBool(cfg.minimizeToTrayOnStart);
+    if (has("close_to_tray"))
+        cfg.minimizeToTrayOnClose = s["close_to_tray"].asBool(cfg.minimizeToTrayOnClose);
+    if (has("theme"))
+        cfg.theme = utils::Utf8ToWide(s["theme"].asString("system"));
+    if (has("enable_logging"))
+        cfg.enableLogging = s["enable_logging"].asBool(cfg.enableLogging);
+    if (has("log_level"))
+        cfg.logLevel = std::max(0, std::min(3, s["log_level"].asInt(cfg.logLevel)));
+    if (has("log_retention_days"))
+        cfg.logRetentionDays = std::max(1, s["log_retention_days"].asInt(cfg.logRetentionDays));
     // 0=不限，上限 100 MiB，避免误填天文数字导致单文件过大。
-    cfg.logMaxFileSizeKb = std::max(0, std::min(102400,
-        s["log_max_file_size_kb"].asInt(cfg.logMaxFileSizeKb)));
-    cfg.logDirectory = utils::Utf8ToWide(s["log_directory"].asString());
-    cfg.usbDebounceMs = std::max(0, s["usb_debounce_ms"].asInt(500));
-    cfg.bluetoothDebounceMs = std::max(0, s["bluetooth_debounce_ms"].asInt(1500));
-    cfg.displayDebounceMs = std::max(0, s["display_debounce_ms"].asInt(1500));
-    cfg.pnpDebounceMs = std::max(0, s["pnp_debounce_ms"].asInt(500));
-    cfg.networkDebounceMs = std::max(0, s["network_debounce_ms"].asInt(1000));
-    cfg.stateStableCount = std::max(1, s["state_stable_count"].asInt(2));
-    cfg.duplicateSuppressMs = std::max(0, s["duplicate_suppress_ms"].asInt(2000));
+    if (has("log_max_file_size_kb"))
+        cfg.logMaxFileSizeKb = std::max(0, std::min(102400,
+            s["log_max_file_size_kb"].asInt(cfg.logMaxFileSizeKb)));
+    if (has("log_directory"))
+        cfg.logDirectory = utils::Utf8ToWide(s["log_directory"].asString());
+    if (has("usb_debounce_ms"))
+        cfg.usbDebounceMs = std::max(0, s["usb_debounce_ms"].asInt(cfg.usbDebounceMs));
+    if (has("bluetooth_debounce_ms"))
+        cfg.bluetoothDebounceMs = std::max(0, s["bluetooth_debounce_ms"].asInt(cfg.bluetoothDebounceMs));
+    if (has("display_debounce_ms"))
+        cfg.displayDebounceMs = std::max(0, s["display_debounce_ms"].asInt(cfg.displayDebounceMs));
+    if (has("pnp_debounce_ms"))
+        cfg.pnpDebounceMs = std::max(0, s["pnp_debounce_ms"].asInt(cfg.pnpDebounceMs));
+    if (has("network_debounce_ms"))
+        cfg.networkDebounceMs = std::max(0, s["network_debounce_ms"].asInt(cfg.networkDebounceMs));
+    if (has("state_stable_count"))
+        cfg.stateStableCount = std::max(1, s["state_stable_count"].asInt(cfg.stateStableCount));
+    if (has("duplicate_suppress_ms"))
+        cfg.duplicateSuppressMs = std::max(0, s["duplicate_suppress_ms"].asInt(cfg.duplicateSuppressMs));
+    if (has("filter_cast_devices"))
+        cfg.filterCastDevices = s["filter_cast_devices"].asBool(cfg.filterCastDevices);
+    // 隐藏分类：键存在时整体替换（空数组 = 清空）；键缺失时保留现值
+    // （settings.update 增量覆盖语义，与 filterCastDevices 一致）。
+    if (has("hidden_device_types")) {
+        const Json& hidden = s["hidden_device_types"];
+        if (hidden.isArray()) {
+            cfg.hiddenDeviceTypes.clear();
+            for (const auto& t : hidden.asArray()) {
+                std::string name = t.asString("");
+                if (!name.empty()) cfg.hiddenDeviceTypes.push_back(name);
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- 设备
@@ -532,6 +747,33 @@ Json deviceToJson(const DeviceInfo& dev) {
     }
     d["attributes"] = attrs;
     return d;
+}
+
+// ---------------------------------------------------------------- 场景（v3 新增）
+
+Json sceneToJson(const SceneConfig& s) {
+    Json j = Json::object();
+    j["id"] = utils::WideToUtf8(s.id);
+    j["name"] = utils::WideToUtf8(s.name);
+    Json arr = Json::array();
+    for (const auto& rid : s.ruleIds) arr.push_back(utils::WideToUtf8(rid));
+    j["rule_ids"] = arr;
+    return j;
+}
+
+bool sceneFromJson(const Json& sj, SceneConfig& s, std::wstring& err) {
+    if (!sj.isObject()) { err = L"scene must be an object"; return false; }
+    s.id = utils::Utf8ToWide(sj["id"].asString());
+    s.name = utils::Utf8ToWide(sj["name"].asString());
+    s.ruleIds.clear();
+    const Json& arr = sj["rule_ids"];
+    if (arr.isArray()) {
+        for (const auto& r : arr.asArray()) {
+            const std::wstring id = utils::Utf8ToWide(r.asString());
+            if (!id.empty()) s.ruleIds.push_back(id);
+        }
+    }
+    return true;
 }
 
 // ---------------------------------------------------------------- 设备元数据
@@ -599,6 +841,12 @@ Json rulePlanToJson(const RulePlan& p) {
     for (const auto& line : p.serviceSummary)
         svcSummary.push_back(utils::WideToUtf8(line));
     j["services"] = svcSummary;
+
+    // 动作链摘要（v3）
+    Json stepSummary = Json::array();
+    for (const auto& line : p.actionStepSummary)
+        stepSummary.push_back(utils::WideToUtf8(line));
+    j["action_steps"] = stepSummary;
     return j;
 }
 

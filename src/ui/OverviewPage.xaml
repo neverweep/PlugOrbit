@@ -40,8 +40,7 @@
                 </StackPanel>
                 <Button Grid.Column="1" x:Name="BtnToggleMonitor" Content="暂停监控"
                         loc:Localize.Tip="Tip.Overview.ToggleMonitor|暂停或恢复后台设备监控（不影响已生效的配置）"
-                        Style="{StaticResource HlCompactButton}" MinHeight="32"
-                        Padding="14,6" VerticalAlignment="Center"
+                        Style="{StaticResource HlButton}" VerticalAlignment="Center"
                         Click="BtnToggleMonitor_Click" IsEnabled="False" />
             </Grid>
 
@@ -59,7 +58,7 @@
                         <TextBlock Text="已连接设备" Style="{StaticResource HlCaption}" />
                         <TextBlock x:Name="TxtDevices" Text="0" Style="{StaticResource HlMetric}"
                                    Foreground="{ThemeResource HlSuccessBrush}" />
-                        <TextBlock Text="当前在线" Style="{StaticResource HlCaption}" FontSize="11" />
+                        <TextBlock Text="当前在线" Style="{StaticResource HlCaption}" />
                     </StackPanel>
                 </Border>
 
@@ -68,7 +67,7 @@
                         <TextBlock Text="启用规则" Style="{StaticResource HlCaption}" />
                         <TextBlock x:Name="TxtRules" Text="0" Style="{StaticResource HlMetric}"
                                    Foreground="{ThemeResource HlInfoBrush}" />
-                        <TextBlock Text="正在生效" Style="{StaticResource HlCaption}" FontSize="11" />
+                        <TextBlock Text="正在生效" Style="{StaticResource HlCaption}" />
                     </StackPanel>
                 </Border>
 
@@ -77,7 +76,7 @@
                         <TextBlock Text="运行中的程序" Style="{StaticResource HlCaption}" />
                         <TextBlock x:Name="TxtApps" Text="0" Style="{StaticResource HlMetric}"
                                    Foreground="{ThemeResource HlInfoBrush}" />
-                        <TextBlock Text="规则已拉起且仍在运行" Style="{StaticResource HlCaption}" FontSize="11" />
+                        <TextBlock Text="规则已拉起且仍在运行" Style="{StaticResource HlCaption}" />
                     </StackPanel>
                 </Border>
 
@@ -91,7 +90,7 @@
                         <TextBlock x:Name="TxtMonitorCard" Text="未连接" Style="{StaticResource HlMetric}"
                                    Foreground="{ThemeResource HlErrorBrush}" />
                         <TextBlock x:Name="TxtDaemonStatus" Text="后台服务未连接"
-                                   Style="{StaticResource HlCaption}" FontSize="11"
+                                   Style="{StaticResource HlCaption}"
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
@@ -107,8 +106,19 @@
 
                 <StackPanel Grid.Column="0" Spacing="12">
                     <!-- 标题行与右侧「最近事件」标题行等高（32），保证两栏表头同一基准线 -->
-                    <TextBlock Text="当前设备状态" Style="{StaticResource HlSectionTitle}" Height="32"
-                               VerticalAlignment="Center" />
+                    <Grid Height="32">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="当前设备状态" Style="{StaticResource HlSectionTitle}"
+                                   VerticalAlignment="Center" />
+                        <HyperlinkButton Grid.Column="1" Content="查看全部"
+                                         Click="BtnAllDevices_Click"
+                                         loc:Localize.Tip="Tip.Overview.ViewAllDevices|打开设备页查看全部设备与筛选"
+                                         Style="{StaticResource HlLinkButton}"
+                                         VerticalAlignment="Center" />
+                    </Grid>
 
                     <!--
                       设备列表：首页只做「状态一览」，排序与分组都在设备页处理。
@@ -188,15 +198,27 @@
                             <!-- 空态：设备为空时给出明确说明，而不是留一块空白 -->
                             <TextBlock x:Name="TxtNoDevice" Grid.Row="1" Text="尚未检测到设备，可到「设备」页扫描。"
                                        Visibility="Collapsed" Style="{StaticResource HlCaption}"
-                                       Margin="12,12,12,16" />
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Margin="16,32,16,32" />
                         </Grid>
                     </Border>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Spacing="12">
                     <!-- 标题行与左侧等高（32），保证两栏表头同一基准线 -->
-                    <TextBlock Text="最近事件" Style="{StaticResource HlSectionTitle}" Height="32"
-                               VerticalAlignment="Center" />
+                    <Grid Height="32">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="最近事件" Style="{StaticResource HlSectionTitle}"
+                                   VerticalAlignment="Center" />
+                        <HyperlinkButton Grid.Column="1" Content="查看全部"
+                                         Click="BtnAllEvents_Click"
+                                         loc:Localize.Tip="Tip.Overview.ViewAllEvents|打开日志页查看全部事件记录"
+                                         Style="{StaticResource HlLinkButton}"
+                                         VerticalAlignment="Center" />
+                    </Grid>
 
                     <Border Style="{StaticResource HlCardCompact}" Padding="0">
                         <Grid>
@@ -262,7 +284,8 @@
                             <!-- 空态：事件为空时给出明确说明，而不是留一块空白 -->
                             <TextBlock x:Name="TxtNoEvent" Grid.Row="1" Text="暂无事件记录"
                                        Visibility="Collapsed" Style="{StaticResource HlCaption}"
-                                       Margin="12,12,12,16" />
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Margin="16,32,16,32" />
                         </Grid>
                     </Border>
                 </StackPanel>

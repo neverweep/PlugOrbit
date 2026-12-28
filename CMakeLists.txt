@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(PlugOrbit VERSION 1.0.3 LANGUAGES CXX RC)
+project(PlugOrbit VERSION 1.2.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -157,7 +157,7 @@ add_custom_command(TARGET PlugOrbit.Daemon POST_BUILD
 )
 
 # ---- 确认弹窗 mini exe：daemon 执行「需用户确认」的动作前调用 ----
-# 独立进程：弹窗代码崩溃不影响规则引擎；Win32 MessageBox 零框架依赖。
+# 独立进程：弹窗代码崩溃不影响规则引擎；自绘轻量 Win32 对话框，跟随 UI 主题与语言。
 add_executable(PlugOrbit.Prompt WIN32
     src/prompt/PromptMain.cpp
     "${CMAKE_BINARY_DIR}/app-prompt.rc"
@@ -165,7 +165,7 @@ add_executable(PlugOrbit.Prompt WIN32
 set_target_properties(PlugOrbit.Prompt PROPERTIES
     OUTPUT_NAME "PlugOrbit.Prompt"
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
-target_link_libraries(PlugOrbit.Prompt PRIVATE user32 shell32)
+target_link_libraries(PlugOrbit.Prompt PRIVATE user32 shell32 gdi32)
 # RC 已自带 app.manifest，关闭 VS 自动生成的默认清单，避免 CVT1100 资源重复
 if(MSVC)
     set_target_properties(PlugOrbit.Prompt PROPERTIES VS_GLOBAL_GenerateManifest FALSE)
@@ -207,6 +207,7 @@ if(HL_BUILD_TESTS)
         tests/DryRunTests.cpp
         tests/MatchTests.cpp
         tests/LauncherTests.cpp
+        tests/SourceFeatureTests.cpp
         src/common/Utils.cpp
         src/config/ConfigManager.cpp
         src/config/ModelJson.cpp
@@ -218,6 +219,7 @@ if(HL_BUILD_TESTS)
         src/engine/DeviceRegistry.cpp
         src/common/Logger.cpp
         src/hardware/StorageMonitor.cpp
+        src/hardware/PnpMonitor.cpp
         src/process/ProcessLauncher.cpp
         src/process/ProcessDetector.cpp
     )

@@ -47,6 +47,20 @@ public sealed partial class DevicePage : Page
     private bool _syncingGroups;
     private string _groupOptionsKey = "";
 
+    // ================================================================ 隐藏分类
+
+    /// <summary>要隐藏的设备类型名集合（DeviceType 枚举名，与「隐藏分类」弹层勾选态对应）。</summary>
+    private HashSet<string> _hiddenTypes = new(StringComparer.Ordinal);
+
+    /// <summary>投屏/网络发现设备是否隐藏（映射 daemon 设置 filter_cast_devices）。默认隐藏。</summary>
+    private bool _castHidden = true;
+
+    /// <summary>弹层勾选态 ↔ _hiddenTypes 双向同步时的重入保护。</summary>
+    private bool _hiddenUiSyncing;
+
+    /// <summary>隐藏分类变更的落盘防抖计时器（快速连点多个复选框只发一次 settings.update）。</summary>
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _hiddenSaveTimer;
+
     /// <summary>空列表时的默认提示（读取失败会临时改为错误文案，成功后需恢复）。</summary>
     private const string NoDeviceText = "没有匹配当前筛选条件的设备。";
 
@@ -193,6 +207,103 @@ public sealed partial class DevicePage : Page
         _service.DevicesReset += Refresh;
         // StateChanged 仍会因日志/规则状态等高频触发：设备页只在连接状态变化时才全量刷新
         _service.StateChanged += OnServiceStateChanged;
+        LoadHiddenTypes();
+    }
+
+    /// <summary>
+    /// 「隐藏分类」弹层接线：所有复选框统一挂 Checked/Unchecked；
+    /// 勾选状态从 daemon 设置回填（GetSettings 是同步 IPC，放后台线程取数）。
+    /// </summary>
+    private void LoadHiddenTypes()
+    {
+        foreach (var cb in EnumHiddenChecks())
+        {
+            cb.Checked -= HiddenCheck_Changed;
+            cb.Unchecked -= HiddenCheck_Changed;
+            cb.Checked += HiddenCheck_Changed;
+            cb.Unchecked += HiddenCheck_Changed;
+        }
+        PlugOrbit.Helpers.UiRefresh.Post(
+            DispatcherQueue,
+            () => _service.GetSettings(),
+            st =>
+            {
+                _hiddenUiSyncing = true;
+                _hiddenTypes = new HashSet<string>(st.HiddenDeviceTypes, StringComparer.Ordinal);
+                _castHidden = st.FilterCastDevices;
+                foreach (var cb in EnumHiddenChecks())
+                {
+                    var tag = cb.Tag as string ?? "";
+                    cb.IsChecked = tag == "cast" ? _castHidden : _hiddenTypes.Contains(tag);
+                }
+                _hiddenUiSyncing = false;
+                // 回填后必须刷新：OnLoaded 时 _hiddenTypes 还是空的，
+                // 不刷新会让已保存的隐藏分类在当次进入页面时失效（重启后才生效）。
+                Refresh();
+            });
+    }
+
+    /// <summary>按 XAML 顺序枚举弹层里的全部复选框（Tag：DeviceType 枚举名或 "cast"）。</summary>
+    private IEnumerable<CheckBox> EnumHiddenChecks()
+    {
+        if (PnlHiddenTypes is null) yield break;
+        foreach (var el in PnlHiddenTypes.Children)
+        {
+            if (el is CheckBox cb && cb.Tag is string) yield return cb;
+        }
+    }
+
+    /// <summary>勾选变化：更新过滤集合 → 立即刷新列表 → 防抖落盘。</summary>
+    private void HiddenCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_hiddenUiSyncing) return;
+        if (sender is not CheckBox cb || cb.Tag is not string tag) return;
+
+        if (tag == "cast")
+        {
+            _castHidden = cb.IsChecked == true;
+        }
+        else if (cb.IsChecked == true)
+        {
+            _hiddenTypes.Add(tag);
+        }
+        else
+        {
+            _hiddenTypes.Remove(tag);
+        }
+
+        Refresh();
+        ScheduleHiddenTypesSave();
+    }
+
+    /// <summary>落盘防抖：400ms 内的连续变更合并为一次 settings.update。</summary>
+    private void ScheduleHiddenTypesSave()
+    {
+        _hiddenSaveTimer ??= DispatcherQueue.CreateTimer();
+        _hiddenSaveTimer.Stop();
+        _hiddenSaveTimer.Interval = TimeSpan.FromMilliseconds(400);
+        _hiddenSaveTimer.Tick -= HiddenSaveTimer_Tick;
+        _hiddenSaveTimer.Tick += HiddenSaveTimer_Tick;
+        _hiddenSaveTimer.Start();
+    }
+
+    private void HiddenSaveTimer_Tick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+    {
+        sender.Stop();
+        // 同步 IPC 放后台线程（与设置页保存同策略），只覆盖这两个字段。
+        var hidden = _hiddenTypes.ToList();
+        var castHidden = _castHidden;
+        PlugOrbit.Helpers.UiRefresh.Post(
+            DispatcherQueue,
+            () =>
+            {
+                var st = _service.GetSettings();
+                st.HiddenDeviceTypes = hidden;
+                st.FilterCastDevices = castHidden;
+                _service.SaveSettings(st);
+                return true;
+            },
+            _ => { });
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -249,9 +360,10 @@ public sealed partial class DevicePage : Page
     }
 
     /// <summary>
-    /// 基于当前设备「自动生成」规则：按设备二级分类填成属性匹配条件
-    /// （名称精确 + 分类 + 已连接），比只填一个裸 deviceId 更可复用——
-    /// 同类新设备插入时规则也能命中。用户进入编辑页仍可继续微调。
+    /// 基于当前设备「自动生成」规则：所有设备类型统一按「同类型设备接入数量」建规则
+    /// （与显示器一致：类型锁定为二级分类，数量 ≥ 1，按物理设备去重，不绑定单台设备名），
+    /// 同类新设备插入时规则也能命中。有线/无线网络保留更精确的链路 / SSID 专有条件。
+    /// 用户进入编辑页仍可继续微调比较符、阈值与筛选条件。
     /// </summary>
     private void MenuAutoCreateRule_Click(object sender, RoutedEventArgs e)
     {
@@ -270,20 +382,16 @@ public sealed partial class DevicePage : Page
             Category = DeviceDisplay.CategoryOf(type),
             Type = type,
             State = ConditionState.Connected,
-            Name = new MatchPattern
-            {
-                Mode = MatchMode.Contains,
-                // 名称可能带型号后缀，用包含比精确更稳
-                Pattern = name,
-            },
+            // 不限名称/属性：统计全部同类型已接入设备的物理台数
+            Specific = SpecificCondition.DeviceCount,
+            CountOp = CountCompare.GreaterOrEqual,
+            CountValue = 1,
         };
-        // 有专有条件的设备类型：自动预填最实用的专有设置，进入编辑页即可改连接/未连接、SSID、数量
         switch (type)
         {
         case DeviceType.WiredNetwork:
             leaf.Specific = SpecificCondition.NetworkLink;
             leaf.LinkConnected = 1;                       // 已连接（进入编辑页可改「未连接」）
-            leaf.Name = new MatchPattern();               // 不限定网卡名，覆盖所有有线网卡
             break;
         case DeviceType.WirelessNetwork:
             leaf.Specific = SpecificCondition.WifiSsid;
@@ -297,22 +405,9 @@ public sealed partial class DevicePage : Page
             {
                 leaf.WifiMode = WifiSsidCondition.AnyConnected;
             }
-            leaf.Name = new MatchPattern();
-            break;
-        case DeviceType.Display:
-            leaf.Specific = SpecificCondition.DeviceCount;
-            leaf.CountOp = CountCompare.GreaterOrEqual;
-            leaf.CountValue = 1;
-            leaf.Name = new MatchPattern();
             break;
         }
         draft.Conditions.Children.Add(leaf);
-
-        // 存储类设备保留名称包含匹配：提醒用户可在此处填卷标/排除 DCIM
-        if (DeviceDisplay.CategoryOf(type) == DeviceCategory.Storage)
-        {
-            draft.Conditions.Logic = LogicOp.And;
-        }
 
         Frame.Navigate(typeof(RuleEditorPage), draft);
     }
@@ -367,7 +462,7 @@ public sealed partial class DevicePage : Page
             CloseButtonText = L10n.Translate("取消"),
             DefaultButton = ContentDialogButton.Primary,
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await dialog.ShowDialogAsync() != ContentDialogResult.Primary) return;
 
         // device.set_meta 是同步 IPC：放后台线程，避免 daemon 忙时弹窗关闭后界面卡住。
         // device.set_meta 只写别名与分组：启动策略随自动化规则的条件保存，不是设备全局属性。
@@ -380,13 +475,13 @@ public sealed partial class DevicePage : Page
         catch (Exception ex)
         {
             await new ContentDialog { XamlRoot = XamlRoot, Title = L10n.Translate("保存失败"), Content = ex.Message,
-                                      CloseButtonText = L10n.Translate("关闭") }.ShowAsync();
+                                      CloseButtonText = L10n.Translate("关闭") }.ShowDialogAsync();
             return;
         }
         if (!string.IsNullOrEmpty(err))
         {
             await new ContentDialog { XamlRoot = XamlRoot, Title = L10n.Translate("保存失败"), Content = err,
-                                      CloseButtonText = L10n.Translate("关闭") }.ShowAsync();
+                                      CloseButtonText = L10n.Translate("关闭") }.ShowDialogAsync();
             return;
         }
         // SetDeviceMeta 内部已触发 DevicesReset → Refresh() 重读元数据并刷新分组下拉
@@ -403,7 +498,7 @@ public sealed partial class DevicePage : Page
     {
         if (TxtBatchStatus is null || TxtPageNotice is null) return;
         var visible = !string.IsNullOrEmpty(msg);
-        var inBatchBar = _selectedIds.Count > 0;
+        var inBatchBar = VisibleSelectedCount() > 0;
         TxtBatchStatus.Text = inBatchBar ? msg : "";
         TxtBatchStatus.Visibility = visible && inBatchBar ? Visibility.Visible : Visibility.Collapsed;
         TxtPageNotice.Text = inBatchBar ? "" : msg;
@@ -443,7 +538,8 @@ public sealed partial class DevicePage : Page
     /// <summary>逐台执行忽略/取消忽略：单台失败不中断整批，最终汇总反馈到工具条。</summary>
     private async void BatchSetIgnored(bool ignored, string verb)
     {
-        var ids = _selectedIds.ToList();
+        // 只取当前可见行中的已选设备（见 VisibleSelectedCount 注释）
+        var ids = _rows.Where(r => _selectedIds.Contains(r.Id)).Select(r => r.Id).ToList();
         if (ids.Count == 0) return;
         // 每台的 device.set_ignored 都是同步 IPC：放后台线程跑，UI 线程只负责汇总显示。
         var (okCount, failures) = await Task.Run(() =>
@@ -488,7 +584,9 @@ public sealed partial class DevicePage : Page
     /// <summary>批量把勾选设备移到同一分组；已有别名保持不变。</summary>
     private async void BatchSetGroup_Click(object sender, RoutedEventArgs e)
     {
-        if (_selectedIds.Count == 0) return;
+        // 只取当前可见行中的已选设备（见 VisibleSelectedCount 注释）
+        var visibleIds = _rows.Where(r => _selectedIds.Contains(r.Id)).Select(r => r.Id).ToList();
+        if (visibleIds.Count == 0) return;
         var groupBox = new ComboBox
         {
             Header = L10n.Translate("分组"),
@@ -501,17 +599,18 @@ public sealed partial class DevicePage : Page
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = L10n.Translate($"把已选 {_selectedIds.Count} 台设备移到分组"),
+            Title = L10n.Translate($"把已选 {visibleIds.Count} 台设备移到分组"),
             Content = groupBox,
             PrimaryButtonText = L10n.Translate("移动"),
             CloseButtonText = L10n.Translate("取消"),
             DefaultButton = ContentDialogButton.Primary,
         };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        if (await dialog.ShowDialogAsync() != ContentDialogResult.Primary) return;
         var group = groupBox.Text.Trim();
         // 逐台的 device.set_meta 也是同步 IPC → 整批放后台线程，不阻塞 UI。
         // 结果都在后台算好再返回，避免跨线程共享 List/计数器。
-        var ids = _selectedIds.ToList();
+
+        var ids = visibleIds;
         var metaIndex = _metaById;   // 捕获快照，避免后台线程读 UI 字段
         (int okCount, List<string> failures) result;
         try
@@ -582,13 +681,25 @@ public sealed partial class DevicePage : Page
         UpdateBatchBar();
     }
 
-    /// <summary>批量操作栏仅在勾选数 > 0 时显示，文案带当前数量。</summary>
+    /// <summary>
+    /// 批量操作栏仅在「列表中可见的已选设备」数 > 0 时显示，文案带当前数量。
+    /// 只统计 _rows 里的已选行：筛选/隐藏分类把某些设备移出列表后，
+    /// _selectedIds 里仍会残留它们的 Id，若按集合计数会出现
+    /// 计数含看不见的设备、批量操作作用到不可见对象的问题。
+    /// </summary>
+    private int VisibleSelectedCount()
+    {
+        int n = 0;
+        foreach (var r in _rows) if (_selectedIds.Contains(r.Id)) n++;
+        return n;
+    }
+
     private void UpdateBatchBar()
     {
         // 解析阶段可能提前走到（见 Refresh 里的时序说明）
         if (BatchBar is null || TxtBatchCount is null) return;
 
-        var count = _selectedIds.Count;
+        var count = VisibleSelectedCount();
         BatchBar.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
         TxtBatchCount.Text = L10n.Translate($"已选 {count} 台设备");
         // 一旦重新勾选，之前留在页面上的旧反馈（如「已忽略 2 台」）就过期了，
@@ -611,6 +722,8 @@ public sealed partial class DevicePage : Page
 
         if (filter != "all" && Enum.TryParse<DeviceType>(filter, out var type) &&
             d.Identity.Type != type) return false;
+        // 隐藏分类：弹层勾选的类型整体不显示（与 Refresh 的过滤保持一致）
+        if (_hiddenTypes.Contains(d.Identity.Type.ToString())) return false;
         if (stateFilter == "connected" && d.State != DeviceState.Connected) return false;
         if (stateFilter == "disconnected" && d.State == DeviceState.Connected) return false;
         if (!showIgnored && d.Ignored) return false;
@@ -728,6 +841,12 @@ public sealed partial class DevicePage : Page
                 if (filter != "all" && Enum.TryParse<DeviceType>(filter, out var type))
                 {
                     q = q.Where(d => d.Identity.Type == type);
+                }
+                // 隐藏分类：勾选的类型整体过滤（快照集合避免闭包里重复哈希查找）
+                if (_hiddenTypes.Count > 0)
+                {
+                    var hidden = new HashSet<string>(_hiddenTypes, StringComparer.Ordinal);
+                    q = q.Where(d => !hidden.Contains(d.Identity.Type.ToString()));
                 }
                 if (stateFilter == "connected")
                 {

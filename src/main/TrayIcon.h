@@ -29,6 +29,11 @@ public:
     // 避免各处硬编码 1 而失配（失配会让托盘点击被静默丢弃）。
     static constexpr UINT kIconId = 1;
 
+    // 场景子菜单命令 ID 区间：ID = kSceneMenuBase + 场景索引；
+    // DaemonMain 的 WM_COMMAND 按此区间解析并调用 applyScene。
+    static constexpr UINT kSceneMenuBase = 100;
+    static constexpr UINT kSceneMenuMax = 64;
+
 private:
     HWND hwnd_ = nullptr;
     HICON hIconNormal_ = nullptr;

@@ -145,6 +145,9 @@ public sealed class IpcLauncherService : ILauncherService
     /// <summary>设备集合需要全量重读（重新扫描 / 重连 / 忽略或元数据变化）。</summary>
     public event Action? DevicesReset;
 
+    /// <summary>场景清单发生变化（daemon 推送 scenes.changed 或本端增删改场景）。</summary>
+    public event Action? ScenesChanged;
+
     /// <summary>daemon 主动退出通知（托盘「退出程序」）：UI 收到后整体退出。</summary>
     public event Action? DaemonExiting;
 
@@ -164,6 +167,15 @@ public sealed class IpcLauncherService : ILauncherService
         LauncherServiceProvider.RunOnUi(() =>
         {
             try { DevicesReset?.Invoke(); }
+            catch { /* 订阅者异常不拖垮调用方 */ }
+        });
+    }
+
+    private void RaiseScenesChanged()
+    {
+        LauncherServiceProvider.RunOnUi(() =>
+        {
+            try { ScenesChanged?.Invoke(); }
             catch { /* 订阅者异常不拖垮调用方 */ }
         });
     }
@@ -209,6 +221,9 @@ public sealed class IpcLauncherService : ILauncherService
     /// <summary>销毁两条管道：IsConnected 变 false，看门狗据此重建连接。</summary>
     public void MarkDisconnected()
     {
+        // 先递增代次再销毁管道，让旧 EventLoop 退出时能识别「主动断开」，
+        // 避免把主动重连误报成 daemon 断线并污染新连接的 LastError / _resyncNeeded。
+        Interlocked.Increment(ref _connectionEpoch);
         try { _reqPipeStream?.Dispose(); } catch { /* 尽力而为 */ }
         try { _evtPipeStream?.Dispose(); } catch { /* 尽力而为 */ }
         _reqPipeStream = null;
@@ -282,17 +297,20 @@ public sealed class IpcLauncherService : ILauncherService
 
     private void ConnectBoth()
     {
+        // 必须先递增代次再销毁旧管道：旧事件线程可能在 Dispose 的瞬间退出，
+        // 若代次未变，它会把「主动重连」误判为 daemon 断线，污染新连接状态。
+        Interlocked.Increment(ref _connectionEpoch);
         _reqPipeStream?.Dispose();
         _evtPipeStream?.Dispose();
         _reqPipeStream = OpenPipe(forRequests: true);
         _evtPipeStream = OpenPipe(forRequests: false);
-        Interlocked.Increment(ref _connectionEpoch);
         LastError = "";
         _resyncNeeded = true;
 
-        // 事件监听线程：daemon -> UI 推送
+        // 事件监听线程：daemon -> UI 推送（带上当前代次，退出时据此判断是否仍属当前连接）
         var evtPipe = _evtPipeStream;
-        _evtThread = new Thread(() => EventLoop(evtPipe))
+        var epoch = Volatile.Read(ref _connectionEpoch);
+        _evtThread = new Thread(() => EventLoop(evtPipe, epoch))
         {
             IsBackground = true,
             Name = "HL-IpcEvents",
@@ -391,7 +409,7 @@ public sealed class IpcLauncherService : ILauncherService
 
     // ---------------------------------------------------------------- 事件循环
 
-    private void EventLoop(System.IO.Pipes.NamedPipeClientStream pipe)
+    private void EventLoop(System.IO.Pipes.NamedPipeClientStream pipe, int epoch)
     {
         // 服务为进程生命周期单例，管道关闭（daemon 退出）即自然结束监听线程。
         while (true)
@@ -402,6 +420,9 @@ public sealed class IpcLauncherService : ILauncherService
             if (frame is null) break;
             HandlePush(frame);
         }
+        // 旧代线程因主动重连 / MarkDisconnected / Adopt 而退出：不得污染新连接状态
+        // （否则界面会误报「未连接」，看门狗也会据此反复重建）。
+        if (Volatile.Read(ref _connectionEpoch) != epoch) return;
         // 事件通道断开：daemon 大概率已退出，通知页面刷新（页面会显示未连接）
         LastError = "与后台服务的连接已断开，等待重连。";
         _resyncNeeded = true;
@@ -425,6 +446,15 @@ public sealed class IpcLauncherService : ILauncherService
                     var status = (RuleStatus)root.GetProperty("payload").GetProperty("status").GetInt32();
                     _ruleStatus[ruleId] = status;
                     RequestNotify();
+                    break;
+                case "rules.changed":
+                    // daemon 侧改动了规则配置/启用状态（如托盘切换场景），失效缓存并刷新页面
+                    InvalidateRuleCache();
+                    RequestNotify();
+                    break;
+                case "scenes.changed":
+                    // daemon 侧改动了场景清单（新建/删除，或规则被删导致场景成员变化）
+                    RaiseScenesChanged();
                     break;
                 case "log.created":
                     _liveLogs.Enqueue(ParseLogEntry(root.GetProperty("payload")));
@@ -688,7 +718,8 @@ public sealed class IpcLauncherService : ILauncherService
             IsGroup = j.GetProperty("is_group").GetBoolean(),
             Logic = j.GetProperty("logic").GetString() ?? "",
             Target = j.GetProperty("target").GetString() ?? "",
-            State = ParseConditionState(j.GetProperty("state").GetString()),
+            // 事件源条件不带 state 字段；缺省按 Connected 处理，避免整页解析失败
+            State = ParseConditionState(j.TryGetProperty("state", out var st) ? st.GetString() : null),
             Detail = j.GetProperty("detail").GetString() ?? "",
         };
         foreach (var child in j.GetProperty("children").EnumerateArray())
@@ -790,53 +821,65 @@ public sealed class IpcLauncherService : ILauncherService
                     IsGroup = false,
                     Enabled = enabled,
                     DeviceId = item.TryGetProperty("device", out var dev) ? dev.GetString() ?? "" : "",
-                    State = ParseConditionState(item.GetProperty("state").GetString()),
+                    // 事件源条件（source 对象）不带 state 字段，缺字段时默认 Connected
+                    State = ParseConditionState(item.TryGetProperty("state", out var stStr) ? stStr.GetString() : null),
                     // 启动策略随条件保存（设备/设备组条件各自携带；缺省/越界为 3 未设置）
                     StartupPolicy = item.TryGetProperty("startup_policy", out var sp) &&
                                     sp.TryGetInt32(out var policy) && policy >= 0 && policy <= 3
                         ? policy : 3,
                 };
                 // v2：属性匹配形态（category/type 非 0 即为属性匹配）
-                if (item.TryGetProperty("category", out var cat)) n.Category = (DeviceCategory)cat.GetInt32();
-                if (item.TryGetProperty("type", out var t)) n.Type = (DeviceType)t.GetInt32();
-                if (item.TryGetProperty("name", out var name) && name.ValueKind == System.Text.Json.JsonValueKind.Object)
+                // v3：事件源形态（source.type 非 0）与设备/属性形态互斥：
+                // 若 JSON 带 source 对象则按事件源解析，不再读 category/type 等设备字段。
+                bool hasSource = item.TryGetProperty("source", out var srcObj) &&
+                                 srcObj.ValueKind == System.Text.Json.JsonValueKind.Object;
+                if (hasSource)
                 {
-                    n.Name = ParseMatchPattern(name);
+                    n.Source = ParseEventSource(srcObj);
                 }
-                if (item.TryGetProperty("property_key", out var pk))
+                else
                 {
-                    n.PropertyKey = pk.GetString() ?? "";
-                    if (item.TryGetProperty("property", out var prop) &&
-                        prop.ValueKind == System.Text.Json.JsonValueKind.Object)
+                    if (item.TryGetProperty("category", out var cat)) n.Category = (DeviceCategory)cat.GetInt32();
+                    if (item.TryGetProperty("type", out var t)) n.Type = (DeviceType)t.GetInt32();
+                    if (item.TryGetProperty("name", out var name) && name.ValueKind == System.Text.Json.JsonValueKind.Object)
                     {
-                        n.Property = ParseMatchPattern(prop);
+                        n.Name = ParseMatchPattern(name);
                     }
-                }
-                // 设备类型专有设置（老配置缺省 None；越界值回退 None）
-                if (item.TryGetProperty("specific_kind", out var sk) && sk.TryGetInt32(out var skv) &&
-                    skv >= 1 && skv <= 3)
-                {
-                    n.Specific = (SpecificCondition)skv;
-                    if (n.Specific == SpecificCondition.NetworkLink)
-                        n.LinkConnected = (item.TryGetProperty("link_connected", out var lc) &&
-                                           lc.ValueKind == System.Text.Json.JsonValueKind.False) ? 0 : 1;
-                    else if (n.Specific == SpecificCondition.WifiSsid)
+                    if (item.TryGetProperty("property_key", out var pk))
                     {
-                        n.WifiMode = item.TryGetProperty("wifi_mode", out var wm) &&
-                                     wm.TryGetInt32(out var wmv) && wmv >= 0 && wmv <= 3
-                            ? (WifiSsidCondition)wmv : WifiSsidCondition.ConnectedTo;
-                        if (item.TryGetProperty("ssid", out var ssid) &&
-                            ssid.ValueKind == System.Text.Json.JsonValueKind.Object)
-                            n.Ssid = ParseMatchPattern(ssid);
+                        n.PropertyKey = pk.GetString() ?? "";
+                        if (item.TryGetProperty("property", out var prop) &&
+                            prop.ValueKind == System.Text.Json.JsonValueKind.Object)
+                        {
+                            n.Property = ParseMatchPattern(prop);
+                        }
                     }
-                    else if (n.Specific == SpecificCondition.DeviceCount)
+                    // 设备类型专有设置（老配置缺省 None；越界值回退 None）
+                    if (item.TryGetProperty("specific_kind", out var sk) && sk.TryGetInt32(out var skv) &&
+                        skv >= 1 && skv <= 3)
                     {
-                        n.CountOp = item.TryGetProperty("count_op", out var co) &&
-                                    co.TryGetInt32(out var cov) && cov >= 0 && cov <= 4
-                            ? (CountCompare)cov : CountCompare.GreaterThan;
-                        n.CountValue = item.TryGetProperty("count_value", out var cv) &&
-                                       cv.TryGetInt32(out var cvv) && cvv >= 0 && cvv <= 64
-                            ? cvv : 1;
+                        n.Specific = (SpecificCondition)skv;
+                        if (n.Specific == SpecificCondition.NetworkLink)
+                            n.LinkConnected = (item.TryGetProperty("link_connected", out var lc) &&
+                                               lc.ValueKind == System.Text.Json.JsonValueKind.False) ? 0 : 1;
+                        else if (n.Specific == SpecificCondition.WifiSsid)
+                        {
+                            n.WifiMode = item.TryGetProperty("wifi_mode", out var wm) &&
+                                         wm.TryGetInt32(out var wmv) && wmv >= 0 && wmv <= 3
+                                ? (WifiSsidCondition)wmv : WifiSsidCondition.ConnectedTo;
+                            if (item.TryGetProperty("ssid", out var ssid) &&
+                                ssid.ValueKind == System.Text.Json.JsonValueKind.Object)
+                                n.Ssid = ParseMatchPattern(ssid);
+                        }
+                        else if (n.Specific == SpecificCondition.DeviceCount)
+                        {
+                            n.CountOp = item.TryGetProperty("count_op", out var co) &&
+                                        co.TryGetInt32(out var cov) && cov >= 0 && cov <= 4
+                                ? (CountCompare)cov : CountCompare.GreaterThan;
+                            n.CountValue = item.TryGetProperty("count_value", out var cv) &&
+                                           cv.TryGetInt32(out var cvv) && cvv >= 0 && cvv <= 64
+                                ? cvv : 1;
+                        }
                     }
                 }
                 g.Children.Add(n);
@@ -849,6 +892,137 @@ public sealed class IpcLauncherService : ILauncherService
     {
         Mode = ParseMatchMode(j.GetProperty("mode").GetString()),
         Pattern = j.TryGetProperty("pattern", out var p) ? p.GetString() ?? "" : "",
+    };
+
+    // ---- v3：事件源条件（进程 / 窗口 / 定时）----
+
+    private static EventSourceCondition ParseEventSource(System.Text.Json.JsonElement j)
+    {
+        var s = new EventSourceCondition();
+        var type = j.TryGetProperty("type", out var tv) ? tv.GetString() : "";
+        s.Type = type switch
+        {
+            "process" => EventSourceType.Process,
+            "window" => EventSourceType.Window,
+            "schedule" => EventSourceType.Schedule,
+            _ => EventSourceType.None,
+        };
+        if (s.Type == EventSourceType.Process)
+        {
+            if (j.TryGetProperty("process", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.Object)
+                s.Process = ParseMatchPattern(p);
+            s.ProcessEvent = j.TryGetProperty("process_event", out var pe) &&
+                             pe.GetString() == "not_running"
+                ? ProcessEventKind.NotRunning : ProcessEventKind.Running;
+        }
+        else if (s.Type == EventSourceType.Window)
+        {
+            if (j.TryGetProperty("window_title", out var wt) && wt.ValueKind == System.Text.Json.JsonValueKind.Object)
+                s.WindowTitle = ParseMatchPattern(wt);
+            if (j.TryGetProperty("window_class", out var wc) && wc.ValueKind == System.Text.Json.JsonValueKind.Object)
+                s.WindowClass = ParseMatchPattern(wc);
+            s.WindowEvent = WindowEventKind.Foreground;
+        }
+        else if (s.Type == EventSourceType.Schedule)
+        {
+            s.ScheduleMinute = NonnegInt(j, "schedule_minute", 8 * 60);
+            s.ScheduleDaysMask = NonnegInt(j, "schedule_days_mask", 0x7F) & 0x7F;
+        }
+        return s;
+    }
+
+    private static System.Text.Json.Nodes.JsonObject EventSourceToJson(EventSourceCondition s)
+    {
+        var o = new System.Text.Json.Nodes.JsonObject
+        {
+            ["type"] = s.Type switch
+            {
+                EventSourceType.Process => "process",
+                EventSourceType.Window => "window",
+                EventSourceType.Schedule => "schedule",
+                _ => "none",
+            },
+        };
+        switch (s.Type)
+        {
+        case EventSourceType.Process:
+            o["process"] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["mode"] = MatchModeToString(s.Process.Mode),
+                ["pattern"] = s.Process.Pattern,
+            };
+            o["process_event"] = s.ProcessEvent == ProcessEventKind.NotRunning ? "not_running" : "running";
+            break;
+        case EventSourceType.Window:
+            if (!string.IsNullOrEmpty(s.WindowTitle.Pattern))
+                o["window_title"] = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["mode"] = MatchModeToString(s.WindowTitle.Mode),
+                    ["pattern"] = s.WindowTitle.Pattern,
+                };
+            if (!string.IsNullOrEmpty(s.WindowClass.Pattern))
+                o["window_class"] = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["mode"] = MatchModeToString(s.WindowClass.Mode),
+                    ["pattern"] = s.WindowClass.Pattern,
+                };
+            o["window_event"] = "foreground";
+            break;
+        case EventSourceType.Schedule:
+            o["schedule_minute"] = Math.Clamp(s.ScheduleMinute, 0, 24 * 60 - 1);
+            o["schedule_days_mask"] = s.ScheduleDaysMask & 0x7F;
+            break;
+        }
+        return o;
+    }
+
+    // ---- v3：动作链步骤 ----
+
+    private static ActionStep ParseActionStep(System.Text.Json.JsonElement j)
+    {
+        string kindStr = j.TryGetProperty("kind", out var kv) ? kv.GetString() ?? "" : "wait";
+        var step = new ActionStep
+        {
+            Kind = kindStr switch
+            {
+                "run_application" => ActionStepKind.RunApplication,
+                "run_service" => ActionStepKind.RunService,
+                "trigger_rule" => ActionStepKind.TriggerRule,
+                "run_command" => ActionStepKind.RunCommand,
+                _ => ActionStepKind.Wait,
+            },
+            Enabled = !j.TryGetProperty("enabled", out var en) || en.ValueKind != System.Text.Json.JsonValueKind.False,
+            DelayMs = NonnegInt(j, "delay_ms", 0),
+            TargetRuleId = j.TryGetProperty("target_rule_id", out var tr) ? tr.GetString() ?? "" : "",
+            TargetApplicationId = j.TryGetProperty("target_application_id", out var ta) ? ta.GetString() ?? "" : "",
+            TargetServiceName = j.TryGetProperty("target_service_name", out var ts) ? ts.GetString() ?? "" : "",
+            ServiceStart = !j.TryGetProperty("service_start", out var ss) || ss.ValueKind != System.Text.Json.JsonValueKind.False,
+            CommandLine = j.TryGetProperty("command_line", out var cl) ? cl.GetString() ?? "" : "",
+            WorkingDirectory = j.TryGetProperty("working_directory", out var wd) ? wd.GetString() ?? "" : "",
+            AskUser = j.TryGetProperty("ask_user", out var au) && au.ValueKind == System.Text.Json.JsonValueKind.True,
+        };
+        return step;
+    }
+
+    private static System.Text.Json.Nodes.JsonObject ActionStepToJson(ActionStep s) => new()
+    {
+        ["kind"] = s.Kind switch
+        {
+            ActionStepKind.RunApplication => "run_application",
+            ActionStepKind.RunService => "run_service",
+            ActionStepKind.TriggerRule => "trigger_rule",
+            ActionStepKind.RunCommand => "run_command",
+            _ => "wait",
+        },
+        ["enabled"] = s.Enabled,
+        ["delay_ms"] = Math.Clamp(s.DelayMs, 0, 600000),
+        ["target_rule_id"] = s.TargetRuleId,
+        ["target_application_id"] = s.TargetApplicationId,
+        ["target_service_name"] = s.TargetServiceName,
+        ["service_start"] = s.ServiceStart,
+        ["command_line"] = s.CommandLine,
+        ["working_directory"] = s.WorkingDirectory,
+        ["ask_user"] = s.AskUser,
     };
 
     private static MatchMode ParseMatchMode(string? s) => s switch
@@ -873,6 +1047,12 @@ public sealed class IpcLauncherService : ILauncherService
         var node = new System.Text.Json.Nodes.JsonObject();
         node["enabled"] = n.Enabled;
         node["state"] = ConditionStateToString(n.State);
+        // v3：事件源形态（source.type 非 None）优先于设备/属性形态
+        if (n.Source.Type != EventSourceType.None)
+        {
+            node["source"] = EventSourceToJson(n.Source);
+            return node;
+        }
         if (!string.IsNullOrEmpty(n.DeviceId))
         {
             node["device"] = n.DeviceId;
@@ -1080,6 +1260,14 @@ public sealed class IpcLauncherService : ILauncherService
         // v5：规则级执行策略（旧配置缺省 → 全 0，行为不变）
         r.Execution = ParseExecutionPolicy(j);
 
+        // v3：动作链（旧配置缺省为空）
+        if (j.TryGetProperty("action_steps", out var steps) &&
+            steps.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            foreach (var st in steps.EnumerateArray())
+                r.ActionSteps.Add(ParseActionStep(st));
+        }
+
         // runtime 段（daemon 附加的引擎状态）
         if (j.TryGetProperty("runtime", out var rt))
         {
@@ -1172,6 +1360,9 @@ public sealed class IpcLauncherService : ILauncherService
             });
         }
 
+        var steps = new System.Text.Json.Nodes.JsonArray();
+        foreach (var s in r.ActionSteps) steps.Add(ActionStepToJson(s));
+
         return new System.Text.Json.Nodes.JsonObject
         {
             ["id"] = r.Id,
@@ -1183,6 +1374,8 @@ public sealed class IpcLauncherService : ILauncherService
             ["exclusions"] = GroupToJson(r.Exclusions),
             ["applications"] = apps,
             ["services"] = svcs,
+            // v3：动作链
+            ["action_steps"] = steps,
             // v5：规则级执行策略
             ["execution"] = new System.Text.Json.Nodes.JsonObject
             {
@@ -1218,45 +1411,68 @@ public sealed class IpcLauncherService : ILauncherService
         };
     }
 
-    private static Settings ParseSettings(System.Text.Json.JsonElement s) => new()
+    private static Settings ParseSettings(System.Text.Json.JsonElement s)
     {
-        StartWithWindows = s.GetProperty("start_with_windows").GetBoolean(),
-        MinimizeToTrayOnStart = s.GetProperty("minimize_to_tray").GetBoolean(),
-        MinimizeToTrayOnClose = s.GetProperty("close_to_tray").GetBoolean(),
-        Theme = s.GetProperty("theme").GetString() ?? "system",
-        EnableLogging = s.GetProperty("enable_logging").GetBoolean(),
-        LogLevel = s.GetProperty("log_level").GetInt32(),
-        LogRetentionDays = s.GetProperty("log_retention_days").GetInt32(),
-        LogMaxFileSizeKb = s.TryGetProperty("log_max_file_size_kb", out var mfs) ? mfs.GetInt32() : 1024,
-        LogDirectory = s.GetProperty("log_directory").GetString() ?? "",
-        UsbDebounceMs = s.GetProperty("usb_debounce_ms").GetInt32(),
-        BluetoothDebounceMs = s.GetProperty("bluetooth_debounce_ms").GetInt32(),
-        DisplayDebounceMs = s.GetProperty("display_debounce_ms").GetInt32(),
-        PnpDebounceMs = s.GetProperty("pnp_debounce_ms").GetInt32(),
-        NetworkDebounceMs = s.TryGetProperty("network_debounce_ms", out var nd) ? nd.GetInt32() : 1000,
-        StateStableCount = s.GetProperty("state_stable_count").GetInt32(),
-        DuplicateSuppressMs = s.GetProperty("duplicate_suppress_ms").GetInt32(),
-    };
+        var st = new Settings
+        {
+            StartWithWindows = s.GetProperty("start_with_windows").GetBoolean(),
+            MinimizeToTrayOnStart = s.GetProperty("minimize_to_tray").GetBoolean(),
+            MinimizeToTrayOnClose = s.GetProperty("close_to_tray").GetBoolean(),
+            Theme = s.GetProperty("theme").GetString() ?? "system",
+            EnableLogging = s.GetProperty("enable_logging").GetBoolean(),
+            LogLevel = s.GetProperty("log_level").GetInt32(),
+            LogRetentionDays = s.GetProperty("log_retention_days").GetInt32(),
+            LogMaxFileSizeKb = s.TryGetProperty("log_max_file_size_kb", out var mfs) ? mfs.GetInt32() : 1024,
+            LogDirectory = s.GetProperty("log_directory").GetString() ?? "",
+            UsbDebounceMs = s.GetProperty("usb_debounce_ms").GetInt32(),
+            BluetoothDebounceMs = s.GetProperty("bluetooth_debounce_ms").GetInt32(),
+            DisplayDebounceMs = s.GetProperty("display_debounce_ms").GetInt32(),
+            PnpDebounceMs = s.GetProperty("pnp_debounce_ms").GetInt32(),
+            NetworkDebounceMs = s.TryGetProperty("network_debounce_ms", out var nd) ? nd.GetInt32() : 1000,
+            StateStableCount = s.GetProperty("state_stable_count").GetInt32(),
+            DuplicateSuppressMs = s.GetProperty("duplicate_suppress_ms").GetInt32(),
+            // 旧 daemon 无此键：保持默认 true（与 daemon 侧默认一致）
+            FilterCastDevices = !s.TryGetProperty("filter_cast_devices", out var fcd) || fcd.GetBoolean(),
+        };
+        if (s.TryGetProperty("hidden_device_types", out var hdt) &&
+            hdt.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            foreach (var t in hdt.EnumerateArray())
+            {
+                var name = t.GetString();
+                if (!string.IsNullOrEmpty(name)) st.HiddenDeviceTypes.Add(name);
+            }
+        }
+        return st;
+    }
 
-    private static System.Text.Json.Nodes.JsonObject SettingsToJson(Settings s) => new()
+    private static System.Text.Json.Nodes.JsonObject SettingsToJson(Settings s)
     {
-        ["start_with_windows"] = s.StartWithWindows,
-        ["minimize_to_tray"] = s.MinimizeToTrayOnStart,
-        ["close_to_tray"] = s.MinimizeToTrayOnClose,
-        ["theme"] = s.Theme,
-        ["enable_logging"] = s.EnableLogging,
-        ["log_level"] = s.LogLevel,
-        ["log_retention_days"] = s.LogRetentionDays,
-        ["log_max_file_size_kb"] = s.LogMaxFileSizeKb,
-        ["log_directory"] = s.LogDirectory,
-        ["usb_debounce_ms"] = s.UsbDebounceMs,
-        ["bluetooth_debounce_ms"] = s.BluetoothDebounceMs,
-        ["display_debounce_ms"] = s.DisplayDebounceMs,
-        ["pnp_debounce_ms"] = s.PnpDebounceMs,
-        ["network_debounce_ms"] = s.NetworkDebounceMs,
-        ["state_stable_count"] = s.StateStableCount,
-        ["duplicate_suppress_ms"] = s.DuplicateSuppressMs,
-    };
+        var json = new System.Text.Json.Nodes.JsonObject
+        {
+            ["start_with_windows"] = s.StartWithWindows,
+            ["minimize_to_tray"] = s.MinimizeToTrayOnStart,
+            ["close_to_tray"] = s.MinimizeToTrayOnClose,
+            ["theme"] = s.Theme,
+            ["enable_logging"] = s.EnableLogging,
+            ["log_level"] = s.LogLevel,
+            ["log_retention_days"] = s.LogRetentionDays,
+            ["log_max_file_size_kb"] = s.LogMaxFileSizeKb,
+            ["log_directory"] = s.LogDirectory,
+            ["usb_debounce_ms"] = s.UsbDebounceMs,
+            ["bluetooth_debounce_ms"] = s.BluetoothDebounceMs,
+            ["display_debounce_ms"] = s.DisplayDebounceMs,
+            ["pnp_debounce_ms"] = s.PnpDebounceMs,
+            ["network_debounce_ms"] = s.NetworkDebounceMs,
+            ["state_stable_count"] = s.StateStableCount,
+            ["duplicate_suppress_ms"] = s.DuplicateSuppressMs,
+            ["filter_cast_devices"] = s.FilterCastDevices,
+        };
+        var hdtArr = new System.Text.Json.Nodes.JsonArray();
+        foreach (var t in s.HiddenDeviceTypes) hdtArr.Add(t);
+        json["hidden_device_types"] = hdtArr;
+        return json;
+    }
 
     // ---------------------------------------------------------------- ILauncherService 实现
 
@@ -1835,5 +2051,172 @@ public sealed class IpcLauncherService : ILauncherService
         foreach (var r in resp.GetProperty("payload").GetProperty("rules").EnumerateArray())
             list.Add(ParseDryRunRule(r));
         return list;
+    }
+
+    // ---------------------------------------------------------------- v3：日志 / 场景 / 单条规则导入导出
+
+    public bool ClearLogs()
+    {
+        try
+        {
+            var resp = Request("log.clear", Payload(_ => { }));
+            if (resp.GetProperty("payload").TryGetProperty("ok", out var ok) && ok.GetBoolean())
+            {
+                // daemon 已清空内存日志；本端缓存的推送条目与历史段同样作废，
+                // 否则清空后界面会继续显示旧日志（直到 TTL 到期，甚至被推送条目永久残留）。
+                while (_liveLogs.TryDequeue(out _)) { }
+                _liveLogVersion++;
+                lock (_snapLock)
+                {
+                    _logCache = null;
+                    _logCacheAt = 0;
+                    _logMerged = null;
+                    _logMergedCount = -1;
+                    _logMergedVersion = -1;
+                }
+                NotifyNow();
+                return true;
+            }
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static SceneConfig ParseScene(System.Text.Json.JsonElement j)
+    {
+        var s = new SceneConfig
+        {
+            Id = j.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
+            Name = j.TryGetProperty("name", out var nm) ? nm.GetString() ?? "" : "",
+        };
+        if (j.TryGetProperty("rule_ids", out var ids) && ids.ValueKind == System.Text.Json.JsonValueKind.Array)
+            foreach (var it in ids.EnumerateArray())
+            {
+                var rid = it.GetString();
+                if (!string.IsNullOrEmpty(rid)) s.RuleIds.Add(rid);
+            }
+        return s;
+    }
+
+    public IReadOnlyList<SceneConfig> GetScenes()
+    {
+        var p = Request("scene.get_list", Payload(_ => { })).GetProperty("payload");
+        var list = new List<SceneConfig>();
+        if (p.TryGetProperty("scenes", out var arr) && arr.ValueKind == System.Text.Json.JsonValueKind.Array)
+            foreach (var s in arr.EnumerateArray())
+                list.Add(ParseScene(s));
+        return list;
+    }
+
+    public (SceneConfig? Scene, string Error) SaveScene(SceneConfig scene, bool isNew)
+    {
+        try
+        {
+            var payload = Payload(o =>
+            {
+                var sj = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["name"] = scene.Name,
+                };
+                if (!isNew && !string.IsNullOrEmpty(scene.Id)) sj["id"] = scene.Id;
+                var ids = new System.Text.Json.Nodes.JsonArray();
+                foreach (var rid in scene.RuleIds) ids.Add(rid);
+                sj["rule_ids"] = ids;
+                o["scene"] = sj;
+            });
+            var p = Request("scene.save", payload).GetProperty("payload");
+            var sc = p.TryGetProperty("scene", out var sjOut) ? ParseScene(sjOut) : null;
+            // 场景清单变化的刷新由 daemon 的 scenes.changed 广播统一触发（其它界面也会收到），
+            // 本端页面另有自己的 ReloadScenes 即时刷新，这里不再重复触发。
+            NotifyNow();
+            return (sc, "");
+        }
+        catch (Exception ex)
+        {
+            return (null, ex.Message);
+        }
+    }
+
+    public string DeleteScene(string sceneId)
+    {
+        try
+        {
+            Request("scene.delete", Payload(o => o["id"] = sceneId));
+            NotifyNow();
+            return "";
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    public string ApplyScene(string sceneId)
+    {
+        try
+        {
+            Request("scene.apply", Payload(o => o["id"] = sceneId));
+            // 场景切换会批量改变规则的启用状态：失效规则缓存并立即通知刷新
+            InvalidateRuleCache();
+            NotifyNow();
+            return "";
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    public (string? Json, string Error) ExportRuleJson(string ruleId)
+    {
+        try
+        {
+            var p = Request("rule.export", Payload(o => o["id"] = ruleId)).GetProperty("payload");
+            if (!p.TryGetProperty("rule", out var rule) ||
+                rule.ValueKind != System.Text.Json.JsonValueKind.Object)
+                return (null, "规则导出失败");
+            // 导出为带缩进的独立 JSON，便于阅读与手工编辑
+            return (System.Text.Json.JsonSerializer.Serialize(rule), "");
+        }
+        catch (Exception ex)
+        {
+            return (null, ex.Message);
+        }
+    }
+
+    public (RuleConfig? Rule, string Error) ImportRuleJson(string json)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            // 兼容导出文件直接是规则对象，或包一层 { "rule": {...} }
+            var ruleEl = root.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                         root.TryGetProperty("rule", out var wrapped) &&
+                         wrapped.ValueKind == System.Text.Json.JsonValueKind.Object
+                ? wrapped : root;
+            if (ruleEl.ValueKind != System.Text.Json.JsonValueKind.Object)
+                return (null, "规则文件格式不正确");
+            var node = System.Text.Json.Nodes.JsonNode.Parse(ruleEl.GetRawText());
+            var payload = Payload(o => o["rule"] = node);
+            var p = Request("rule.import", payload).GetProperty("payload");
+            RuleConfig? parsed = null;
+            if (p.TryGetProperty("rule", out var rOut) && rOut.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                parsed = ParseRule(rOut);
+                _ruleStatus[parsed.Id] = (RuleStatus)(
+                    rOut.TryGetProperty("runtime", out var rt) ? rt.GetProperty("status").GetInt32() : 0);
+            }
+            InvalidateRuleCache();
+            NotifyNow();
+            return (parsed, "");
+        }
+        catch (Exception ex)
+        {
+            return (null, ex.Message);
+        }
     }
 }

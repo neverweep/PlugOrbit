@@ -131,12 +131,16 @@ public sealed partial class ApplicationPage : Page
 
         // 差分更新：保留整表滚动位置与行容器；运行状态等字段变化走 INotifyPropertyChanged
         ListDiff.Apply(_visibleRows, rows, r => r.App.Id, (dst, src) => dst.Update(src));
+        // 空态文案区分「完全没有程序」与「筛选后为空」，避免与工具行计数重复表达同一信息
+        TxtNoApp.Text = L10n.Translate(_allRows.Count == 0
+            ? "尚未关联任何程序。在规则编辑器里为规则绑定程序后会显示在这里。"
+            : "没有符合条件的程序");
         TxtNoApp.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        TxtCount.Text = L10n.Translate(
-            rows.Count == 0
-            ? "没有符合条件的程序"
-            : $"共 {rows.Count} 个关联程序" + (rows.Count != _allRows.Count ? $"（总计 {_allRows.Count} 个）" : ""))
-;
+        // 计数只表达「有多少条」，为空时留白（空态已给出说明）
+        TxtCount.Text = rows.Count == 0
+            ? string.Empty
+            : L10n.Translate($"共 {rows.Count} 个关联程序" + (rows.Count != _allRows.Count ? $"（总计 {_allRows.Count} 个）" : ""));
+
     }
 
     private static bool Contains(string? text, string keyword) =>

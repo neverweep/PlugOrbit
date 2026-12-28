@@ -5,6 +5,7 @@ using PlugOrbit.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using WinRT.Interop;
 
 namespace PlugOrbit;
 
@@ -19,6 +20,10 @@ public sealed partial class RulePage : Page
     /// <summary>卡片集合（常驻，配合 ListDiff 差分更新，避免每次推送整表重建）。</summary>
     private readonly System.Collections.ObjectModel.ObservableCollection<RuleCardViewModel> _rows = new();
     private bool _suppressToggle;
+    /// <summary>场景下拉当前项（场景 Id），空 = 未选。</summary>
+    private List<SceneConfig> _scenes = new();
+    private string _selectedSceneId = "";
+    private bool _sceneLoading;
 
     public RulePage()
     {
@@ -27,6 +32,8 @@ public sealed partial class RulePage : Page
         Loaded += (s, e) =>
         {
             _service.StateChanged += Refresh;
+            _service.ScenesChanged += ReloadScenes;
+            ReloadScenes();
             // 测试钩子：HL_UI_DRYRUN / HL_UI_DIAGNOSE=1 时自动打开对应报告，供截图与 UIA 验收。
             // 生产环境不设这些变量，行为不变。
             if (Environment.GetEnvironmentVariable("HL_UI_DRYRUN") == "1")
@@ -38,7 +45,11 @@ public sealed partial class RulePage : Page
                 DispatcherQueue.TryEnqueue(() => BtnDiagnose_Click(this, new RoutedEventArgs()));
             }
         };
-        Unloaded += (s, e) => _service.StateChanged -= Refresh;
+        Unloaded += (s, e) =>
+        {
+            _service.StateChanged -= Refresh;
+            _service.ScenesChanged -= ReloadScenes;
+        };
     }
 
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
@@ -88,12 +99,16 @@ public sealed partial class RulePage : Page
                 {
                     _suppressToggle = false;
                 }
-                TxtCount.Text = L10n.Translate(
-                    rules.Count == 0
+                // 副标题只表达「共有多少条 / 已启用多少条 / 当前显示多少条」，为空时留白（空态给出引导）
+                TxtCount.Text = rules.Count == 0
+                    ? string.Empty
+                    : L10n.Translate($"共 {rules.Count} 条规则 · {rules.Count(r => r.Enabled)} 条已启用"
+                                     + (shown.Count != rules.Count ? $" · 显示 {shown.Count} 条" : string.Empty));
+                // 空态区分「一条规则都没有」与「筛选后为空」，避免与筛选条件混淆
+                TxtNoRule.Text = L10n.Translate(rules.Count == 0
                     ? "暂无规则，点击「新建规则」开始创建"
-                    : $"共 {rules.Count} 条规则 · {rules.Count(r => r.Enabled)} 条已启用"
-                      + (shown.Count != rules.Count ? $" · 显示 {shown.Count} 条" : string.Empty))
-;
+                    : "没有符合筛选条件的规则");
+                TxtNoRule.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             },
             ex =>
             {
@@ -125,7 +140,7 @@ public sealed partial class RulePage : Page
                 Content = ex.Message,
                 CloseButtonText = L10n.Translate("关闭"),
             };
-            await dialog.ShowAsync();
+            await dialog.ShowDialogAsync();
         }
         finally
         {
@@ -151,7 +166,7 @@ public sealed partial class RulePage : Page
                 Content = ex.Message,
                 CloseButtonText = L10n.Translate("关闭"),
             };
-            await dialog.ShowAsync();
+            await dialog.ShowDialogAsync();
         }
         finally
         {
@@ -196,7 +211,7 @@ public sealed partial class RulePage : Page
                 Title = L10n.Translate("复制规则失败"),
                 Content = ex.Message,
                 CloseButtonText = L10n.Translate("关闭"),
-            }.ShowAsync();
+            }.ShowDialogAsync();
         }
     }
 
@@ -219,7 +234,7 @@ public sealed partial class RulePage : Page
                 Title = L10n.Translate("测试规则失败"),
                 Content = ex.Message,
                 CloseButtonText = L10n.Translate("关闭"),
-            }.ShowAsync();
+            }.ShowDialogAsync();
         }
     }
 
@@ -237,7 +252,7 @@ public sealed partial class RulePage : Page
             CloseButtonText = L10n.Translate("取消"),
             DefaultButton = ContentDialogButton.Close,
         };
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        if (await dialog.ShowDialogAsync() == ContentDialogResult.Primary)
         {
             try
             {
@@ -251,7 +266,7 @@ public sealed partial class RulePage : Page
                     Title = L10n.Translate("删除规则失败"),
                     Content = ex.Message,
                     CloseButtonText = L10n.Translate("关闭"),
-                }.ShowAsync();
+                }.ShowDialogAsync();
             }
         }
     }
@@ -280,12 +295,299 @@ public sealed partial class RulePage : Page
                 Title = L10n.Translate("保存规则失败"),
                 Content = ex.Message,
                 CloseButtonText = L10n.Translate("关闭"),
-            }.ShowAsync();
+            }.ShowDialogAsync();
         }
     }
 
     private static RuleConfig? TagRule(object sender) =>
         (sender as FrameworkElement)?.Tag as RuleConfig;
+
+    // ---------------------------------------------------------------- 场景（互斥启用一组规则）
+
+    /// <summary>加载场景下拉（后台取数，回到 UI 线程填充）。</summary>
+    private void ReloadScenes()
+    {
+        PlugOrbit.Helpers.UiRefresh.Post(
+            DispatcherQueue,
+            () => _service.GetScenes(),
+            scenes =>
+            {
+                _sceneLoading = true;
+                try
+                {
+                    _scenes = scenes.ToList();
+                    CmbScene.Items.Clear();
+                    foreach (var s in _scenes)
+                        CmbScene.Items.Add(new ComboBoxItem
+                        {
+                            // 场景名是用户数据，不能用整串片段替换（会把名字里的全角标点也改写）：
+                            // 用本地化格式串拼接名称与规则条数。
+                            Content = string.Format(L10n.T("Scene.ItemFmt", "{0}（{1} 条）"),
+                                                     s.Name, s.RuleIds.Count),
+                            Tag = s.Id,
+                        });
+                    var idx = _scenes.FindIndex(s => s.Id == _selectedSceneId);
+                    CmbScene.SelectedIndex = idx >= 0 ? idx : (_scenes.Count > 0 ? 0 : -1);
+                    if (idx < 0 && _scenes.Count > 0) _selectedSceneId = _scenes[0].Id;
+                }
+                finally
+                {
+                    _sceneLoading = false;
+                }
+            },
+            _ => { /* 场景读取失败不影响规则列表使用 */ });
+    }
+
+    private SceneConfig? SelectedScene()
+    {
+        if (CmbScene.SelectedItem is ComboBoxItem item && item.Tag is string id)
+            return _scenes.FirstOrDefault(s => s.Id == id);
+        return null;
+    }
+
+    private void Scene_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_sceneLoading) return;
+        if (CmbScene.SelectedItem is ComboBoxItem item && item.Tag is string id)
+            _selectedSceneId = id;
+    }
+
+    private async void BtnSceneApply_Click(object sender, RoutedEventArgs e)
+    {
+        var scene = SelectedScene();
+        if (scene is null)
+        {
+            await ShowInfo(L10n.T("Scene.None", "未选择场景"), L10n.T("Scene.NoneBody", "请先在下拉框中选择一个场景。"));
+            return;
+        }
+        try
+        {
+            var err = await Task.Run(() => _service.ApplyScene(scene.Id));
+            if (err.Length > 0)
+                await ShowInfo(L10n.T("Scene.ApplyFail", "应用场景失败"), err);
+            else
+                Refresh();
+        }
+        catch (Exception ex)
+        {
+            await ShowInfo(L10n.T("Scene.ApplyFail", "应用场景失败"), ex.Message);
+        }
+    }
+
+    private async void BtnSceneNew_Click(object sender, RoutedEventArgs e)
+    {
+        var name = await PromptText(L10n.T("Scene.NewTitle", "新建场景"),
+            L10n.T("Scene.NewBody", "场景将保存当前已启用的规则（场景内规则启用，其余禁用）。"), "");
+        if (name is null) return;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            await ShowInfo(L10n.T("Scene.NameEmpty", "场景名称不能为空"), "");
+            return;
+        }
+        var enabled = await Task.Run(() => _service.GetRules().Where(r => r.Enabled).Select(r => r.Id).ToList());
+        var scene = new SceneConfig { Name = name.Trim(), RuleIds = enabled };
+        var (saved, err) = await Task.Run(() => _service.SaveScene(scene, true));
+        if (saved is null || err.Length > 0)
+        {
+            await ShowInfo(L10n.T("Scene.SaveFail", "保存场景失败"), err);
+            return;
+        }
+        _selectedSceneId = saved.Id;
+        ReloadScenes();
+        Refresh();
+    }
+
+    private async void BtnSceneEdit_Click(object sender, RoutedEventArgs e)
+    {
+        var scene = SelectedScene();
+        if (scene is null)
+        {
+            await ShowInfo(L10n.T("Scene.None", "未选择场景"), L10n.T("Scene.NoneBody", "请先在下拉框中选择一个场景。"));
+            return;
+        }
+        var rules = await Task.Run(() => _service.GetRules());
+        if (rules.Count == 0)
+        {
+            await ShowInfo(L10n.T("Scene.RulesEmpty", "暂无规则，请先创建规则。"), "");
+            return;
+        }
+        var listPanel = new StackPanel { Spacing = 8 };
+        var checks = new List<CheckBox>();
+        foreach (var r in rules)
+        {
+            var cb = new CheckBox
+            {
+                Content = r.Name,
+                IsChecked = scene.RuleIds.Contains(r.Id),
+                Tag = r.Id,
+            };
+            checks.Add(cb);
+            listPanel.Children.Add(cb);
+        }
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = L10n.T("Scene.EditTitle", "编辑场景规则"),
+            Content = new ScrollViewer { Content = listPanel, MaxHeight = 360 },
+            PrimaryButtonText = L10n.T("Scene.Save", "保存"),
+            CloseButtonText = L10n.T("Scene.Cancel", "取消"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        if (await dialog.ShowDialogAsync() != ContentDialogResult.Primary) return;
+        scene.RuleIds = checks.Where(c => c.IsChecked == true)
+            .Select(c => c.Tag as string ?? "")
+            .Where(id => id.Length > 0).ToList();
+        var (saved, err) = await Task.Run(() => _service.SaveScene(scene, false));
+        if (saved is null || err.Length > 0)
+        {
+            await ShowInfo(L10n.T("Scene.SaveFail", "保存场景失败"), err);
+            return;
+        }
+        ReloadScenes();
+    }
+
+    private async void BtnSceneRename_Click(object sender, RoutedEventArgs e)
+    {
+        var scene = SelectedScene();
+        if (scene is null)
+        {
+            await ShowInfo(L10n.T("Scene.None", "未选择场景"), L10n.T("Scene.NoneBody", "请先在下拉框中选择一个场景。"));
+            return;
+        }
+        var name = await PromptText(L10n.T("Scene.RenameTitle", "重命名场景"), scene.Name, scene.Name);
+        if (name is null) return;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            await ShowInfo(L10n.T("Scene.NameEmpty", "场景名称不能为空"), "");
+            return;
+        }
+        scene.Name = name.Trim();
+        var (saved, err) = await Task.Run(() => _service.SaveScene(scene, false));
+        if (saved is null || err.Length > 0)
+        {
+            await ShowInfo(L10n.T("Scene.SaveFail", "保存场景失败"), err);
+            return;
+        }
+        _selectedSceneId = saved.Id;
+        ReloadScenes();
+    }
+
+    private async void BtnSceneDelete_Click(object sender, RoutedEventArgs e)
+    {
+        var scene = SelectedScene();
+        if (scene is null)
+        {
+            await ShowInfo(L10n.T("Scene.None", "未选择场景"), L10n.T("Scene.NoneBody", "请先在下拉框中选择一个场景。"));
+            return;
+        }
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = L10n.T("Scene.DeleteTitle", "确认删除场景"),
+            Content = string.Format(L10n.T("Scene.DeleteBody", "确定删除场景「{0}」吗？规则本身不受影响。"), scene.Name),
+            PrimaryButtonText = L10n.T("Scene.Delete", "删除"),
+            CloseButtonText = L10n.T("Scene.Cancel", "取消"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowDialogAsync() != ContentDialogResult.Primary) return;
+        var err = await Task.Run(() => _service.DeleteScene(scene.Id));
+        if (err.Length > 0)
+        {
+            await ShowInfo(L10n.T("Scene.DeleteFail", "删除场景失败"), err);
+            return;
+        }
+        if (_selectedSceneId == scene.Id) _selectedSceneId = "";
+        ReloadScenes();
+    }
+
+    // ---------------------------------------------------------------- 单条规则导出 / 导入
+
+    private async void BtnExport_Click(object sender, RoutedEventArgs e)
+    {
+        var rule = TagRule(sender);
+        if (rule is null) return;
+        var (json, err) = await Task.Run(() => _service.ExportRuleJson(rule.Id));
+        if (json is null || err.Length > 0)
+        {
+            await ShowInfo(L10n.T("Rule.ExportFail", "导出规则失败"), err);
+            return;
+        }
+        try
+        {
+            var picker = new Windows.Storage.Pickers.FileSavePicker();
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(MainWindow.Instance!));
+            picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary;
+            var safeName = string.Join("_", rule.Name.Split(System.IO.Path.GetInvalidFileNameChars()));
+            picker.SuggestedFileName = "PlugOrbit-rule-" + (safeName.Length == 0 ? rule.Id : safeName);
+            picker.FileTypeChoices.Add(L10n.T("Rule.JsonFile", "JSON 文件"), new List<string> { ".json" });
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+            await Windows.Storage.FileIO.WriteTextAsync(file, json);
+        }
+        catch (Exception ex)
+        {
+            await ShowInfo(L10n.T("Rule.ExportFail", "导出规则失败"), ex.Message);
+        }
+    }
+
+    private async void BtnImport_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var picker = new Windows.Storage.Pickers.FileOpenPicker();
+            InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(MainWindow.Instance!));
+            picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary;
+            picker.FileTypeFilter.Add(".json");
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return;
+            var json = await Windows.Storage.FileIO.ReadTextAsync(file);
+            var (rule, err) = await Task.Run(() => _service.ImportRuleJson(json));
+            if (rule is null || err.Length > 0)
+            {
+                await ShowInfo(L10n.T("Rule.ImportFail", "导入规则失败"), err);
+                return;
+            }
+            await ShowInfo(L10n.T("Rule.ImportDone", "导入规则成功"),
+                string.Format(L10n.T("Rule.ImportDoneBody", "已导入规则「{0}」。"), rule.Name));
+            Refresh();
+        }
+        catch (Exception ex)
+        {
+            await ShowInfo(L10n.T("Rule.ImportFail", "导入规则失败"), ex.Message);
+        }
+    }
+
+    private async Task ShowInfo(string title, string body)
+    {
+        await new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = title,
+            Content = body,
+            CloseButtonText = L10n.Translate("关闭"),
+        }.ShowDialogAsync();
+    }
+
+    /// <summary>单行文本输入对话框：返回输入内容；取消返回 null。</summary>
+    private async Task<string?> PromptText(string title, string placeholder, string initial)
+    {
+        var box = new TextBox
+        {
+            Text = initial,
+            PlaceholderText = placeholder,
+            Style = (Style)Application.Current.Resources["HlTextBox"],
+        };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = title,
+            Content = box,
+            PrimaryButtonText = L10n.Translate("确定"),
+            CloseButtonText = L10n.Translate("取消"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        return await dialog.ShowDialogAsync() == ContentDialogResult.Primary ? box.Text : null;
+    }
 
     /// <summary>
     /// 深拷贝规则（编辑 / 复制共用）。必须逐字段覆盖全部模型字段：
@@ -318,8 +620,40 @@ public sealed partial class RulePage : Page
         };
         copy.Applications.AddRange(rule.Applications.Select(CloneApp));
         copy.Services.AddRange(rule.Services.Select(CloneSvc));
+        // v3 动作链：漏拷会让编辑保存 / 复制规则时动作链被静默清空
+        copy.ActionSteps.AddRange((rule.ActionSteps ?? new()).Select(CloneStep));
         return copy;
     }
+
+    /// <summary>深拷贝动作链步骤（全部字段）。</summary>
+    public static Models.ActionStep CloneStep(Models.ActionStep s) => new()
+    {
+        Kind = s.Kind,
+        Enabled = s.Enabled,
+        DelayMs = s.DelayMs,
+        TargetRuleId = s.TargetRuleId,
+        TargetApplicationId = s.TargetApplicationId,
+        TargetServiceName = s.TargetServiceName,
+        ServiceStart = s.ServiceStart,
+        CommandLine = s.CommandLine,
+        WorkingDirectory = s.WorkingDirectory,
+        AskUser = s.AskUser,
+    };
+
+    /// <summary>深拷贝事件源条件（进程 / 窗口 / 定时）。</summary>
+    private static Models.EventSourceCondition CloneSource(Models.EventSourceCondition? s) => s is null
+        ? new Models.EventSourceCondition()
+        : new Models.EventSourceCondition
+        {
+            Type = s.Type,
+            Process = ClonePattern(s.Process),
+            ProcessEvent = s.ProcessEvent,
+            WindowTitle = ClonePattern(s.WindowTitle),
+            WindowClass = ClonePattern(s.WindowClass),
+            WindowEvent = s.WindowEvent,
+            ScheduleMinute = s.ScheduleMinute,
+            ScheduleDaysMask = s.ScheduleDaysMask,
+        };
 
     private static DisconnectPolicy CloneDisconnect(DisconnectPolicy? d) => d is null
         ? new DisconnectPolicy()
@@ -384,6 +718,16 @@ public sealed partial class RulePage : Page
             Name = ClonePattern(n.Name),
             PropertyKey = n.PropertyKey,
             Property = ClonePattern(n.Property),
+            // 设备类型专有设置（专有条件）也必须完整拷贝，否则编辑保存 / 复制规则时
+            // 无线网卡 / 有线链路 / 设备数量等条件会被静默重置为 None。
+            Specific = n.Specific,
+            LinkConnected = n.LinkConnected,
+            WifiMode = n.WifiMode,
+            Ssid = ClonePattern(n.Ssid),
+            CountOp = n.CountOp,
+            CountValue = n.CountValue,
+            // v3 事件源条件：进程/窗口/定时字段同样必须完整拷贝
+            Source = CloneSource(n.Source),
         };
 }
 
@@ -415,6 +759,7 @@ public class RuleCardViewModel : INotifyPropertyChanged
         Rule.Services = s.Services;
         Rule.Disconnect = s.Disconnect;
         Rule.Execution = s.Execution;
+        Rule.ActionSteps = s.ActionSteps;
         // 放在最后：Enabled 变化触发开关控件回写 IsOn，进而触发 RuleToggle_Toggled，
         // 此时 Rule 其它字段已是新值；Handle 中会用当前 _suppressToggle 屏蔽回写。
         Rule.Enabled = s.Enabled;
@@ -425,6 +770,8 @@ public class RuleCardViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ConditionSummary)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AppSummary)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisconnectSummaryText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActionSummary)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActionSummaryVisible)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Rule"));
     }
 
@@ -446,6 +793,12 @@ public class RuleCardViewModel : INotifyPropertyChanged
     };
 
     public string DisconnectSummaryText => L10n.Translate(RuleDisplay.DisconnectSummary(Rule));
+
+    /// <summary>动作链摘要（无启用步骤时为空）。</summary>
+    public string ActionSummary => L10n.Translate(RuleDisplay.ActionStepsSummary(Rule));
+
+    public Visibility ActionSummaryVisible =>
+        ActionSummary.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
     // 属性变化统一由 Update 用空属性名整行刷新；PropertyChanged 保留给 XAML 绑定。
     public event PropertyChangedEventHandler? PropertyChanged;

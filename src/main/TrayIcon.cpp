@@ -3,9 +3,12 @@
 #include <shlwapi.h>
 #include "../common/Types.h"
 #include "../config/ConfigManager.h"
+#include "../engine/StateManager.h"
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <deque>
+#include <set>
 #include <vector>
 #include <string>
 
@@ -230,20 +233,6 @@ bool TrayIcon::create(HWND hwnd, HINSTANCE hInst, UINT callbackMsg) {
     return true;
 }
 
-// 辅助函数：创建纯消息窗口用于托盘通知
-static HWND CreateMessageWindow() {
-    // 模块句柄取自当前进程
-    HINSTANCE hInst = GetModuleHandleA(nullptr);
-    WNDCLASSEXW wc{
-        .cbSize = sizeof(WNDCLASSEXW),
-        .lpfnWndProc = DefWindowProc,
-        .hInstance = hInst,
-        .lpszClassName = L"PlugOrbitTrayMessageWindow"
-    };
-    RegisterClassExW(&wc);
-    return CreateWindowExW(0, wc.lpszClassName, L"TrayMessageWindow", 0, 0,0,0,0, HWND_MESSAGE, nullptr, hInst, nullptr);
-}
-
 void TrayIcon::destroy() {
     if (!created_) return;
     NOTIFYICONDATAW nid{};
@@ -339,6 +328,40 @@ MenuColors menuColors(bool dark) {
             RGB(0x1B, 0x1B, 0x1B), RGB(0xD5, 0xD5, 0xD5)};
 }
 
+// 托盘菜单语言：与 UI 的 L10n.SelectedLanguage 保持同一注册表键
+// HKCU\SOFTWARE\PlugOrbit\UI\Language（auto / zh-CN / en-US）。
+// 每次右键实时读取，切换语言后无需重启 daemon。
+bool trayMenuChinese() {
+    wchar_t buf[32]{};
+    DWORD n = GetEnvironmentVariableW(L"HL_TRAY_LANG", buf, 32);
+    std::wstring sel;
+    if (n > 0 && n < 32) {
+        sel = buf;
+    } else {
+        wchar_t reg[32]{};
+        DWORD size = sizeof(reg);
+        if (RegGetValueW(HKEY_CURRENT_USER, L"SOFTWARE\\PlugOrbit\\UI", L"Language",
+                         RRF_RT_REG_SZ, nullptr, reg, &size) == ERROR_SUCCESS) {
+            sel = reg;
+        }
+    }
+    if (sel == L"zh-CN") return true;
+    if (sel == L"en-US") return false;
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
+}
+
+// 反推当前生效场景：规则启用集合与某场景 ruleIds 完全一致时即视为该场景已激活。
+// 不额外持久化 active_scene_id，避免 UI 手动改规则开关后标记失真。
+std::wstring activeSceneId(const hl::Config& cfg) {
+    std::set<std::wstring> enabled;
+    for (const auto& r : cfg.rules) if (r.enabled) enabled.insert(r.id);
+    for (const auto& s : cfg.scenes) {
+        std::set<std::wstring> want(s.ruleIds.begin(), s.ruleIds.end());
+        if (want == enabled) return s.id;
+    }
+    return {};
+}
+
 void appendItem(HMENU menu, UINT id, const wchar_t* text, bool separator = false) {
     g_menuItems.push_back(MenuDrawItem{id, text ? text : L"", separator});
     // owner-draw：itemData 指向 g_menuItems 尾元素（容器在 TrackPopupMenu 期间不变）
@@ -367,23 +390,56 @@ void TrayIcon::showContextMenu(const POINT& pt) {
     mi.dwStyle = MNS_NOCHECK;
     SetMenuInfo(hMenu, &mi);
 
-    appendItem(hMenu, IDM_SHOW, L"Show main window");
-    appendItem(hMenu, IDM_PAUSE, L"Pause/Resume monitoring");
+    const bool zh = trayMenuChinese();
+    const bool paused = hl::StateManager::instance().monitoringPaused();
+    appendItem(hMenu, IDM_SHOW, zh ? L"显示主窗口" : L"Show main window");
+    appendItem(hMenu, IDM_PAUSE, zh ? (paused ? L"恢复监控" : L"暂停监控")
+                                    : (paused ? L"Resume monitoring" : L"Pause monitoring"));
     appendItem(hMenu, 0, nullptr, true);
-    appendItem(hMenu, IDM_DEVICE_STATUS, L"Device status");
+    appendItem(hMenu, IDM_DEVICE_STATUS, zh ? L"设备状态" : L"Device status");
+
+    // 场景子菜单：有场景时出现，点击即互斥启用该场景内的规则。
+    HMENU hSceneSub = nullptr;
+    const auto cfg = hl::ConfigManager::instance().snapshot();
+    if (!cfg.scenes.empty()) {
+        appendItem(hMenu, 0, nullptr, true);
+        hSceneSub = CreatePopupMenu();
+        MENUINFO smi{};
+        smi.cbSize = sizeof(smi);
+        smi.fMask = MIM_BACKGROUND | MIM_STYLE;
+        smi.hbrBack = backBrush;
+        smi.dwStyle = MNS_NOCHECK;
+        SetMenuInfo(hSceneSub, &smi);
+
+        const std::wstring active = activeSceneId(cfg);
+        const size_t count = std::min<size_t>(cfg.scenes.size(), kSceneMenuMax);
+        for (size_t i = 0; i < count; ++i) {
+            const std::wstring label = (cfg.scenes[i].id == active ? L"✓ " : L"   ")
+                                     + cfg.scenes[i].name;
+            appendItem(hSceneSub, kSceneMenuBase + static_cast<UINT>(i), label.c_str());
+        }
+        // owner-draw 父项：用 "▸" 提示有子菜单（MNS_NOCHECK 下系统不画箭头）
+        const std::wstring parentText = zh ? L"切换场景 ▸" : L"Scenes ▸";
+        g_menuItems.push_back(MenuDrawItem{0, parentText, false});
+        AppendMenuW(hMenu, MF_OWNERDRAW | MF_POPUP, reinterpret_cast<UINT_PTR>(hSceneSub),
+                    reinterpret_cast<LPCWSTR>(&g_menuItems.back()));
+    }
+
     appendItem(hMenu, 0, nullptr, true);
-    appendItem(hMenu, IDM_EXIT, L"Exit");
+    appendItem(hMenu, IDM_EXIT, zh ? L"退出" : L"Exit");
 
     SetForegroundWindow(hwnd_);
     TrackPopupMenu(hMenu, TPM_RIGHTALIGN | TPM_BOTTOMALIGN, pt.x, pt.y, 0, hwnd_, nullptr);
     // 让菜单在失焦时能正常关闭（标准托盘菜单惯例）。
     PostMessageW(hwnd_, WM_NULL, 0, 0);
     DestroyMenu(hMenu);
+    if (hSceneSub) DestroyMenu(hSceneSub);
     DeleteObject(backBrush);
     g_menuItems.clear();
 }
 
 bool TrayIcon::handleMenuDraw(UINT msg, WPARAM wParam, LPARAM lParam) {
+    (void)wParam;
     if (msg == WM_MEASUREITEM && lParam &&
         ((MEASUREITEMSTRUCT*)lParam)->CtlType == ODT_MENU) {
         auto* mis = (MEASUREITEMSTRUCT*)lParam;
