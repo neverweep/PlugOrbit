@@ -43,6 +43,8 @@ bool DeviceMonitor::initialize(HWND hwnd, const Settings& settings, DeviceEventC
     storageNotify_ = storage_->registerNotification(hwnd);
     // 投屏/网络发现设备过滤开关随设置注入（默认开，见 Settings.filterCastDevices）
     pnp_->setFilterCastDevices(settings_.filterCastDevices);
+    // 状态稳定次数：网络是纯轮询通道，稳定阈值在 NetworkMonitor 轮询差分层生效
+    network_->setStableCountThreshold(settings_.stateStableCount);
 
     usb_->setCallback([this](const DeviceEvent& e) { emit(e); });
     pnp_->setCallback([this](const DeviceEvent& e) { emit(e); });
@@ -58,6 +60,7 @@ bool DeviceMonitor::initialize(HWND hwnd, const Settings& settings, DeviceEventC
 void DeviceMonitor::applySettings(const Settings& settings) {
     settings_ = settings;
     pnp_->setFilterCastDevices(settings_.filterCastDevices);
+    network_->setStableCountThreshold(settings_.stateStableCount);
 }
 
 void DeviceMonitor::shutdown() {

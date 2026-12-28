@@ -132,7 +132,7 @@
 | 试运行（只读求值 + 逐条件解释） | 完整 | `DryRun.cpp`；DryRunTests 15 项；daemon rule.dry_run 支持草稿 |
 | 规则诊断（运行时状态 + 最近日志 + 一句话结论） | 完整 | rule.diagnose（`IpcDataHandlers.cpp:378-446`） |
 | **规则优先级（priority 字段）** | **部分（存储有、执行无）** | `Types.h:500`、`ModelJson.cpp:412,503`、UI `RuleEditorPage.xaml:155`（提示「数值越小越先执行」）；`grep priority src/engine src/daemon` 零命中——引擎无排序/队列/仲裁。UI 提示与实现不符 |
-| **状态稳定次数（stateStableCount）** | **部分（设置有、策略未接线）** | `Types.h:542`、设置页 `SettingsPage.xaml:156`、DeviceRegistry.stableCount 计数存在（`DeviceRegistry.cpp:42-49`）；但无任何消费方按 settings.stateStableCount 采信/拒绝事件（grep src/hardware src/engine 零命中） |
+| **状态稳定次数（stateStableCount）** | **完整（第 4 轮接线，轮询通道）** | `Types.h:542` -> `DeviceMonitor::applySettings/initialize` 下发 `NetworkMonitor::setStableCountThreshold`；`NetworkMonitor::verifyNetworkStates` 连接状态差分改用 `DecideStableConn`（`src/hardware/NetworkStable.h` 纯函数，7 项单测）连续 N 轮一致才发 NetworkConnected/Disconnected 事件（N=1 等价旧行为；SSID 两轮确认保留不变）；USB/蓝牙有广播主通道兜底不拦截（防永久吞事件）；实机验证 settings.update 热更新生效 |
 | **条件持续满足 N 秒 / 状态边沿（false→true）** | 未实现 | 仅 triggerDelayMs 间接近似（延迟期需保持）；无显式边沿语义 |
 | 条件未知/离线策略 | 部分 | 设备不存在判 false（`ConditionEval.h:29` 空组语义）；无用户可配的「未知=满足/不满足」策略 |
 | 动作模型（超时/取消/重试/幂等/快照） | 部分 | 确认框 60s + 取消事件 + Wait 分片取消有；无通用超时/重试/补偿 |
@@ -178,7 +178,7 @@
 | --- | --- | --- | --- |
 | R1 | RunCommand 依赖 PATH 解析 `cmd.exe`（劫持面）+ 无 CREATE_NO_WINDOW + 无超时/退出码 | 中 | **已修复（第 1 轮）**：显式 System32 路径 + CREATE_NO_WINDOW + Job Object 超时/取消终止进程树 + 退出码语义；146 项测试含 10 项命令执行器用例全绿 |
 | R2 | RunCommand 原样字符串语义（与「运行」对话框一致）意味着命令本身可执行任意操作 | 设计固有 | 保留语义 + askUser 可选确认 + 文档明示；不做白名单（会破坏既有用法） |
-| R3 | `priority`/`stateStableCount`/`waitForProcess` 三字段 UI 可配置但引擎不消费 | 中（误导用户） | **waitForProcess 已接线（第 4 轮）**：启动后等待退出再继续（10 分钟上限+可中断）；剩余 priority/stateStableCount 待接线 |
+| R3 | `priority`/`stateStableCount`/`waitForProcess` 三字段 UI 可配置但引擎不消费 | 中（误导用户） | **waitForProcess（第 4 轮）+ stateStableCount（第 4 轮）已接线**；剩余 priority 待接线（需引擎排序/仲裁设计） |
 | R4 | StateManager 仅内存，daemon 重启后 lastResult/maxTriggers 丢失 | 低 | 文案已提示（maxTriggers「重启后台服务后计数归零」）；持久化列入 P0 待办 |
 | R5 | 无条件/动作恢复层（快照、所有权、仲裁） | 设计缺口 | P0/P2 路线图项；音频等「可逆动作」落地前必须先建 |
 | R6 | 试运行动作链摘要未在 UI 呈现 | 低 | **已修复（第 2 轮）**：解析 + 渲染 + 双语键，L10n 1243 键对称（第 3 轮执行历史页签后增至 1264） |
@@ -194,7 +194,7 @@
 
 ## 4. 测试基线
 
-- C++ 单元测试 151 项（`build-vs\Release\PlugOrbitTests.exe` 本机 151/151 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit）。
+- C++ 单元测试 158 项（`build-vs\Release\PlugOrbitTests.exe` 本机 158/158 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定）。
 - `check_l10n.py`：1264 键对称、en-US 无 CJK、源码字符串全覆盖。
 - `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
 - 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。

@@ -204,3 +204,34 @@
 
 - R3 剩余两字段：`priority`（存储有执行无，需引擎排序/仲裁设计）、`stateStableCount`（DeviceRegistry.stableCount 计数已存在，缺消费方接线）。
 - MSIX 激活路径启动的进程 PID 可能是代理宿主，等待可能等错进程（激活器短轮询已尽量修正为真实实例；边缘场景留观）。
+
+## 第 4 轮续：stateStableCount 引擎消费接线（R3 第二字段，2026-12-29）
+
+### 用户价值与场景
+
+设置页「状态稳定次数」说明「连续 N 次一致才采信，N 越大越稳但响应越慢」，但此前零消费。本轮在唯一适合的通道（NetworkMonitor 轮询差分）接线：连接状态变化需连续 N 轮（3s/轮）轮询一致才发 NetworkConnected/Disconnected 事件，Wi-Fi 信号抖动/漫游瞬断在 N>1 时被过滤。
+
+### 设计要点（为什么只接网络通道）
+
+- 网络是纯轮询通道（无 WM_DEVICECHANGE 主通道）——3 秒一轮差分是唯一事件来源，稳定阈值在此生效不丢事件。
+- USB/蓝牙有广播主通道兜底：广播路径每事件 upsert 一次，stableCount 恒为 1；若按计数拦截会永久吞事件（差分轮询只在变化时上报）。故不拦截，其防抖由 EventDispatcher 的 debounceMs 承担。
+- 决策逻辑抽成纯函数 `DecideStableConn`（`src/hardware/NetworkStable.h`）：N=1 等价旧行为（即变即报）；N>1 候选同向计数达 N 确认、抖动回摆清候选、方向翻转重新计数。7 项单测覆盖全部转移。
+- `DeviceMonitor::initialize/applySettings` 下发 `NetworkMonitor::setStableCountThreshold(settings_.stateStableCount)`（热更新即时生效）。
+- 候选悬置期间不评估 SSID（避免状态确认轮发射旧基线的 SSID 噪音事件）；连接基线只在确认轮同步，SSID 基线只在 SSID 确认时同步。
+
+### 实施范围
+
+- `src/hardware/NetworkStable.h`（新增，纯函数决策）
+- `src/hardware/NetworkMonitor.h/.cpp`（pendingConn_ 候选 + verifyNetworkStates 改用决策函数）
+- `src/hardware/DeviceMonitor.cpp`（initialize/applySettings 下发阈值）
+- `tests/NetworkStableTests.cpp`（新增 7 测试）+ CMakeLists 收录
+
+### 验证结果
+
+- 单元测试：**158/158 PASS**（151 + 7）
+- daemon 构建通过（NetworkMonitor.cpp / DeviceMonitor.cpp 重编无警告错误）
+- 实机：settings.update state_stable_count 2→3 生效（settings.get 回读确认）；waitForProcess 探针回归 PASS（elapsed 5.5s）
+
+### 遗留
+
+- R3 仅剩 priority（存储有、执行无，需引擎排序/仲裁设计——与条件边沿 #79 同属引擎语义层）。

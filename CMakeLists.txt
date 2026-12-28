@@ -213,6 +213,7 @@ if(HL_BUILD_TESTS)
         tests/SourceFeatureTests.cpp
         tests/CommandRunnerTests.cpp
         tests/ExecutionHistoryTests.cpp
+        tests/NetworkStableTests.cpp
         src/common/Utils.cpp
         src/config/ConfigManager.cpp
         src/config/ModelJson.cpp

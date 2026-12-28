@@ -251,7 +251,25 @@ std::vector<DeviceEvent> NetworkMonitor::verifyNetworkStates() {
         DeviceRegistry::instance().upsert(d);
 
         // 1) 连接状态变化 -> NetworkConnected / NetworkDisconnected
-        if (connected != last.connected) {
+        //    状态稳定次数（settings.stateStableCount）：变化需连续 N 轮轮询一致才
+        //    采信（N=1 即变即报，等价旧行为）。决策逻辑抽成纯函数 DecideStableConn
+        //    以便单测；DeviceRegistry 的 upsert 始终执行——设备列表如实显示当前
+        //    物理状态，稳定阈值只约束「要不要为它发规则事件」。
+        const bool hasPending = pendingConn_.count(id) > 0;
+        const PendingConn pc = hasPending ? pendingConn_.at(id) : PendingConn{};
+        const StableConnDecision dec = DecideStableConn(
+            connected, last.connected, hasPending, pc.connected, pc.hits, stableCount_);
+        bool connConfirmed = false;
+        if (dec.confirm) {
+            connConfirmed = true;
+            pendingConn_.erase(id);
+        } else if (dec.newPendingValid) {
+            pendingConn_[id] = { dec.newPendingConnected, dec.newPendingHits };
+        } else {
+            pendingConn_.erase(id);
+        }
+
+        if (connConfirmed) {
             DeviceEvent e;
             e.type = connected ? EventType::NetworkConnected : EventType::NetworkDisconnected;
             e.deviceId = id;
@@ -260,10 +278,15 @@ std::vector<DeviceEvent> NetworkMonitor::verifyNetworkStates() {
             e.connected = connected;
             e.timestamp = utils::Now();
             events.push_back(e);
+            last.connected = connected;   // 采信新状态（后续差分基线同步）
         }
 
         // 2) SSID 变化：候选需连续两轮一致才确认（轮询 3 秒一轮 => 至少 3 秒稳定）
-        if (d.identity.type == DeviceType::WirelessNetwork && !ssid.empty() && ssid != last.ssid) {
+        //    仅当连接状态已稳定（本轮不是确认轮也不是候选轮）时评估 SSID，
+        //    避免状态确认期间顺带发射旧基线上的 SSID 噪音事件。
+        const bool connSettled = !connConfirmed && !dec.newPendingValid;
+        if (connSettled && d.identity.type == DeviceType::WirelessNetwork &&
+            !ssid.empty() && ssid != last.ssid) {
             auto pend = pendingSsid_.find(id);
             if (pend != pendingSsid_.end() && pend->second == ssid) {
                 // 连续两轮一致 -> 确认切换
@@ -276,14 +299,14 @@ std::vector<DeviceEvent> NetworkMonitor::verifyNetworkStates() {
                 e.connected = connected;
                 e.timestamp = utils::Now();
                 events.push_back(e);
+                last.ssid = ssid;
             } else if (pend == pendingSsid_.end()) {
                 pendingSsid_[id] = ssid;    // 首次出现的新候选，等下一轮确认
             } else {
                 pend->second = ssid;        // 候选变化，重新等待
             }
         }
-
-        last = { connected, ssid };
+        (void)ssid;
     }
 
     initialized_ = true;
