@@ -77,6 +77,7 @@ private:
         bool needsMet = false;        // 当前条件是否满足（受 mu_ 保护）
         uint64_t delayToken = 0;      // 当前启动延迟 token（受 mu_ 保护）
         uint64_t disconnectToken = 0; // 断开重连宽限定时器 token（受 mu_ 保护）
+        uint64_t rearmToken = 0;      // 条件持续满足期间周期重执行定时器 token（受 mu_ 保护）
         TimePoint lastTrigger{};      // 上次触发时刻，供冷却时间判断（受 mu_ 保护）
         uint64_t generation = 0;      // 创建时的配置代次，用于废弃过期延迟任务
     };
@@ -102,6 +103,11 @@ private:
                            std::optional<ProcessIndex>* procIdxCache = nullptr, uint64_t gen = 0);
     void executeServiceActions(const RulePtr& entry, bool onConnect);
     void applyDisconnectPolicy(const RulePtr& entry);
+    // v6：条件持续满足期间的周期重执行（rearmIntervalMs>0 时）：
+    // 规则进入 Active 后安排定时器；到期若条件仍满足（needsMet 仍 true）则
+    // 清 needsMet 并触发一次重新求值，从而再次走完整匹配/执行链路。
+    // 条件失效（applyUnmatched）或重建时会取消该定时器。
+    void scheduleRearm(const RulePtr& entry, uint64_t gen);
     // v3 动作链：按顺序执行 actionSteps（Wait/RunApplication/RunService/TriggerRule/RunCommand）。
     // 在动作线程执行；每步之间校验配置代次，配置重载后剩余步骤作废。
     // ancestors 为本次触发链的祖先规则 Id（防 A→B→A 循环；深度上限 8）。

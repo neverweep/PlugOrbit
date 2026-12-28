@@ -412,6 +412,10 @@ struct ExecutionPolicy {
     int cooldownMs = 0;              // 两次触发之间最小间隔；0=不限制（防设备抖动反复启停）
     int reconnectGraceMs = 0;        // 断开后重连宽限；宽限内重连则撤销断开动作
     int maxTriggers = 0;             // 最大触发次数；0=不限（计数仅在当前 daemon 进程内有效）
+    // 条件持续满足期间周期性重执行：条件保持满足时每隔 N 毫秒重新执行一次；0=不重复
+    // （与 cooldownMs 区别：cooldown 限「两次触发的最小间隔」，rearm 是「持续满足
+    //   期间的周期动作」——如连接期间每 30 分钟同步一次；条件失效即停止周期）。
+    int rearmIntervalMs = 0;
     bool timeWindowEnabled = false;  // 是否启用时间窗（仅约束触发，不主动结束已启动程序）
     int startMinute = 9 * 60;        // 时间窗开始（当日分钟数）
     int endMinute = 18 * 60;         // 时间窗结束（< startMinute 表示跨午夜至次日；相等表示全天）

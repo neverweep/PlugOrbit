@@ -437,6 +437,7 @@ void RuleEngine::applyMatched(const RulePtr& entry) {
                 executeServiceActions(entry, true);
                 executeActionSteps(entry, gen);
                 entry->machine->markActive();
+                scheduleRearm(entry, gen);   // 条件持续满足期间的周期重执行（rearmIntervalMs）
             });
         });
         {
@@ -472,6 +473,7 @@ void RuleEngine::applyMatched(const RulePtr& entry) {
                     executeServiceActions(entry, true);
                     executeActionSteps(entry, gen);
                     entry->machine->markActive();
+                    scheduleRearm(entry, gen);   // 条件持续满足期间的周期重执行（rearmIntervalMs）
                 });
             }
         }
@@ -485,6 +487,11 @@ void RuleEngine::applyUnmatched(const RulePtr& entry) {
         if (entry->delayToken != 0) {
             Debouncer::instance().cancel(entry->delayToken);
             entry->delayToken = 0;
+        }
+        // 条件不再满足：停止持续满足期间的周期重执行（rearm）。
+        if (entry->rearmToken != 0) {
+            Debouncer::instance().cancel(entry->rearmToken);
+            entry->rearmToken = 0;
         }
     }
     entry->machine->setDelayToken(0);
@@ -527,6 +534,54 @@ void RuleEngine::applyUnmatched(const RulePtr& entry) {
         fireDisconnect();
     }
     entry->machine->markUnmatched();
+}
+
+// v6：条件持续满足期间的周期重执行（rearmIntervalMs）。
+// 规则执行完 markActive 后调用；定时器到期时若条件仍满足，清 needsMet 并重新求值，
+// 使规则再次命中（走完整冷却/次数上限/时间窗逻辑）——形成「持续满足期间每 N 毫秒执行一次」。
+// 条件失效由 applyUnmatched 取消（清 rearmToken），配置重建时由 initialize 取消。
+void RuleEngine::scheduleRearm(const RulePtr& entry, uint64_t gen) {
+    const int interval = entry->config.execution.rearmIntervalMs;
+    if (interval <= 0) return;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        // 旧定时器（若有）先取消：避免同一规则残留多个 rearm
+        if (entry->rearmToken != 0) {
+            Debouncer::instance().cancel(entry->rearmToken);
+            entry->rearmToken = 0;
+        }
+        if (gen != generation_ || !entry->needsMet) return;
+    }
+    const uint64_t token = Debouncer::instance().schedule(interval, [this, entry, gen, interval] {
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            if (gen != generation_) return;
+            // 只有仍处于满足态且 rearmToken 仍有效才重新触发
+            if (!entry->needsMet || entry->rearmToken == 0) return;
+            entry->rearmToken = 0;
+        }
+        HL_LOG(2, EventType::Info, L"", entry->config.id, L"Rule policy",
+               L"Rearm interval (" + std::to_wstring(interval) + L" ms) elapsed; re-evaluating while condition holds");
+        // 清 needsMet 让 evaluateFiltered 重新走匹配门控（met && !needsMet）。
+        // 先把状态机从 Active 受控回退到 Waiting（beginRearm）：tryBeginExecution 只
+        // 接受 Waiting 状态，否则 applyMatched 会被状态机拒绝而不执行（首版踩坑）。
+        // 若条件此时已失效，evaluateFiltered 会走 toUnmatch 路径（applyUnmatched 再取消 rearm）。
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            if (gen != generation_ || !entry->needsMet) return;
+            entry->needsMet = false;
+        }
+        entry->machine->beginRearm();
+        evaluateFiltered(false);
+    });
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (gen != generation_ || !entry->needsMet) {
+            Debouncer::instance().cancel(token);
+            return;
+        }
+        entry->rearmToken = token;
+    }
 }
 
 void RuleEngine::launchApplication(const RulePtr& entry, const ApplicationConfig& app,
@@ -1152,17 +1207,21 @@ void RuleEngine::setRuleEnabled(const std::wstring& ruleId, bool enabled) {
     target->machine->disable();
     // 禁用必须一并作废尚未到期的启动延迟与重连宽限定时器：
     // 否则禁用后延迟任务仍会启动程序、宽限定时器仍会执行断开动作。
-    uint64_t cancelDelay = 0, cancelDisconnect = 0;
+    // 同理取消持续满足周期的 rearm 定时器，否则禁用后仍会周期触发。
+    uint64_t cancelDelay = 0, cancelDisconnect = 0, cancelRearm = 0;
     {
         std::lock_guard<std::mutex> lk(mu_);
         target->needsMet = false;
         cancelDelay = target->delayToken;
         cancelDisconnect = target->disconnectToken;
+        cancelRearm = target->rearmToken;
         target->delayToken = 0;
         target->disconnectToken = 0;
+        target->rearmToken = 0;
     }
     if (cancelDelay != 0) Debouncer::instance().cancel(cancelDelay);
     if (cancelDisconnect != 0) Debouncer::instance().cancel(cancelDisconnect);
+    if (cancelRearm != 0) Debouncer::instance().cancel(cancelRearm);
     target->machine->setDelayToken(0);
     // 禁用等同于一次断开：必须释放需求声明，否则协调器会一直认为该程序仍被需要，
     // 导致其它规则断开时无法关闭它。

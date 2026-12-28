@@ -625,6 +625,15 @@
   <data name="Tip.Editor.ExecMaxTriggers" xml:space="preserve">
     <value>最多触发次数；0 表示不限，1 表示仅首次触发。触发计数跨后台服务重启保留（累计计算）。</value>
   </data>
+  <data name="Tip.Editor.ExecRearm" xml:space="preserve">
+    <value>条件持续满足期间每隔多少毫秒重新执行一次；0 表示不重复（与冷却时间的区别：冷却限制两次触发最小间隔，此项在条件保持满足期间周期重执行）</value>
+  </data>
+  <data name="周期重执行" xml:space="preserve">
+    <value>周期重执行</value>
+  </data>
+  <data name="前五项单位为毫秒，均填 0 表示不限制；触发计数跨后台服务重启保留。" xml:space="preserve">
+    <value>前五项单位为毫秒，均填 0 表示不限制；触发计数跨后台服务重启保留。</value>
+  </data>
   <data name="Tip.Editor.ExecReconnectGrace" xml:space="preserve">
     <value>断开后多少毫秒内重连则撤销断开动作；0 表示立即执行断开</value>
   </data>

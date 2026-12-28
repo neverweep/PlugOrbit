@@ -629,6 +629,15 @@ Unsaved setting changes will be lost.</value>
   <data name="Tip.Editor.ExecMaxTriggers" xml:space="preserve">
     <value>Maximum number of triggers; 0 means unlimited, 1 means first trigger only. The trigger count is persisted across daemon restarts (cumulative).</value>
   </data>
+  <data name="Tip.Editor.ExecRearm" xml:space="preserve">
+    <value>Re-execute this many milliseconds apart while conditions stay met; 0 means no repeat (difference from cooldown: cooldown limits the minimum gap between two triggers, this repeats periodically while the condition holds)</value>
+  </data>
+  <data name="周期重执行" xml:space="preserve">
+    <value>Rearm interval</value>
+  </data>
+  <data name="前五项单位为毫秒，均填 0 表示不限制；触发计数跨后台服务重启保留。" xml:space="preserve">
+    <value>First five items are in milliseconds, 0 = no limit; trigger counts persist across daemon restarts.</value>
+  </data>
   <data name="Tip.Editor.ExecReconnectGrace" xml:space="preserve">
     <value>Reconnect within this many milliseconds of disconnect to cancel the disconnect action; 0 runs it immediately</value>
   </data>

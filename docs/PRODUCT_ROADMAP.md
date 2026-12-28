@@ -10,10 +10,10 @@
 | 源码审计 / 能力盘点 | `docs/PRODUCT_AUDIT.md` | ✅ 第 0 轮 |
 | **命令执行器（RunCommand 可靠化）** | 显式系统路径 + CREATE_NO_WINDOW + 等待完成/退出码/超时终止进程树/取消中止；新字段兼容旧配置 | ✅ 第 1 轮（本切片） |
 | 试运行「动作链摘要」UI 渲染 | C# 解析 + DryRunView 渲染 + 双语键 | ✅ 第 2 轮 |
-| 三字段治理：priority / stateStableCount / waitForProcess | 引擎接线或 UI 下架，消除「可配置但不生效」（审计 1.13/R3、1.5） | ⬜ 候选（优先 waitForProcess：字段语义已在 UI 暴露） |
+| 三字段治理：priority / stateStableCount / waitForProcess | 引擎接线消除「可配置但不生效」（审计 1.13/R3、1.5） | ✅ 第 4 轮（全三字段） |
 | 执行历史结构化 | JSONL 落盘 + setResult 汇聚点 + rule.triggered + IPC history.get + **UI 页签（SelectorBar 双视图/成败着色/筛选/搜索/右键/JSONL 导出）**；实机探针验证 9 条记录渲染与筛选 | ✅ 第 2 轮（daemon）+ 第 3 轮（UI） |
-| 条件边沿与持续满足 | false→true/true→false、持续 N 秒（与触发延迟/冷却语义明确区分） | ⬜ P0 后段 |
-| StateManager 持久化 | daemon 重启不丢 lastResult / maxTriggers 计数 | ⬜ P0 后段 |
+| 条件边沿与持续满足 | 边沿 / 触发延迟（持续保持）/ 持续满足期间周期重执行 rearmIntervalMs（与冷却语义区分） | ✅ 第 4 轮续 |
+| StateManager 持久化 | daemon 重启不丢 lastResult / maxTriggers 计数（runtime-state.json 原子写） | ✅ 第 4 轮续 |
 
 ## P1 —— 高价值桌面自动化
 

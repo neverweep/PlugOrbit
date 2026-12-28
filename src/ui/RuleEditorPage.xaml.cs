@@ -283,6 +283,7 @@ public sealed partial class RuleEditorPage : Page
         TxtExecCooldown.Text = ex.CooldownMs.ToString();
         TxtExecReconnectGrace.Text = ex.ReconnectGraceMs.ToString();
         TxtExecMaxTriggers.Text = ex.MaxTriggers.ToString();
+        TxtExecRearm.Text = ex.RearmIntervalMs.ToString();
         ChkExecTimeWindow.IsChecked = ex.TimeWindowEnabled;
         TxtExecTimeStart.Text = string.IsNullOrWhiteSpace(ex.TimeWindowStart) ? "09:00" : ex.TimeWindowStart;
         TxtExecTimeEnd.Text = string.IsNullOrWhiteSpace(ex.TimeWindowEnd) ? "18:00" : ex.TimeWindowEnd;
@@ -2992,6 +2993,7 @@ public sealed partial class RuleEditorPage : Page
         ex.CooldownMs = Nonneg(TxtExecCooldown.Text, 0);
         ex.ReconnectGraceMs = Nonneg(TxtExecReconnectGrace.Text, 0);
         ex.MaxTriggers = Nonneg(TxtExecMaxTriggers.Text, 0);
+        ex.RearmIntervalMs = Nonneg(TxtExecRearm.Text, 0);
         ex.TimeWindowEnabled = ChkExecTimeWindow.IsChecked == true;
         ex.TimeWindowStart = HHMM(TxtExecTimeStart.Text, "09:00");
         ex.TimeWindowEnd = HHMM(TxtExecTimeEnd.Text, "18:00");

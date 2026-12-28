@@ -25,6 +25,10 @@ public:
     void markError();
     // 条件不再满足，回到 Waiting
     void markUnmatched();
+    // v6 rearm（条件持续满足期间的周期重执行）：Active -> Waiting 的受控回退。
+    // 仅当当前处于 Active 时成功（其余状态返回 false，保持既有语义）。
+    // 与 markUnmatched 的区别：不触发「断开」语义，只是允许规则在同一轮重新匹配。
+    bool beginRearm();
     // 禁用/启用
     void disable();
     void enable();

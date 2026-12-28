@@ -1498,6 +1498,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -1507,6 +1508,7 @@
                         <TextBlock Grid.Row="0" Grid.Column="1" Text="冷却时间" Style="{StaticResource HlFieldLabel}" />
                         <TextBlock Grid.Row="0" Grid.Column="2" Text="重连宽限" Style="{StaticResource HlFieldLabel}" />
                         <TextBlock Grid.Row="0" Grid.Column="3" Text="次数上限" Style="{StaticResource HlFieldLabel}" />
+                        <TextBlock Grid.Row="0" Grid.Column="4" Text="周期重执行" Style="{StaticResource HlFieldLabel}" />
                         <TextBox Grid.Row="1" Grid.Column="0" x:Name="TxtExecTriggerDelay"
                                  PlaceholderText="0" loc:Localize.Tip="Tip.Editor.ExecDelay|条件满足后等待多少毫秒再执行；延迟期内条件失效则取消"
                                  Style="{StaticResource HlTextBox}" />
@@ -1519,9 +1521,12 @@
                         <TextBox Grid.Row="1" Grid.Column="3" x:Name="TxtExecMaxTriggers"
                                  PlaceholderText="0" loc:Localize.Tip="Tip.Editor.ExecMaxTriggers|最多触发次数；0 表示不限，1 表示仅首次触发。触发计数跨后台服务重启保留（累计计算）。"
                                  Style="{StaticResource HlTextBox}" />
+                        <TextBox Grid.Row="1" Grid.Column="4" x:Name="TxtExecRearm"
+                                 PlaceholderText="0" loc:Localize.Tip="Tip.Editor.ExecRearm|条件持续满足期间每隔多少毫秒重新执行一次；0 表示不重复（与冷却时间的区别：冷却限制两次触发最小间隔，此项在条件保持满足期间周期重执行）"
+                                 Style="{StaticResource HlTextBox}" />
                     </Grid>
                     <TextBlock FontSize="12" Foreground="{ThemeResource HlSecondaryTextBrush}" TextWrapping="Wrap"
-                               Text="前三项单位为毫秒，均填 0 表示不限制；次数上限在 daemon 重启后重置。" />
+                               Text="前五项单位为毫秒，均填 0 表示不限制；触发计数跨后台服务重启保留。" />
 
                     <Rectangle Height="1" Fill="{ThemeResource HlCardBorderBrush}" />
                     <StackPanel Spacing="8">

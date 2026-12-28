@@ -75,6 +75,13 @@ void RuleStateMachine::markUnmatched() {
     delayToken_ = 0;
 }
 
+bool RuleStateMachine::beginRearm() {
+    std::lock_guard<std::mutex> lk(mu_);
+    if (status_ != RuleStatus::Active) return false;
+    transition(RuleStatus::Waiting);
+    return true;
+}
+
 void RuleStateMachine::disable() {
     std::lock_guard<std::mutex> lk(mu_);
     transition(RuleStatus::Disabled);

@@ -466,6 +466,7 @@ Json ruleToJson(const RuleConfig& r) {
     ex["cooldown_ms"] = r.execution.cooldownMs;
     ex["reconnect_grace_ms"] = r.execution.reconnectGraceMs;
     ex["max_triggers"] = r.execution.maxTriggers;
+    ex["rearm_interval_ms"] = r.execution.rearmIntervalMs;
     ex["time_window_enabled"] = r.execution.timeWindowEnabled;
     ex["time_window_start"] = utils::WideToUtf8(FormatHHMM(r.execution.startMinute));
     ex["time_window_end"] = utils::WideToUtf8(FormatHHMM(r.execution.endMinute));
@@ -527,6 +528,7 @@ bool ruleFromJson(const Json& rj, RuleConfig& r, std::wstring& err) {
         r.execution.cooldownMs = nonneg(ex, "cooldown_ms", 0);
         r.execution.reconnectGraceMs = nonneg(ex, "reconnect_grace_ms", 0);
         r.execution.maxTriggers = nonneg(ex, "max_triggers", 0);
+        r.execution.rearmIntervalMs = nonneg(ex, "rearm_interval_ms", 0);
         r.execution.timeWindowEnabled = ex["time_window_enabled"].asBool(false);
         r.execution.startMinute = ParseHHMM(utils::Utf8ToWide(ex["time_window_start"].asString("09:00")), 9 * 60);
         r.execution.endMinute = ParseHHMM(utils::Utf8ToWide(ex["time_window_end"].asString("18:00")), 18 * 60);

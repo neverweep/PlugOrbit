@@ -318,6 +318,7 @@ public class ExecutionPolicy
     public int CooldownMs { get; set; }
     public int ReconnectGraceMs { get; set; }
     public int MaxTriggers { get; set; }
+    public int RearmIntervalMs { get; set; }
     public bool TimeWindowEnabled { get; set; }
     public string TimeWindowStart { get; set; } = "09:00";
     public string TimeWindowEnd { get; set; } = "18:00";

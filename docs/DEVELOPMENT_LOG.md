@@ -301,3 +301,34 @@
 ### 遗留
 
 - 遗留审计项：条件边沿/持续满足（#79，1.13）、剩余空间阈值（1.10）、1.15 编辑器恢复分区、R5 恢复层、R7 PERF 重测、R8 计划任务。
+
+## 第 4 轮续：条件持续满足期间周期重执行（rearm，审计 1.13 / #79）
+
+### 用户价值与场景
+
+审计 1.13 记「条件持续满足 N 秒 / 状态边沿未实现」。核查后：边沿语义（false→true 只触发一次）由 `needsMet` 门控已实现；「持续保持 N 秒」由 `triggerDelayMs`（延迟期内失效则取消）等价实现。真正的缺口是竞品研究指出的「**条件持续满足期间每 M 分钟执行一次**」（连接期间周期同步类场景）——本轮以 `rearmIntervalMs` 补齐。
+
+### 设计要点
+
+- `ExecutionPolicy.rearmIntervalMs`（默认 0=不重复）：与 cooldownMs 明确区分——cooldown 限「两次触发最小间隔」，rearm 是「持续满足期间的周期动作」。
+- `RuleEngine::scheduleRearm(entry, gen)`：正常触发路径 markActive 后安排定时器；到期若 `needsMet` 仍 true 且 token 有效 → 清 needsMet → `machine->beginRearm()`（**新增**：Active→Waiting 受控回退，tryBeginExecution 只接受 Waiting，首版漏此步导致 rearm 后不执行）→ `evaluateFiltered(false)` 重新求值，走完整冷却/次数上限/时间窗逻辑，再次 markActive 后重新 scheduleRearm 形成周期。
+- 取消点：`applyUnmatched`（条件失效）、`setRuleEnabled` 禁用（补 rearmToken 清理）、`initialize` 重建（generation 递增作废——旧 token 回调 gen 不符直接 return）。
+- UI：执行策略卡片扩为 5 列新增「周期重执行」输入框（`TxtExecRearm`，Tip.Editor.ExecRearm 中英键 + 中文原文键 3 个，L10n **1267** 键对称）；底部说明改为「前五项单位为毫秒」。
+
+### 实施范围
+
+- `src/common/Types.h`（rearmIntervalMs）+ `src/config/ModelJson.cpp`（rearm_interval_ms）
+- `src/engine/RuleStateMachine.h/.cpp`（beginRearm）+ `src/engine/RuleEngine.h/.cpp`（RuleEntry::rearmToken + scheduleRearm + 两个 markActive 路径调用 + applyUnmatched/disable 取消）
+- `src/ui/RuleEditorPage.xaml(.cs)` + `Models.cs` + `IpcLauncherService.cs` + resw ×2
+- `tests/RegressionTests.cpp`（+reg_sm_begin_rearm_from_active_only；修正测试需先 setDelayToken）→ 170/170
+- `scripts/probe-rearm.py`（新增实机探针：rearm_interval_ms=2000，进程事件源持续满足，7 秒内触发 5 次）
+
+### 验证结果
+
+- 单元测试：**170/170 PASS**
+- daemon 构建通过；UI 构建 0 错误；L10n 1267 键对称通过
+- 实机探针 **PASS ×2**：rule.triggered 计数 5 次（1 首次 + 4 次 rearm），detail 连续 "Trigger count 1..5"
+
+### 遗留
+
+- 剩余审计项：1.10 剩余空间阈值；1.15 编辑器恢复与异常处理分区；R5 恢复层（快照/所有权/仲裁）；R7 PERF 重测；R8 计划任务启动项枚举。

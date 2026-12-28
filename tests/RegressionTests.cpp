@@ -142,3 +142,34 @@ TTEST(reg_cast_device_filter_does_not_touch_real_devices) {
 }
 
 void registerRegressionTests() {}
+
+// ---------------------------------------------------------------- rearm（v6）
+
+// 状态机 beginRearm：仅 Active 可受控回退到 Waiting，之后可再次进入执行流程。
+TTEST(reg_sm_begin_rearm_from_active_only) {
+    RuleStateMachine sm(L"test");
+    // 未执行时不是 Active：beginRearm 必须拒绝
+    EXPECT(!sm.beginRearm());
+    // 走完整流程到 Active
+    EXPECT(sm.tryBeginExecution());
+    EXPECT(sm.beginDelay());
+    sm.setDelayToken(1);
+    EXPECT(sm.beginExecute(1));
+    EXPECT(!sm.beginRearm());          // Executing 态也不允许
+    sm.markActive();
+    EXPECT(sm.status() == RuleStatus::Active);
+    // Active -> Waiting 的受控回退
+    EXPECT(sm.beginRearm());
+    EXPECT(sm.status() == RuleStatus::Waiting);
+    // 回退后可重新走完整流程（rearm 周期触发的前提）
+    EXPECT(sm.tryBeginExecution());
+    EXPECT(sm.beginDelay());
+    sm.setDelayToken(1);
+    EXPECT(sm.beginExecute(1));
+    sm.markActive();
+    EXPECT(sm.status() == RuleStatus::Active);
+    // 再次 rearm 依然可用（周期可持续）
+    EXPECT(sm.beginRearm());
+    EXPECT(sm.status() == RuleStatus::Waiting);
+    return true;
+}

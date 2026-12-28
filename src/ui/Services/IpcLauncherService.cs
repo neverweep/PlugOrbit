@@ -1303,6 +1303,7 @@ public sealed class IpcLauncherService : ILauncherService
             CooldownMs = has ? NonnegInt(ex, "cooldown_ms", 0) : 0,
             ReconnectGraceMs = has ? NonnegInt(ex, "reconnect_grace_ms", 0) : 0,
             MaxTriggers = has ? NonnegInt(ex, "max_triggers", 0) : 0,
+            RearmIntervalMs = has ? NonnegInt(ex, "rearm_interval_ms", 0) : 0,
             TimeWindowEnabled = has && ex.TryGetProperty("time_window_enabled", out var twe) && twe.GetBoolean(),
             TimeWindowStart = has && ex.TryGetProperty("time_window_start", out var tws)
                 ? tws.GetString() ?? "09:00" : "09:00",
@@ -1394,6 +1395,7 @@ public sealed class IpcLauncherService : ILauncherService
                 ["cooldown_ms"] = r.Execution.CooldownMs,
                 ["reconnect_grace_ms"] = r.Execution.ReconnectGraceMs,
                 ["max_triggers"] = r.Execution.MaxTriggers,
+                ["rearm_interval_ms"] = r.Execution.RearmIntervalMs,
                 ["time_window_enabled"] = r.Execution.TimeWindowEnabled,
                 ["time_window_start"] = r.Execution.TimeWindowStart,
                 ["time_window_end"] = r.Execution.TimeWindowEnd,

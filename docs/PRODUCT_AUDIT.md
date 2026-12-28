@@ -133,7 +133,7 @@
 | 规则诊断（运行时状态 + 最近日志 + 一句话结论） | 完整 | rule.diagnose（`IpcDataHandlers.cpp:378-446`） |
 | **规则优先级（priority 字段）** | **完整（第 4 轮接线）** | `Types.h:502` + `RulePriorityLess` 内联比较器；`RuleEngine::evaluateFiltered` 对同轮命中的 `toMatch`/`toUnmatch` 按 priority 升序 stable_sort（数值越小越先执行，同值保持收集序）；6 项单测 + 实机探针 `probe-priority.py` 验证双规则同轮命中时 priority 1 先于 9 执行（与配置数组顺序相反） |
 | **状态稳定次数（stateStableCount）** | **完整（第 4 轮接线，轮询通道）** | `Types.h:542` -> `DeviceMonitor::applySettings/initialize` 下发 `NetworkMonitor::setStableCountThreshold`；`NetworkMonitor::verifyNetworkStates` 连接状态差分改用 `DecideStableConn`（`src/hardware/NetworkStable.h` 纯函数，7 项单测）连续 N 轮一致才发 NetworkConnected/Disconnected 事件（N=1 等价旧行为；SSID 两轮确认保留不变）；USB/蓝牙有广播主通道兜底不拦截（防永久吞事件）；实机验证 settings.update 热更新生效 |
-| **条件持续满足 N 秒 / 状态边沿（false→true）** | 未实现 | 仅 triggerDelayMs 间接近似（延迟期需保持）；无显式边沿语义 |
+| **条件持续满足 N 秒 / 状态边沿（false→true） / 持续满足期间周期重执行** | **完整（第 4 轮续）** | 边沿语义由 needsMet 门控实现（仅在 false→true 进入匹配）；「持续满足 N 秒」= triggerDelayMs（延迟期内条件失效则取消）；**新增 rearmIntervalMs（持续满足期间每 N ms 重执行）**：`Types.h` ExecutionPolicy.rearmIntervalMs + `ModelJson.cpp` rearm_interval_ms + `RuleEngine::scheduleRearm`（markActive 后定时器，到期 beginRearm 受控回退 Active→Waiting 再重新求值，走完整冷却/次数上限/时间窗；applyUnmatched/disable 取消）；`RuleStateMachine::beginRearm`；UI 执行策略新增「周期重执行」输入框（zh/en 键，L10n 1267 对称）；1 状态机单测 + 1 实机探针 `probe-rearm.py`（rearm 2000ms 触发 5 次） |
 | 条件未知/离线策略 | 部分 | 设备不存在判 false（`ConditionEval.h:29` 空组语义）；无用户可配的「未知=满足/不满足」策略 |
 | 动作模型（超时/取消/重试/幂等/快照） | 部分 | 确认框 60s + 取消事件 + Wait 分片取消有；无通用超时/重试/补偿 |
 | **冲突 / 资源互斥 / 回声抑制 / 恢复仲裁** | 未实现 | 无资源锁、无优先级队列、无所有权模型；进程域由 ProcessCoordinator 特化解决 |
@@ -161,7 +161,7 @@
 | 规则编辑器（条件树/程序/服务/动作链/执行策略五页签 + 撤销重做 + 批量操作） | 完整 | `RuleEditorPage.xaml:169-199`；Ctrl+Z/Y `:105-112` |
 | 试运行（草稿+全部）/ 诊断 / 规则导入导出 | 完整 | `DryRunView.cs`、`RuleDiagnoseView.cs`；导出含 action_steps |
 | 设备页（分类/搜索/别名/分组/忽略/隐藏/从设备建规则） | 完整 | `DevicePage.xaml.cs` |
-| 双语（zh-CN/en-US 1264 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
+| 双语（zh-CN/en-US 1267 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
 | 数据自包含（exe\config + exe\logs）+ 设置页一键卸载 | 完整 | `AppPaths.cs`/`UiSettings.h`/`Uninstaller.cs`（commit c32b935） |
 | 试运行动作链摘要 UI 渲染 | **完整（第 2 轮闭环）** | C# `ParseDryRunRule` 解析 `action_steps`（旧 daemon 无字段 → 空列表不渲染）；`DryRunView` 增「动作链步骤」小节 |
 | 编辑器「恢复与异常处理」分区 / 动作风险与权限标注 / 冲突提示 | 未实现 | 任务书 4.2 要求，待做 |
@@ -194,8 +194,8 @@
 
 ## 4. 测试基线
 
-- C++ 单元测试 169 项（`build-vs\Release\PlugOrbitTests.exe` 本机 169/169 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化）。
-- `check_l10n.py`：1264 键对称、en-US 无 CJK、源码字符串全覆盖。
+- C++ 单元测试 170 项（`build-vs\Release\PlugOrbitTests.exe` 本机 170/170 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化 + 1 rearm 状态机）。
+- `check_l10n.py`：1267 键对称、en-US 无 CJK、源码字符串全覆盖。
 - `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
 - 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。
-- 实机 IPC 探针：`scripts/probe-waitforprocess.py`（双程序顺序执行，PASS×2）、`scripts/probe-priority.py`（同轮双规则优先级次序，PASS×2）、`scripts/probe-state-persist.py`（重启后触发计数连续，PASS×2）。
+- 实机 IPC 探针：`scripts/probe-waitforprocess.py`（双程序顺序执行，PASS×2）、`scripts/probe-priority.py`（同轮双规则优先级次序，PASS×2）、`scripts/probe-state-persist.py`（重启后触发计数连续，PASS×2）、`scripts/probe-rearm.py`（持续满足周期重执行，PASS×2）。
