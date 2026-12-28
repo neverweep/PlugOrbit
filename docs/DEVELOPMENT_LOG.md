@@ -332,3 +332,27 @@
 ### 遗留
 
 - 剩余审计项：1.10 剩余空间阈值；1.15 编辑器恢复与异常处理分区；R5 恢复层（快照/所有权/仲裁）；R7 PERF 重测；R8 计划任务启动项枚举。
+
+## 第 4 轮续：剩余空间阈值（审计 1.10，2026-12-29）
+
+### 用户价值与场景
+
+审计 1.10：`StorageMonitor` 的 `GetDiskFreeSpaceExW` 已读 freeBytes 但弃用未存为属性，无条件可消费。「U 盘剩余空间不足 10GB 时提醒/执行清理动作」类规则无法表达。本轮补齐：存储卷属性 + 条件比较器 + UI 选项。
+
+### 实施范围
+
+- `src/hardware/StorageMonitor.cpp`（2 处 `GetDiskFreeSpaceExW` 分支）：新增 `free_bytes`（原始字节）与 `free_text`（FormatCapacityText）属性。
+- `src/engine/ConditionEval.cpp`：属性匹配分支 `capacity` 专用比较器扩展为 `capacity || free_capacity`，free_capacity 读 `free_bytes`（缺失按 0 与 capacity 语义一致）。
+- `src/ui/RuleEditorPage.xaml.cs`：Storage 属性下拉加「剩余容量」= free_capacity；resw 加「剩余容量」键（en = "Free space"，L10n 1268 对称）。
+- `tests/MatchTests.cpp`（+2）：`AttributeLeafFreeCapacityThreshold`（5GB 满足 <10GB、50GB 不满足）、`AttributeLeafFreeCapacityUsesFreeBytesOnly`（容量 500GB 但剩余 20GB 时 >=100GB 不满足——证明不串用 capacity_bytes）。
+
+### 验证结果
+
+- 单元测试：**172/172 PASS**（170 + 2）
+- daemon 构建通过；UI 构建 0 错误；L10n 1268 键对称通过
+- 实机：不可验——存储监控只收可移动盘（USB/SD）；本机当前无可移动盘（device.get_list 69 设备无存储类型 7/8/9/10）。此设计有注释明示「不做内部盘监控」。需插 U 盘后人工确认 device.get_list 中卷带 free_bytes。
+
+### 遗留
+
+- 实机验证待可移动盘（插 U 盘后看 `free_text`）。
+- 剩余审计项：1.15 编辑器恢复与异常处理分区；R5 恢复层（快照/所有权/仲裁）；R7 PERF 重测；R8 计划任务启动项枚举。

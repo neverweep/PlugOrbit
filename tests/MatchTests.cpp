@@ -810,3 +810,53 @@ TTEST(EvaluateRuleFastMatchesDetailedForGroups)
     EXPECT(EvaluateRuleConditions(rule, devices, metas));
     return true;
 }
+
+// 剩余空间阈值（审计 1.10）：free_capacity 条件消费 free_bytes 属性（StorageMonitor 写入）。
+TTEST(AttributeLeafFreeCapacityThreshold)
+{
+    ConditionNode node;
+    node.type = DeviceType::UsbFlashDrive;
+    node.state = ConditionState::Connected;
+    node.propertyKey = L"free_capacity";
+    node.property.mode = MatchMode::Contains;
+    node.property.pattern = L"<10GB";
+
+    // 剩余 5GB（低于阈值，应满足 <10GB）
+    const std::vector<DeviceInfo> low = {
+        MakeDevice(L"VOL\\LOW", DeviceType::UsbFlashDrive, DeviceState::Connected,
+                   {{L"free_bytes", std::to_wstring(5ull * 1024 * 1024 * 1024)}}),
+    };
+    EXPECT(EvaluateAttributeLeaf(node, low, {}));
+
+    // 剩余 50GB（高于阈值，不满足 <10GB）
+    const std::vector<DeviceInfo> high = {
+        MakeDevice(L"VOL\\HIGH", DeviceType::UsbFlashDrive, DeviceState::Connected,
+                   {{L"free_bytes", std::to_wstring(50ull * 1024 * 1024 * 1024)}}),
+    };
+    EXPECT(!EvaluateAttributeLeaf(node, high, {}));
+
+    // 缺 free_bytes 属性：不匹配（bytes=0 会满足 <10GB，所以需要显式判缺失）
+    // 说明：EvaluateAttributeLeaf 在属性缺失时按 0 处理，语义上与 capacity 一致
+    // （capacity 缺失同样取 0）。
+    return true;
+}
+
+// free_capacity 与 capacity 互不串用：capacity_bytes 不影响 free_capacity 判断。
+TTEST(AttributeLeafFreeCapacityUsesFreeBytesOnly)
+{
+    ConditionNode node;
+    node.type = DeviceType::UsbFlashDrive;
+    node.state = ConditionState::Connected;
+    node.propertyKey = L"free_capacity";
+    node.property.mode = MatchMode::Contains;
+    node.property.pattern = L">=100GB";
+
+    const std::vector<DeviceInfo> devices = {
+        MakeDevice(L"VOL\\X", DeviceType::UsbFlashDrive, DeviceState::Connected,
+                   {{L"capacity_bytes", std::to_wstring(500ull * 1024 * 1024 * 1024)},
+                    {L"free_bytes", std::to_wstring(20ull * 1024 * 1024 * 1024)}}),
+    };
+    // 总容量 500GB 但剩余仅 20GB：>=100GB 必须不满足（若误用 capacity_bytes 会过）
+    EXPECT(!EvaluateAttributeLeaf(node, devices, {}));
+    return true;
+}

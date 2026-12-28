@@ -357,6 +357,9 @@ void StorageMonitor::waitForVolumes(DWORD deviceNumber) {
             if (::GetDiskFreeSpaceExW(root.c_str(), nullptr, &total, &freeBytes)) {
                 info.attributes[L"capacity_bytes"] = std::to_wstring(total.QuadPart);
                 info.attributes[L"capacity_text"] = FormatCapacityText(total.QuadPart);
+                // 剩余空间阈值（审计 1.10）：freeBytes 此前弃用，现存为属性供条件消费
+                info.attributes[L"free_bytes"] = std::to_wstring(freeBytes.QuadPart);
+                info.attributes[L"free_text"] = FormatCapacityText(freeBytes.QuadPart);
             }
         }
 
@@ -481,6 +484,9 @@ std::vector<DeviceInfo> StorageMonitor::enumerate() {
             if (::GetDiskFreeSpaceExW(root.c_str(), nullptr, &total, &freeBytes)) {
                 info.attributes[L"capacity_bytes"] = std::to_wstring(total.QuadPart);
                 info.attributes[L"capacity_text"] = FormatCapacityText(total.QuadPart);
+                // 剩余空间阈值（审计 1.10）：freeBytes 此前弃用，现存为属性供条件消费
+                info.attributes[L"free_bytes"] = std::to_wstring(freeBytes.QuadPart);
+                info.attributes[L"free_text"] = FormatCapacityText(freeBytes.QuadPart);
             }
         }
         knownVolumes_.insert(info.identity.id);

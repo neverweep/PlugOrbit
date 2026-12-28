@@ -1468,6 +1468,9 @@
   <data name="实时设备状态与识别信息" xml:space="preserve">
     <value>实时设备状态与识别信息</value>
   </data>
+  <data name="剩余容量" xml:space="preserve">
+    <value>剩余容量</value>
+  </data>
   <data name="容量" xml:space="preserve">
     <value>容量</value>
   </data>

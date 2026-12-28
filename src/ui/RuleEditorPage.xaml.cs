@@ -388,7 +388,8 @@ public sealed partial class RuleEditorPage : Page
         DeviceCategory.Storage => new PropKeyOption[]
         {
             new("（不限属性）", ""), new("卷标", "volume_label"), new("盘符", "drive_letter"),
-            new("容量", "capacity"), new("介质", "media"), new("已挂载", "mounted"),
+            new("容量", "capacity"), new("剩余容量", "free_capacity"),
+            new("介质", "media"), new("已挂载", "mounted"),
             new("容量文本", "capacity_text"), new("设备ID", "device_id"),
         },
         DeviceCategory.Network => new PropKeyOption[]

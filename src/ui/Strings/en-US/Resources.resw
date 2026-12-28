@@ -1472,6 +1472,9 @@ Unsaved setting changes will be lost.</value>
   <data name="实时设备状态与识别信息" xml:space="preserve">
     <value>Live device status and identification</value>
   </data>
+  <data name="剩余容量" xml:space="preserve">
+    <value>Free space</value>
+  </data>
   <data name="容量" xml:space="preserve">
     <value>Capacity</value>
   </data>

@@ -328,10 +328,13 @@ bool EvaluateAttributeLeafImpl(const ConditionNode& node,
 
         // 4) 属性匹配（propertyKey 为空 = 不匹配属性）
         if (!node.propertyKey.empty()) {
-            if (node.propertyKey == L"capacity") {
-                // 容量：专用比较器（支持 >=/<=/</>/= 与 GB/MB 单位）
+            if (node.propertyKey == L"capacity" || node.propertyKey == L"free_capacity") {
+                // 容量/剩余容量：专用比较器（支持 >=/<=/</>/= 与 GB/MB 单位）。
+                // free_capacity 读取 free_bytes（StorageMonitor 在卷枚举时写入）。
+                const wchar_t* attr = node.propertyKey == L"capacity" ? L"capacity_bytes"
+                                                                        : L"free_bytes";
                 uint64_t bytes = 0;
-                auto it = d.attributes.find(L"capacity_bytes");
+                auto it = d.attributes.find(attr);
                 if (it != d.attributes.end()) bytes = ParseCapacityBytes(it->second);
                 if (!matcher::MatchCapacity(bytes, node.property)) return;
             } else {

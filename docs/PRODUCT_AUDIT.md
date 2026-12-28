@@ -97,7 +97,7 @@
 | 能力 | 状态 | 证据 |
 | --- | --- | --- |
 | 卷挂载/卸载事件、卷标/盘符/容量条件 | 完整 | `StorageMonitor.cpp:350-365,464-481` |
-| 剩余空间阈值 | 未实现 | GetDiskFreeSpaceExW 已读 freeBytes 但**未存为属性**、无条件消费 |
+| 剩余空间阈值 | **完整（第 4 轮续）** | `StorageMonitor` 两处 `GetDiskFreeSpaceExW` 已读 freeBytes → 新增属性 `free_bytes`/`free_text`；`ConditionEval` 属性匹配新增 `free_capacity`（复用 `MatchCapacity`，支持 >=/<=/</>/= 与 GB/MB 单位）；UI 属性下拉加「剩余容量」选项（L10n 1268 对称）；2 项条件单测（阈值语义 + 与 capacity 不串用）通过；**实机限制**：存储监控只收可移动盘（USB/SD），本机无可移动盘无法实机验证卷属性 |
 | 文件复制/移动/备份动作 | 未实现 | 无 CopyFileW/SHFileOperation/IFileOperation 引用（grep 证实，合规默认不做删除类） |
 
 ### 1.11 通知 / 交互（5.11）—— `部分`
@@ -161,7 +161,7 @@
 | 规则编辑器（条件树/程序/服务/动作链/执行策略五页签 + 撤销重做 + 批量操作） | 完整 | `RuleEditorPage.xaml:169-199`；Ctrl+Z/Y `:105-112` |
 | 试运行（草稿+全部）/ 诊断 / 规则导入导出 | 完整 | `DryRunView.cs`、`RuleDiagnoseView.cs`；导出含 action_steps |
 | 设备页（分类/搜索/别名/分组/忽略/隐藏/从设备建规则） | 完整 | `DevicePage.xaml.cs` |
-| 双语（zh-CN/en-US 1267 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
+| 双语（zh-CN/en-US 1268 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
 | 数据自包含（exe\config + exe\logs）+ 设置页一键卸载 | 完整 | `AppPaths.cs`/`UiSettings.h`/`Uninstaller.cs`（commit c32b935） |
 | 试运行动作链摘要 UI 渲染 | **完整（第 2 轮闭环）** | C# `ParseDryRunRule` 解析 `action_steps`（旧 daemon 无字段 → 空列表不渲染）；`DryRunView` 增「动作链步骤」小节 |
 | 编辑器「恢复与异常处理」分区 / 动作风险与权限标注 / 冲突提示 | 未实现 | 任务书 4.2 要求，待做 |
@@ -194,8 +194,8 @@
 
 ## 4. 测试基线
 
-- C++ 单元测试 170 项（`build-vs\Release\PlugOrbitTests.exe` 本机 170/170 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化 + 1 rearm 状态机）。
-- `check_l10n.py`：1267 键对称、en-US 无 CJK、源码字符串全覆盖。
+- C++ 单元测试 172 项（`build-vs\Release\PlugOrbitTests.exe` 本机 172/172 PASS；136 基线 + 10 命令执行器 + 3 执行历史 + 2 waitForExit + 7 状态稳定 + 6 优先级 + 5 运行状态持久化 + 1 rearm 状态机 + 2 剩余容量条件）。
+- `check_l10n.py`：1268 键对称、en-US 无 CJK、源码字符串全覆盖。
 - `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
 - 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。
 - 实机 IPC 探针：`scripts/probe-waitforprocess.py`（双程序顺序执行，PASS×2）、`scripts/probe-priority.py`（同轮双规则优先级次序，PASS×2）、`scripts/probe-state-persist.py`（重启后触发计数连续，PASS×2）、`scripts/probe-rearm.py`（持续满足周期重执行，PASS×2）。
