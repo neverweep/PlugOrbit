@@ -12,6 +12,15 @@ PlugOrbit 是一个 Windows 桌面工具。它把「设备接入 / 断开」和�
 
 它和普通的「开机启动项」不同——程序不是开机一股脑全开，而是**只在对应硬件出现时才启动**，拔掉之后还能按规则收尾。
 
+### 架构特点：UI 与后台分离 + 低占用常驻
+
+PlugOrbit 采用「**双进程**」架构：WinUI 3 前端（`PlugOrbit.exe`）只负责界面，C++ 后台 daemon（`PlugOrbit.Daemon.exe`）负责设备监控与规则执行，两者通过本地 IPC 通信。
+
+- **关窗不中断**：关闭主窗口后 daemon 继续在托盘常驻监控，规则照常执行；界面卡住或重启也不影响后台。
+- **轻量 daemon**：后台进程私有内存约 5 MB（任务管理器「内存」列约 4–5 MB），空闲 CPU 趋近于 0——空闲时轮询自动降频（1s → 3–5s），且严格按需采集：没有进程/窗口/服务/电源类规则时对应系统调用为零。
+- **事件驱动优先**：设备插拔走系统广播（PnP 通知）而非轮询扫描；进程快照等开销大的采集按节拍复用同一份只读快照（零拷贝共享），路径解析只在条件真正用到时才做。
+- **内置 MCP 接口**：daemon 提供 MCP 服务端（HTTP JSON-RPC，18 个工具），可让支持 MCP 的 AI 助手（如 Claude）直接查询设备、管理规则、试运行与切换场景——自动化规则也可以用自然语言来管。
+
 ### 典型用法
 
 | 使用场景 | 触发点 | 自动执行 |
@@ -115,15 +124,6 @@ PlugOrbit 是一个 Windows 桌面工具。它把「设备接入 / 断开」和�
 - **托盘快速切换**：创建过场景后，右键系统托盘图标即可在「切换场景」子菜单中一键切换，当前场景会带勾选标记。
 - **重命名 / 删除场景**：只管理场景清单，不影响规则本身。
 
-### 架构特点：UI 与后台分离 + 低占用常驻
-
-PlugOrbit 采用「**双进程**」架构：WinUI 3 前端（`PlugOrbit.exe`）只负责界面，C++ 后台 daemon（`PlugOrbit.Daemon.exe`）负责设备监控与规则执行，两者通过本地 IPC 通信。
-
-- **关窗不中断**：关闭主窗口后 daemon 继续在托盘常驻监控，规则照常执行；界面卡住或重启也不影响后台。
-- **轻量 daemon**：后台进程私有内存约 5 MB（任务管理器「内存」列约 4–5 MB），空闲 CPU 趋近于 0——空闲时轮询自动降频（1s → 3–5s），且严格按需采集：没有进程/窗口/服务/电源类规则时对应系统调用为零。
-- **事件驱动优先**：设备插拔走系统广播（PnP 通知）而非轮询扫描；进程快照等开销大的采集按节拍复用同一份只读快照（零拷贝共享），路径解析只在条件真正用到时才做。
-- **内置 MCP 接口**：daemon 提供 MCP 服务端（HTTP JSON-RPC，18 个工具），可让支持 MCP 的 AI 助手（如 Claude）直接查询设备、管理规则、试运行与切换场景——自动化规则也可以用自然语言来管。
-
 ### 其他实用功能
 
 - **从 Windows 启动项导入**：扫描注册表 `Run` 与启动文件夹，把现有自启程序批量导入规则；导入时会禁用原启动项，需要时可在设置页一键「恢复自启动」，且不会给启动项改名加后缀。
@@ -155,6 +155,15 @@ PlugOrbit 采用「**双进程**」架构：WinUI 3 前端（`PlugOrbit.exe`）�
 PlugOrbit is a Windows desktop tool that binds **device connection / disconnection** to **application launch / shutdown**. Plug in a device and the programs you need start automatically; unplug it and each program follows the disconnect policy you chose.
 
 Unlike ordinary "startup items" that launch everything at login, PlugOrbit starts software **only when its hardware appears**, and can tidy up when the hardware goes away.
+
+### Architecture: Split UI/daemon + Lightweight Background Service
+
+PlugOrbit uses a **two-process architecture**: a WinUI 3 front end (`PlugOrbit.exe`) for the interface only, and a C++ background daemon (`PlugOrbit.Daemon.exe`) that handles device monitoring and rule execution, talking over local IPC.
+
+- **Close the window, monitoring continues**: the daemon keeps running in the tray after the main window closes; rules keep firing, and a frozen or restarting UI does not affect the background.
+- **Lightweight daemon**: the background process uses only about 5 MB of private memory (roughly 4–5 MB in Task Manager's Memory column) with near-zero idle CPU — polling automatically downshifts when idle (1s → 3–5s), and collection is strictly on-demand: with no process/window/service/power rules, the corresponding system calls never happen.
+- **Event-driven first**: device plug/unplug comes from system broadcasts (PnP notifications) instead of polling scans; expensive snapshots (e.g. the process list) are reused as a shared read-only snapshot (zero-copy), and path resolution happens only when a condition actually needs it.
+- **Built-in MCP interface**: the daemon exposes an MCP server (HTTP JSON-RPC, 18 tools), so MCP-capable AI assistants (e.g. Claude) can query devices, manage rules, dry-run and switch scenes — your automations can be managed in plain language.
 
 ### Typical Use Cases
 
@@ -258,15 +267,6 @@ Different situations usually need only one set of rules active. A scene is a **c
 - **Apply scene**: select a scene and click **Apply scene** to enable its rules and disable the rest immediately.
 - **Quick switch from tray**: once you have scenes, right-click the system tray icon and pick one under **Scenes**; the active scene is marked with a check.
 - **Rename / Delete scene**: manages the scene list only; the rules themselves are untouched.
-
-### Architecture: Split UI/daemon + Lightweight Background Service
-
-PlugOrbit uses a **two-process architecture**: a WinUI 3 front end (`PlugOrbit.exe`) for the interface only, and a C++ background daemon (`PlugOrbit.Daemon.exe`) that handles device monitoring and rule execution, talking over local IPC.
-
-- **Close the window, monitoring continues**: the daemon keeps running in the tray after the main window closes; rules keep firing, and a frozen or restarting UI does not affect the background.
-- **Lightweight daemon**: the background process uses only about 5 MB of private memory (roughly 4–5 MB in Task Manager's Memory column) with near-zero idle CPU — polling automatically downshifts when idle (1s → 3–5s), and collection is strictly on-demand: with no process/window/service/power rules, the corresponding system calls never happen.
-- **Event-driven first**: device plug/unplug comes from system broadcasts (PnP notifications) instead of polling scans; expensive snapshots (e.g. the process list) are reused as a shared read-only snapshot (zero-copy), and path resolution happens only when a condition actually needs it.
-- **Built-in MCP interface**: the daemon exposes an MCP server (HTTP JSON-RPC, 18 tools), so MCP-capable AI assistants (e.g. Claude) can query devices, manage rules, dry-run and switch scenes — your automations can be managed in plain language.
 
 ### More Useful Features
 
