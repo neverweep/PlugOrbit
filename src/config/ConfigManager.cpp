@@ -529,14 +529,16 @@ bool ConfigManager::deserialize(const std::string& jsonText, Config& out, std::w
             }
             if (r.id.empty()) r.id = L"rule_" + std::to_wstring(i);
             if (r.name.empty()) r.name = r.id;
-            // 程序缺 id / path 的补齐与校验（配置文件层的容错，IPC 层同样受益）
-            for (size_t k = 0; k < r.applications.size(); ++k) {
-                ApplicationConfig& a = r.applications[k];
-                if (a.id.empty()) a.id = r.id + L"_app_" + std::to_wstring(k);
-                if (a.path.empty()) {
-                    err = L"Rule " + r.name + L" app " + a.name + L" missing path";
+            // 启动链中程序项的 id / path 补齐与校验（配置文件层的容错，IPC 层同样受益）
+            size_t appIndex = 0;
+            for (auto& it : r.startChain.items) {
+                if (it.kind != ChainItemKind::Application) continue;
+                if (it.app.id.empty()) it.app.id = r.id + L"_app_" + std::to_wstring(appIndex);
+                if (it.app.path.empty()) {
+                    err = L"Rule " + r.name + L" app " + it.app.name + L" missing path";
                     return false;
                 }
+                ++appIndex;
             }
             // 同一 ID 去重
             bool dup = false;

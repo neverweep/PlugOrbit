@@ -11,6 +11,8 @@
 #include <memory>
 #include <functional>
 #include <vector>
+#include <future>
+#include <map>
 #include <set>
 
 namespace hl {
@@ -50,6 +52,11 @@ public:
 
     // 当前事件源快照（只读副本，供试运行/诊断等只读请求复用同一份数据）
     SourceContext sourceContext() const;
+
+    // v1.8.2.1 CPU 优化：最近一轮 updateSourceContext 是否出现「非时间性差异」
+    // （进程集合 / 前台窗口 / 服务状态变化）。分钟翻转不算——分钟节奏固定，
+    // 不应打断 daemon 侧事件源轮询的稳定态降频；进程/窗口突变才是恢复快轮询的信号。
+    bool lastSourceDiffNonTime() const;
 
     // 设置/获取规则的启用状态
     void setRuleEnabled(const std::wstring& ruleId, bool enabled);
@@ -111,11 +118,14 @@ private:
     // 清 needsMet 并触发一次重新求值，从而再次走完整匹配/执行链路。
     // 条件失效（applyUnmatched）或重建时会取消该定时器。
     void scheduleRearm(const RulePtr& entry, uint64_t gen);
-    // v3 动作链：按顺序执行 actionSteps（Wait/RunApplication/RunService/TriggerRule/RunCommand）。
-    // 在动作线程执行；每步之间校验配置代次，配置重载后剩余步骤作废。
+    // 统一执行链：启动链与停止链按 stage 并行/串行调度程序、服务、动作与流程控制。
     // ancestors 为本次触发链的祖先规则 Id（防 A→B→A 循环；深度上限 8）。
-    void executeActionSteps(const RulePtr& entry, uint64_t gen,
-                            std::vector<std::wstring> ancestors = {});
+    void executeChain(const RulePtr& entry, ChainPhase phase, uint64_t gen,
+                      std::vector<std::wstring> ancestors = {});
+    // 执行链中的单个动作步骤；返回 false 表示取消或配置热重载，剩余步骤作废。
+    bool runActionStep(const RulePtr& entry, const ActionStep& step, uint64_t gen,
+                       const std::vector<std::wstring>& ancestors,
+                       std::optional<ProcessIndex>* procIdx = nullptr);
     // 规则联动入口：按 manual 语义执行目标规则，并把祖先链传给它的动作链。
     void triggerRuleFromChain(const std::wstring& ruleId, std::vector<std::wstring> ancestors);
 
@@ -138,6 +148,10 @@ private:
     uint64_t generation_ = 0;         // 每次 initialize 递增
     uint64_t actionSeq_ = 0;          // 动作链执行序号（仅动作线程访问）
     bool paused_ = false;
+    // 第 6 轮 A：是否存在启用的「事件源条件」（配置变更时重算，避免每秒遍历条件树）
+    bool hasSourceRules_ = false;
+    // v1.8.2.1：最近一轮快照是否有非时间性差异（受 mu_ 保护）
+    bool lastSourceDiffNonTime_ = false;
     static constexpr size_t kMaxChainDepth = 8;   // 规则联动最大深度
     SourceContext source_;            // v3 事件源最新快照（受 mu_ 保护）
     std::function<void(const std::wstring&, RuleStatus)> onStateChanged_;

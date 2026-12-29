@@ -207,6 +207,9 @@ public sealed partial class SettingsPage : Page
         a.StateStableCount == b.StateStableCount &&
         a.DuplicateSuppressMs == b.DuplicateSuppressMs &&
         a.FilterCastDevices == b.FilterCastDevices &&
+        a.McpEnabled == b.McpEnabled &&
+        a.McpPort == b.McpPort &&
+        a.McpToken == b.McpToken &&
         a.HiddenDeviceTypes.Count == b.HiddenDeviceTypes.Count &&
         a.HiddenDeviceTypes.OrderBy(x => x, StringComparer.Ordinal)
             .SequenceEqual(b.HiddenDeviceTypes.OrderBy(x => x, StringComparer.Ordinal), StringComparer.Ordinal);
@@ -236,6 +239,9 @@ public sealed partial class SettingsPage : Page
         StateStableCount = s.StateStableCount,
         DuplicateSuppressMs = s.DuplicateSuppressMs,
         FilterCastDevices = s.FilterCastDevices,
+        McpEnabled = s.McpEnabled,
+        McpPort = s.McpPort,
+        McpToken = s.McpToken,
         HiddenDeviceTypes = new List<string>(s.HiddenDeviceTypes),
     };
 

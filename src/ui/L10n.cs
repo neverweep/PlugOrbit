@@ -97,6 +97,18 @@ public static class L10n
         return MissingMarker;
     }
 
+    /// <summary>
+    /// 全量词条枚举（当前语言优先、en-US 兜底合并），供日志短语等前缀式
+    /// 词典场景扫描。键集 = _dict ∪ _fallback（同键当前语言覆盖英文）。
+    /// </summary>
+    public static IEnumerable<KeyValuePair<string, string>> AllEntries()
+    {
+        var merged = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var kv in _fallback) merged[kv.Key] = kv.Value;
+        foreach (var kv in _dict) merged[kv.Key] = kv.Value;
+        return merged;
+    }
+
     /// <summary>把中文原文（作为资源键）翻译为当前界面语言；缺失时回退英文，绝不输出中文原文。</summary>
     public static string Translate(string? text)
     {

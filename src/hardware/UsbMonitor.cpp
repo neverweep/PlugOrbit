@@ -192,4 +192,44 @@ std::vector<DeviceInfo> UsbMonitor::enumerate() {
     return out;
 }
 
+// v1.8.2.1 CPU 优化：轻量枚举。v1.8.2.2 修复：instanceId 必须来自
+// SetupDiGetDeviceInstanceIdW（与 describe 相同的规范化来源），不能从
+// interfacePath 字符串解析——字符串解析产物是小写、带 usb\ 前缀和尾反斜杠的
+// 变体（USB\usb\vid_...\...\），与 describe 的规范 id（USB\USB\VID_...\...）
+// 永不相等，导致 verifyUsbPnpStates 的差分把「已登记的规范设备」判为不存在，
+// 同时把字符串变体当作新设备 upsert——设备列表出现大量空名设备且每 10 秒重建。
+// SetupDiGetDeviceInterfaceDetailW（取得 DevicePath 的必要调用）之后再查一次
+// InstanceId，每设备共 2 次 API 往返，仍远轻于 describe 的 10+ 次注册表/CFG 往返。
+std::vector<DeviceInfo> UsbMonitor::enumerateLight() {
+    std::vector<DeviceInfo> out;
+    HDEVINFO set = SetupDiGetClassDevsW(&USB_DEVICE_INTERFACE_GUID, nullptr, nullptr,
+                                        DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+    if (set == INVALID_HANDLE_VALUE) return out;
+    SP_DEVICE_INTERFACE_DATA ifData{};
+    ifData.cbSize = sizeof(ifData);
+    for (DWORD i = 0; SetupDiEnumDeviceInterfaces(set, nullptr, &USB_DEVICE_INTERFACE_GUID, i, &ifData); ++i) {
+        DWORD needed = 0;
+        SetupDiGetDeviceInterfaceDetailW(set, &ifData, nullptr, 0, &needed, nullptr);
+        if (needed == 0) continue;
+        std::vector<BYTE> buf(needed);
+        auto* detail = reinterpret_cast<SP_DEVICE_INTERFACE_DETAIL_DATA_W*>(buf.data());
+        detail->cbSize = sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_W);
+        SP_DEVINFO_DATA devData{};
+        devData.cbSize = sizeof(devData);
+        if (!SetupDiGetDeviceInterfaceDetailW(set, &ifData, detail, needed, nullptr, &devData)) continue;
+        wchar_t instBuf[MAX_DEVICE_ID_LEN]{};
+        if (!SetupDiGetDeviceInstanceIdW(set, &devData, instBuf, MAX_DEVICE_ID_LEN, nullptr)) continue;
+        DeviceInfo info;
+        info.identity.type = DeviceType::USB;
+        info.state = DeviceState::Connected;
+        info.identity.interfacePath = detail->DevicePath;
+        info.identity.instanceId = instBuf;
+        if (info.identity.instanceId.empty()) continue;
+        info.identity.id = L"USB\\" + info.identity.instanceId;
+        out.push_back(info);
+    }
+    SetupDiDestroyDeviceInfoList(set);
+    return out;
+}
+
 } // namespace hl

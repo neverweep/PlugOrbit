@@ -7,6 +7,7 @@
 #include <map>
 #include <unordered_map>
 #include <utility>
+#include <memory>
 #include <cstdint>
 #include <chrono>
 #include <ctime>
@@ -333,7 +334,6 @@ struct WindowEntry {
     std::wstring title;       // 窗口标题
     std::wstring className;   // 窗口类名
 };
-
 // 电源状态快照（Power 事件源；由 daemon 每秒采集 GetSystemPowerStatus）。
 struct PowerState {
     bool onAcPower = true;       // ACLineStatus == 1
@@ -357,12 +357,57 @@ struct ServiceState {
 };
 
 struct SourceContext {
-    std::vector<ProcessEntry> processes;   // 当前系统进程快照
-    std::vector<WindowEntry> windows;      // 当前前台窗口（0..1 项）
+    // v1.8.3 内存优化：三大集合改 shared_ptr<const T> 只读共享快照。
+    // 背景：事件源轮询每秒（空闲 3-5s）一轮，旧值语义下每轮发生三次深拷贝——
+    //   ① 采集侧 ctx.processes = g_lastProcesses（241 进程 × 2 wstring 的
+    //      vector 拷贝 + 每条 2 次 wstring 堆分配）；
+    //   ② updateSourceContext 的 source_ = src 整份拷贝；
+    //   ③ evaluateFiltered 的 const SourceContext src = source_（每次求值一份）。
+    //   240+ 次 wstring 分配/释放 × 每秒 2-3 轮纯属浪费。
+    // 语义：null 视为空集合（单元测试 SourceContext{} 直接可用，行为不变）；
+    // 拷贝 SourceContext 只拷几个 shared_ptr（原子引用计数，无堆分配）。
+    // 采集侧构造后不再修改集合内容（const 保证），跨轮节拍未到时可直接复用同一份。
+    std::shared_ptr<const std::vector<ProcessEntry>> processes;  // 当前系统进程快照
+    std::shared_ptr<const std::vector<WindowEntry>> windows;     // 当前前台窗口（0..1 项）
     std::time_t now = 0;                   // 求值时刻（Unix 秒；0 = 取系统当前时间）
     PowerState power;                      // 电源状态快照（第 4 轮续，审计 1.7）
     SessionState session;                  // 会话状态快照（第 4 轮续，审计 1.7）
-    ServiceState services;                 // 服务状态快照（第 5 轮续，审计 1.6）
+    std::shared_ptr<const ServiceState> services;  // 服务状态快照（第 5 轮续，审计 1.6）
+
+    // 空安全访问：null 返回空静态实例（求值/比较侧统一走这里，避免到处判空）。
+    const std::vector<ProcessEntry>& Processes() const
+    {
+        static const std::vector<ProcessEntry> empty;
+        return processes ? *processes : empty;
+    }
+    const std::vector<WindowEntry>& Windows() const
+    {
+        static const std::vector<WindowEntry> empty;
+        return windows ? *windows : empty;
+    }
+    const ServiceState& Services() const
+    {
+        static const ServiceState empty;
+        return services ? *services : empty;
+    }
+
+    // 可变构造 helper（测试/采集侧用）：惰性分配可变集合，返回可变引用；
+    // 调用方填完后集合即为只读共享状态（不再经此 helper 修改已共享的快照）。
+    std::vector<ProcessEntry>& MutableProcesses()
+    {
+        if (!processes) processes = std::make_shared<std::vector<ProcessEntry>>();
+        return *std::const_pointer_cast<std::vector<ProcessEntry>>(processes);
+    }
+    std::vector<WindowEntry>& MutableWindows()
+    {
+        if (!windows) windows = std::make_shared<std::vector<WindowEntry>>();
+        return *std::const_pointer_cast<std::vector<WindowEntry>>(windows);
+    }
+    ServiceState& MutableServices()
+    {
+        if (!services) services = std::make_shared<ServiceState>();
+        return *std::const_pointer_cast<ServiceState>(services);
+    }
 };
 
 // 事件源条件叶子的参数（与设备条件字段互斥；随规则持久化在 JSON: source 对象）。
@@ -544,9 +589,8 @@ inline bool InTimeWindow(const ExecutionPolicy& p, std::time_t now) {
     return false;
 }
 
-// ---------------------------------------------------------------- 动作链（v3 新增）
-// 借鉴 EventGhost 的动作链：规则触发后按顺序执行的一串步骤，
-// 除原有的「启动程序 / 服务控制」外，还支持延迟等待、触发另一条规则、执行命令。
+// ---------------------------------------------------------------- 动作步骤类型（v1.4 起归属于统一执行链）
+// 借鉴 EventGhost 的动作链：程序控制、服务控制、动作与流程控制全部纳入启动/停止两条执行链。
 enum class ActionStepKind : int {
     Wait = 0,            // 等待指定毫秒后再执行后续步骤
     RunApplication = 1,  // 启动指定程序（引用本例规则 applications 中的程序 Id）
@@ -556,9 +600,15 @@ enum class ActionStepKind : int {
     // ---- 音频动作（第 4 轮续，审计 1.3）----
     SetDefaultAudio = 5, // 切换默认播放/录音设备（可逆：断开时按快照恢复）
     SetAudioVolume = 6,  // 设置系统音量 / 静音（可逆：断开时按快照恢复）
+    // ---- 服务启动类型（第 6 轮 B，审计 1.6）----
+    SetServiceStartType = 7, // 修改服务启动类型（自动 / 手动 / 已禁用）
+    // ---- 文件操作动作（第 7 轮，审计 1.10；只做复制/移动/建目录，不做删除）----
+    FileOperation = 8,
+    // ---- 终止程序动作（v1.8.1）：与 RunApplication 相反，结束指定程序的全部运行实例 ----
+    KillApplication = 9, // 终止本例规则 applications 中的程序（引用程序 Id；宽限期后强杀）
 };
 
-// 动作链步骤：有序，随规则持久化（JSON: action_steps 数组）。
+// 动作步骤：统一执行链中的「动作 / 流程控制」载荷（JSON: start_chain / stop_chain 中 kind=action）。
 struct ActionStep {
     ActionStepKind kind = ActionStepKind::Wait;
     bool enabled = true;
@@ -567,6 +617,11 @@ struct ActionStep {
     std::wstring targetApplicationId;   // RunApplication：应用的 Id（引用 applications）
     std::wstring targetServiceName;     // RunService：服务名
     bool serviceStart = true;           // RunService：true=启动 / false=停止
+    // ---- 服务等待与启动类型（第 6 轮 B，审计 1.6）----
+    bool serviceWaitForState = false;   // RunService：启动/停止后等待服务达到目标状态
+    int serviceTargetState = 4;         // RunService：目标状态（1=已停止 / 4=正在运行）
+    int serviceWaitTimeoutMs = 30000;   // RunService：等待上限毫秒（0..600000；0=不限时）
+    int serviceStartType = 3;           // SetServiceStartType：2=自动 / 3=手动 / 4=已禁用
     std::wstring commandLine;           // RunCommand：命令行
     std::wstring workingDirectory;      // RunCommand：工作目录（可空）
     bool waitCompletion = false;        // RunCommand：等待命令完成并读取退出码（缺省 false=旧即发即忘语义）
@@ -578,7 +633,53 @@ struct ActionStep {
     bool audioRender = true;            // SetDefaultAudio：true=播放 / false=录音；SetAudioVolume 同
     bool audioMute = false;             // SetAudioVolume：true=静音 / false=取消静音
     int audioVolumePercent = -1;        // SetAudioVolume：0..100 音量百分比；-1=不改音量（仅静音）
+    // ---- 文件操作字段（第 7 轮，审计 1.10）----
+    int fileOp = 0;                     // 0=复制文件 / 1=复制目录 / 2=移动文件 / 3=创建目录
+    std::wstring fileSource;            // 源路径（支持 %USERPROFILE% 等环境变量）
+    std::wstring fileDestination;       // 目标路径
+    bool fileOverwrite = false;         // 是否允许覆盖已存在的目标文件（默认否）
+    bool fileCreateDirs = true;         // 是否自动创建目标父目录
+    // ---- 终止程序动作字段（v1.8.1）----
+    int killGraceMs = 2000;             // KillApplication：优雅关闭宽限毫秒（0..600000；超时按 forceKill 处理）
+    bool forceKill = true;              // KillApplication：宽限期满是否强制结束（false=只发关闭消息不杀）
     bool askUser = false;               // 执行前询问
+};
+
+// ---------------------------------------------------------------- 统一执行链（v1.4.0）
+// 一条规则只有两条链：startChain（条件满足时）与 stopChain（条件失效 / 规则禁用时）。
+// 程序控制、服务控制、动作与流程控制都是链项，不存在第二份手工维护的列表。
+// 链内按 stage 分组：同一 stage 内的项目默认同时执行（parallel=true），
+// 不同 stage 之间严格串行（stage 升序），「等待 / 阶段」即为显式屏障。
+enum class ChainPhase : int { Start = 0, Stop = 1 };
+
+enum class ChainItemKind : int {
+    Application = 0,   // 程序控制
+    Service = 1,       // 服务控制
+    Action = 2,        // 命令 / 音频 / 文件 / 触发规则 / 等待 等
+};
+
+// 程序控制链项的操作：启动（launch，默认）或终止（terminate，v1.8.2 新增）。
+// 「能否终止程序」不再靠流程里的独立动作项，而由程序链项自身选择：
+// 启动链的 Application 项选终止 = 条件满足时结束该程序；停止链的终止 = 条件失效时结束。
+enum class AppOperation : int {
+    Launch = 0,     // 启动程序（旧行为，缺省）
+    Terminate = 1,  // 终止程序：结束该程序的全部运行实例（宽限期后按 forceKill 强杀）
+};
+
+struct ChainItem {
+    ChainItemKind kind = ChainItemKind::Action;
+    bool enabled = true;
+    int stage = 0;                 // 0..N：同 stage 并行，跨 stage 串行
+    bool askUser = false;          // 执行前询问（对三类载荷统一生效）
+    AppOperation appOp = AppOperation::Launch;  // kind=Application：启动 / 终止（缺省启动）
+    ApplicationConfig app;         // kind=Application
+    ServiceActionConfig service;   // kind=Service（按所在链取 connectAction / disconnectAction）
+    ActionStep action;             // kind=Action
+};
+
+struct ChainConfig {
+    bool parallel = true;          // 同 stage 内是否并行（默认同时执行）
+    std::vector<ChainItem> items;
 };
 
 // ---------------------------------------------------------------- 场景 / 模式（v3 新增）
@@ -599,11 +700,52 @@ struct RuleConfig {
     ConditionGroup conditions;        // Include 条件（AND/OR/NOT 组合）
     ConditionGroup exclusions;        // Exclude 条件（默认 OR 组；空组 = 无排除）。
                                       // 最终语义：conditions 满足 且 exclusions 不满足才触发。
-    std::vector<ApplicationConfig> applications;
-    DisconnectPolicy disconnect;      // 已废弃（v4 起程序级断开策略）：仅载入旧配置时迁移到各程序
-    std::vector<ServiceActionConfig> services;   // 规则对 Windows 服务的动作（v3 新增，可空）
     ExecutionPolicy execution;        // 规则级执行策略（v5 新增；旧配置缺省全 0 = 不限制）
-    std::vector<ActionStep> actionSteps;   // 动作链（v3 新增；旧配置缺省为空 = 仅原有程序/服务动作）
+    ChainConfig startChain;           // 启动执行链（条件满足时）
+    ChainConfig stopChain;            // 停止执行链（条件失效 / 规则禁用时）
+
+    ChainConfig& chain(ChainPhase phase) {
+        return phase == ChainPhase::Stop ? stopChain : startChain;
+    }
+    const ChainConfig& chain(ChainPhase phase) const {
+        return phase == ChainPhase::Stop ? stopChain : startChain;
+    }
+
+    void addApplication(const ApplicationConfig& a, ChainPhase phase = ChainPhase::Start, int stage = 0) {
+        ChainItem it; it.kind = ChainItemKind::Application; it.stage = std::max(0, stage);
+        it.enabled = a.enabled; it.askUser = a.askUser; it.app = a;
+        chain(phase).items.push_back(std::move(it));
+    }
+    void addService(const ServiceActionConfig& s, ChainPhase phase = ChainPhase::Start, int stage = 0) {
+        ChainItem it; it.kind = ChainItemKind::Service; it.stage = std::max(0, stage);
+        it.enabled = s.enabled; it.askUser = s.askUser; it.service = s;
+        chain(phase).items.push_back(std::move(it));
+    }
+    void addAction(const ActionStep& a, ChainPhase phase = ChainPhase::Start, int stage = 0) {
+        ChainItem it; it.kind = ChainItemKind::Action; it.stage = std::max(0, stage);
+        it.enabled = a.enabled; it.askUser = a.askUser; it.action = a;
+        chain(phase).items.push_back(std::move(it));
+    }
+
+    // 只读投影：供摘要、试运行与单测按类型查看链项（不另存数组）。
+    std::vector<ApplicationConfig> applicationsOf(ChainPhase phase = ChainPhase::Start) const {
+        std::vector<ApplicationConfig> out;
+        for (const auto& it : chain(phase).items)
+            if (it.kind == ChainItemKind::Application) out.push_back(it.app);
+        return out;
+    }
+    std::vector<ServiceActionConfig> servicesOf(ChainPhase phase = ChainPhase::Start) const {
+        std::vector<ServiceActionConfig> out;
+        for (const auto& it : chain(phase).items)
+            if (it.kind == ChainItemKind::Service) out.push_back(it.service);
+        return out;
+    }
+    std::vector<ActionStep> actionsOf(ChainPhase phase = ChainPhase::Start) const {
+        std::vector<ActionStep> out;
+        for (const auto& it : chain(phase).items)
+            if (it.kind == ChainItemKind::Action) out.push_back(it.action);
+        return out;
+    }
 };
 
 // 规则优先级比较（RuleEngine 同一轮同时命中的规则按「数值越小越先执行」排序）。
@@ -653,6 +795,11 @@ struct Settings {
     // 如 "Bluetooth"/"Display"/"Microphone"）。仅 UI 层消费（daemon 持久化但不解释）。
     // 空集 = 不隐藏任何类型；投屏/网络发现设备的隐藏由 filterCastDevices 单独控制。
     std::vector<std::string> hiddenDeviceTypes;
+    // MCP（Model Context Protocol）服务端：开放本机接口供外部 agent 创建/
+    // 编辑/管理全部规则（v1.7.0）。仅绑定 127.0.0.1；token 为空 = 不鉴权。
+    bool mcpEnabled = false;
+    int mcpPort = 9377;
+    std::wstring mcpToken;
 };
 
 struct Config {

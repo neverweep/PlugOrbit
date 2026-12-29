@@ -24,8 +24,8 @@ int main() {
         catch (const std::exception& e) {
             std::cerr << "  EXCEPTION in " << t.first << ": " << e.what() << "\n";
         }
-        if (ok) { std::cout << "[PASS] " << t.first << "\n"; ++passed; }
-        else { std::cout << "[FAIL] " << t.first << "\n"; ++failed; }
+        if (ok) { std::cout << "[PASS] " << t.first << std::endl; ++passed; }
+        else { std::cout << "[FAIL] " << t.first << std::endl; ++failed; }
     }
     std::cout << "\n==== " << passed << " passed, " << failed << " failed ====\n";
     return failed == 0 ? 0 : 1;

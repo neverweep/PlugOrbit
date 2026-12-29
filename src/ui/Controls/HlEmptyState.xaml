@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 统一空态组件（任务书 Phase 3 EmptyState）：列表区域内居中显示提示 + 可选「新建」入口 -->
+<UserControl
+    x:Class="PlugOrbit.Controls.HlEmptyState"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+    IsHitTestVisible="True">
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                Spacing="10" Margin="16,8" MaxWidth="420">
+        <TextBlock x:Name="Root"
+                   Style="{StaticResource HlCaption}"
+                   Foreground="{ThemeResource HlSecondaryTextBrush}"
+                   TextWrapping="Wrap" TextAlignment="Center" />
+        <Button x:Name="RootAction" Click="RootAction_Click"
+                Style="{StaticResource HlCompactButton}"
+                HorizontalAlignment="Center"
+                Visibility="Collapsed" />
+    </StackPanel>
+</UserControl>

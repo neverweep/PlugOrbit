@@ -124,4 +124,24 @@ void DeviceRegistry::clear() {
     devices_.clear();
 }
 
+size_t DeviceRegistry::removeIf(const std::function<bool(const DeviceInfo&)>& pred) {
+    std::vector<DeviceInfo> gone;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        for (auto it = devices_.begin(); it != devices_.end();) {
+            // 用户主动忽略的条目永不清理（保留用户的隐匿选择）
+            if (it->second.ignored) { ++it; continue; }
+            if (pred(it->second)) {
+                gone.push_back(it->second);
+                it = devices_.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+    // 通知在锁外逐条回调（删除前快照），避免回调内再进注册表死锁
+    for (const auto& d : gone) { if (onChanged_) onChanged_(d); }
+    return gone.size();
+}
+
 } // namespace hl

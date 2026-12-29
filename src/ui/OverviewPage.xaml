@@ -125,7 +125,7 @@
                                     </Grid.ColumnDefinitions>
                                     <Ellipse Grid.Column="0" Width="9" Height="9" VerticalAlignment="Center"
                                              HorizontalAlignment="Left"
-                                             Fill="{x:Bind StatusDot, Mode=OneWay}" />
+                                             Fill="{x:Bind StatusDotBrush, Mode=OneWay}" />
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,8,0">
                                         <TextBlock Text="{x:Bind RuleName, Mode=OneWay}"
                                                    Style="{StaticResource HlTableText}"
@@ -320,7 +320,7 @@
                                                 <TextBlock Grid.Column="1" Text="{x:Bind TimeText}"
                                                            Style="{StaticResource HlCaption}" VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                                <TextBlock Grid.Column="2" Text="{x:Bind Result}"
+                                                <TextBlock Grid.Column="2" Text="{x:Bind ResultDisplay}"
                                                            Style="{StaticResource HlCaption}" VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                                                            ToolTipService.ToolTip="{x:Bind Result}"

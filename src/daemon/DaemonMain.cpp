@@ -5,6 +5,7 @@
 #include "TrayIcon.h"
 #include "ipc/IpcServer.h"
 #include "IpcDataHandlers.h"
+#include "McpServer.h"
 
 #include "ConfigManager.h"
 #include "Logger.h"
@@ -18,6 +19,7 @@
 #include "DeviceRegistry.h"
 #include "ProcessDetector.h"
 #include "ServiceManager.h"
+#include "SourceNeeds.h"
 #include "UiSettings.h"
 #include "Utils.h"
 
@@ -27,6 +29,8 @@
 #include <string>
 #include <fstream>
 #include <filesystem>
+#include <memory>
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -46,6 +50,12 @@ constexpr UINT kBluetoothVerifyIntervalMs = 15000;
 constexpr UINT_PTR kNetworkPollTimerId = 0x484E;       // 'HL'+1
 constexpr UINT kNetworkPollIntervalMs = 3000;
 
+// 音频端点轮询定时器（v1.8.2.1 拆分）：端点插拔有 MMDevice 广播兜底且变化极低频，
+// 5 秒一轮差分足够（原与网络同车 3 秒，COM 公寓初始化/反初始化每轮一对，
+// 拆出来既降频又不拖慢网络轮询的主线程消息处理）。
+constexpr UINT_PTR kAudioPollTimerId = 0x4851;         // 'HL'+4
+constexpr UINT kAudioPollIntervalMs = 5000;
+
 // USB/PnP 状态兜底轮询：WM_DEVICECHANGE 是到达/移除的主通道，但部分
 // 场景（集线器、快速插拔、休眠唤醒）会漏报。10 秒一轮差分枚举，
 // 枚举结果与注册表快照不一致时补发到达/移除事件，保证最终一致。
@@ -56,6 +66,16 @@ constexpr UINT kUsbPnpVerifyIntervalMs = 10000;
 // 1 秒一轮：定时条件按分钟匹配，秒级轮询保证分钟边沿在 1 秒内被识别。
 constexpr UINT_PTR kSourcePollTimerId = 0x4850;        // 'HL'+3
 constexpr UINT kSourcePollIntervalMs = 1000;
+// v1.8.2.1 自适应降频：连续多轮无差异时放宽轮询间隔（CPU/内存优化第 16 轮）。
+// 采集贵（进程快照实测 ~7.5ms/次）而大多数时间什么都没变：
+//   · 活跃期（有差异或配置有进程/窗口/服务条件且近 3 轮内出现过差异）保持 1s；
+//   · 稳定期（连续 10 轮无差异）放宽到 3s；
+//   · 空配置（无任何事件源条件）放宽到 5s —— 只剩时间戳刷新，分钟边沿
+//     识别仍 <5s，时间窗/定时条件粒度是分钟，不受影响。
+constexpr UINT kSourcePollIdleMs = 3000;      // 稳定期间隔
+constexpr UINT kSourcePollEmptyMs = 5000;     // 空配置间隔
+constexpr int kSourceStableRounds = 10;       // 连续无差异轮数阈值
+int g_sourceStableRounds = 0;                 // 连续无差异计数（主线程专用）
 
 HWND g_msgWnd = nullptr;      // 仅消息窗口：承载设备通知与托盘回调
 hl::TrayIcon g_tray;
@@ -117,6 +137,18 @@ bool launchUi() {
     if (slash != std::wstring::npos) dir.resize(slash + 1);
     const std::wstring uiPath = dir + L"PlugOrbit.exe";
     writeLaunchTrace(L"launchUi enter, uiPath=" + uiPath);
+
+    // ShellExecuteExW 会把本进程的环境块原样继承给新 UI。若 daemon 是被
+    // 隔离验收脚本带着 HL_CONFIG_DIR / HL_IPC_PIPE 等测试变量拉起的，
+    // 用户随后双击托盘开出的 UI 会连上测试管道、读写临时配置目录——
+    // 表现为「开了多个实例/数据对不上」。这里显式清掉全部 HL_* 测试变量，
+    // 保证 daemon 拉起的 UI 一定是生产环境（daemon 自身启动时再读这些变量）。
+    for (const wchar_t* var : { L"HL_CONFIG_DIR", L"HL_IPC_PIPE", L"HL_UI_PAGE",
+                                L"HL_UI_TAB", L"HL_UI_ADV", L"HL_UI_MATCHKIND",
+                                L"HL_UI_CHAINNEW", L"HL_UI_TOAST", L"HL_NO_AUMID",
+                                L"HL_NO_PAUSE", L"HL_NO_SINGLEINSTANCE" }) {
+        SetEnvironmentVariableW(var, nullptr);
+    }
 
     if (!std::filesystem::exists(uiPath)) {
         writeLaunchTrace(L"launchUi FAIL: exe not found");
@@ -185,40 +217,105 @@ bool launchUi() {
 
 // ---------------------------------------------------------------- 事件源快照（v3）
 
+// 事件源采集需求缓存（第 6 轮 A：daemon CPU/内存优化）。
+//
+// 早期实现每秒无条件做：进程全量快照（Toolhelp32 + 逐进程 OpenProcess 取路径，
+// 实测约 7.5 ms/次）+ 整份配置深拷贝 + 为每个进程分配小写化字符串。
+// 实测 daemon 空闲 30 s 消耗 CPU 0.50 s（1.665% 单核，其中 78% 在内核态），
+// 其中绝大部分来自「配置里根本没用到」的采集。
+//
+// 现在改为：配置变更时算一次「需要采集什么」，轮询时只采用到的部分。
+// 需求用原子指针保存（写入方在配置热重载回调里，读取方是主线程定时器）。
+namespace {
+std::shared_ptr<const hl::SourceNeeds> g_sourceNeeds =
+    std::make_shared<const hl::SourceNeeds>();
+std::mutex g_sourceNeedsMutex;
+
+// 重算采集需求（配置变更时调用）。
+void refreshSourceNeeds() {
+    const hl::Config cfg = hl::ConfigManager::instance().snapshot();
+    auto needs = std::make_shared<const hl::SourceNeeds>(hl::ComputeSourceNeeds(cfg));
+    std::lock_guard<std::mutex> lk(g_sourceNeedsMutex);
+    g_sourceNeeds = std::move(needs);
+}
+
+// 取当前采集需求（轮询时调用）。
+std::shared_ptr<const hl::SourceNeeds> currentSourceNeeds() {
+    std::lock_guard<std::mutex> lk(g_sourceNeedsMutex);
+    return g_sourceNeeds;
+}
+} // namespace
+
 // 采集事件源上下文：进程集合（Toolhelp32 快照，仅保留名称与路径，转小写以便大小写
 // 不敏感匹配）、前台窗口（GetForegroundWindow 的标题与类名）、当前时间。
 // 每秒一轮；调用方（RuleEngine::updateSourceContext）会做差异比较，无变化不重求值。
 // 只取需要的数据：不枚举全部窗口（只关心前台窗口），不读取进程完整命令行。
+//
+// 第 6 轮 A：按 needs 决定采什么 —— 没有进程条件就不做进程快照（省掉最贵的一步），
+// 没有窗口/电源/会话条件就不查对应系统状态。
 static hl::SourceContext collectSourceContext() {
     hl::SourceContext ctx;
     ctx.now = std::time(nullptr);
 
-    // 进程：一次 ProcessDetector 全量快照
-    const auto procs = hl::ProcessDetector::snapshot();
-    ctx.processes.reserve(procs.size());
-    for (const auto& p : procs) {
-        hl::ProcessEntry e;
-        e.name = hl::utils::ToLower(p.processName);
-        e.path = hl::utils::ToLower(p.executablePath);
-        ctx.processes.push_back(std::move(e));
+    const auto needs = currentSourceNeeds();
+
+    // 进程：仅当存在进程事件源条件时才采集。
+    // v1.8.2.1：路径按需采集——仅当条件 pattern 是路径形态（含 \\ 或 /）或 Regex
+    // 模式时才逐进程 OpenProcess+QueryFullProcessImageName（241 进程实测 ~7.5ms/
+    // 次）；纯名称 pattern 用 Toolhelp 自带的 szExeFile 匹配即可，零额外系统调用。
+    if (needs->processes) {
+        // v1.8.2.1 进程采集节拍：进程快照是事件源轮询里最贵的一项（241 进程
+        // Toolhelp 快照 ~3-5ms）。窗口/时间每秒变化值得 1s 轮询；进程列表本身
+        // 慢变，1s 与 3s 的判定延迟差异对带防抖的进程条件无感知。节拍未到时
+        // 复用上一份快照（引擎差异比较判「无变化」，不触发无谓求值；
+        // 不能传空列表——会被误判为「所有进程已退出」触发 not_running 条件）。
+        constexpr int kProcessPollEveryNRounds = 3;   // 1s 轮询下 = 3s 节拍
+        // v1.8.3 内存优化：快照本体持有为 shared_ptr<const>，节拍未到时直接
+        // 复用同一份（零拷贝）。旧实现每轮 ctx.processes = g_lastProcesses
+        // 深拷贝 241×2 个 wstring；现在拷贝 SourceContext 只拷一个 shared_ptr。
+        static std::shared_ptr<const std::vector<hl::ProcessEntry>> g_lastProcesses;
+        static int g_processRound = 0;
+        const bool beat = (g_processRound++ % kProcessPollEveryNRounds) == 0;
+        if (beat || !g_lastProcesses) {
+            std::vector<hl::ProcessEntry> procs;
+            if (beat) {
+                const bool withPaths = needs->processNeedsPath;
+                const auto raw = hl::ProcessDetector::snapshotLight(withPaths);
+                procs.reserve(raw.size());
+                for (auto& p : raw) {
+                    hl::ProcessEntry e;
+                    e.name = hl::utils::ToLower(p.processName);
+                    e.path = hl::utils::ToLower(p.executablePath);
+                    procs.push_back(std::move(e));
+                }
+            }
+            g_lastProcesses = std::make_shared<const std::vector<hl::ProcessEntry>>(
+                std::move(procs));
+        }
+        ctx.processes = g_lastProcesses;   // 节拍未到：零拷贝复用上一份快照
     }
 
-    // 前台窗口：标题 + 类名
-    HWND fg = ::GetForegroundWindow();
-    if (fg) {
-        wchar_t title[512]{};
-        wchar_t cls[256]{};
-        const int tn = ::GetWindowTextW(fg, title, 512);
-        const int cn = ::GetClassNameW(fg, cls, 256);
-        if (tn > 0 || cn > 0) {
-            hl::WindowEntry w;
-            w.title = tn > 0 ? std::wstring(title, static_cast<size_t>(tn)) : L"";
-            w.className = cn > 0 ? std::wstring(cls, static_cast<size_t>(cn)) : L"";
-            ctx.windows.push_back(std::move(w));
+    // 前台窗口：标题 + 类名（仅当存在窗口事件源条件）
+    if (needs->windows) {
+        HWND fg = ::GetForegroundWindow();
+        if (fg) {
+            wchar_t title[512]{};
+            wchar_t cls[256]{};
+            const int tn = ::GetWindowTextW(fg, title, 512);
+            const int cn = ::GetClassNameW(fg, cls, 256);
+            if (tn > 0 || cn > 0) {
+                hl::WindowEntry w;
+                w.title = tn > 0 ? std::wstring(title, static_cast<size_t>(tn)) : L"";
+                w.className = cn > 0 ? std::wstring(cls, static_cast<size_t>(cn)) : L"";
+                // v1.8.3：构造时即持有为 shared_ptr<const>（0..1 项，深拷贝成本低，
+                // 但统一语义：后续传参/存储全链路零拷贝）。
+                ctx.windows = std::make_shared<const std::vector<hl::WindowEntry>>(
+                    std::vector<hl::WindowEntry>{std::move(w)});
+            }
         }
     }
     // ---- 电源状态（第 4 轮续，审计 1.7）：GetSystemPowerStatus ----
-    {
+    if (needs->power) {
         SYSTEM_POWER_STATUS ps{};
         if (::GetSystemPowerStatus(&ps)) {
             ctx.power.unknown = false;
@@ -230,7 +327,7 @@ static hl::SourceContext collectSourceContext() {
         }
     }
     // ---- 会话状态（第 4 轮续，审计 1.7）：进程会话/锁屏状态 ----
-    {
+    if (needs->session) {
         // 当前是否已登录：本进程在用户会话中（DaemonMain 只会在交互会话里运行）→ true；
         // 锁屏状态用 OpenInputDesktop 是否失败来判定（锁屏时输入桌面被切换，无法打开）。
         ctx.session.loggedOn = true;
@@ -250,34 +347,19 @@ static hl::SourceContext collectSourceContext() {
         }
     }
     // ---- 服务状态（第 5 轮续，审计 1.6）：只采集被规则引用的服务名 ----
-    // 每秒轮询不为「列出全部服务」付费：先扫一遍规则里启用的 Service 事件源，
-    // 只查这些服务的 QueryServiceStatus。无服务规则时零系统调用。
-    {
-        // 取一份配置快照（加锁拷贝，避免与 UI 保存配置并发）
-        const hl::Config cfgSnap = hl::ConfigManager::instance().snapshot();
-        std::vector<std::wstring> wanted;
-        auto walk = [&](auto&& self, const hl::ConditionGroup& g) -> void {
-            for (const auto& n : g.children) {
-                if (!n.enabled) continue;
-                if (n.isGroup) { self(self, n.group); continue; }
-                if (n.source.type == hl::EventSourceType::Service && !n.source.serviceName.empty()) {
-                    const std::wstring lower = hl::utils::ToLower(n.source.serviceName);
-                    if (std::find(wanted.begin(), wanted.end(), lower) == wanted.end())
-                        wanted.push_back(lower);
-                }
-            }
-        };
-        for (const auto& r : cfgSnap.rules) {
-            if (!r.enabled) continue;
-            walk(walk, r.conditions);
-            walk(walk, r.exclusions);
-        }
-        ctx.services.running.reserve(wanted.size());
-        for (const auto& name : wanted) {
+    // 每秒轮询不为「列出全部服务」付费：服务名清单在配置变更时算好并缓存，
+    // 这里只查这些服务的 QueryServiceStatus。无服务规则时零系统调用。
+    if (needs->services) {
+        // v1.8.3：采集一次构造 shared_ptr<const>（服务数通常 <10，深拷贝成本低，
+        // 统一零拷贝语义）。
+        auto svc = std::make_shared<hl::ServiceState>();
+        svc->running.reserve(needs->serviceNames.size());
+        for (const auto& name : needs->serviceNames) {
             const int st = hl::ServiceManager::QueryState(name);
             // 4 = SERVICE_RUNNING；2 = start_pending 视作「正在运行」（启动中）
-            ctx.services.running.emplace_back(name, st == 4 || st == 2);
+            svc->running.emplace_back(name, st == 4 || st == 2);
         }
+        ctx.services = std::move(svc);
     }
     return ctx;
 }
@@ -474,13 +556,39 @@ LRESULT CALLBACK daemonWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         }
         if (wParam == kNetworkPollTimerId) {
             hl::DeviceMonitor::instance().verifyNetworkStates();
-            // 音频端点与网络同车轮询（3 秒一轮，审计 1.3）
+            return 0;
+        }
+        if (wParam == kAudioPollTimerId) {
+            // 音频端点差分（v1.8.2.1：与网络拆分，5 秒一轮，COM 公寓每轮一对）
             hl::DeviceMonitor::instance().verifyAudioStates();
             return 0;
         }
         if (wParam == kSourcePollTimerId) {
             // 事件源上下文：进程/前台窗口/时间 → 规则引擎（差异比较后才重新求值）
-            hl::RuleEngine::instance().updateSourceContext(collectSourceContext());
+            // v1.8.2.1 自适应降频：非时间性差异（进程/窗口/服务变化）时稳定计数
+            // 清零回到 1s；连续 10 轮无差异放宽到 3s；空配置放宽到 5s。
+            // 分钟翻转不算差异（节奏固定，不打断慢轮询），分钟边沿由本轮采集保证。
+            auto& engine = hl::RuleEngine::instance();
+            engine.updateSourceContext(collectSourceContext());
+            const bool diff = engine.lastSourceDiffNonTime();
+            const auto needs = currentSourceNeeds();
+            int& stable = g_sourceStableRounds;
+            UINT want = kSourcePollIntervalMs;
+            if (needs->empty()) {
+                want = kSourcePollEmptyMs;
+                stable = 0;
+            } else if (diff) {
+                stable = 0;                    // 有差异：保持/回到快轮询
+            } else if (++stable >= kSourceStableRounds) {
+                want = kSourcePollIdleMs;
+            }
+            // SetTimer 对已存在定时器直接改周期（相位重置无碍）；与当前周期一致时
+            // 跳过调用，避免每轮重置相位造成间隔漂移。
+            static UINT g_sourceCurInterval = kSourcePollIntervalMs;
+            if (want != g_sourceCurInterval) {
+                SetTimer(g_msgWnd, kSourcePollTimerId, want, nullptr);
+                g_sourceCurInterval = want;
+            }
             return 0;
         }
         break;
@@ -558,8 +666,32 @@ bool initDaemon(HINSTANCE hInst) {
         hl::RuleEngine::instance().initialize(cfg);
         // 监控层设置热更新（投屏/网络发现设备过滤开关等），保存设置后即时生效
         hl::DeviceMonitor::instance().applySettings(cfg.settings);
+        // 第 6 轮 A：事件源采集需求随配置重算（只采配置真正用到的数据）
+        refreshSourceNeeds();
+        // MCP 服务端（v1.7.0）：随设置热更新联动启停。
+        // 开关变化 → stop+start（端口/token 变化同样生效）；关闭 → stop。
+        // start 内部先 stop 再建监听，重复调用是安全的（幂等）。
+        if (cfg.settings.mcpEnabled) {
+            hl::mcp::McpServer::instance().start(cfg.settings.mcpPort,
+                                                 hl::utils::WideToUtf8(cfg.settings.mcpToken));
+        } else {
+            hl::mcp::McpServer::instance().stop();
+        }
     });
     hl::RuleEngine::instance().initialize(hl::ConfigManager::instance().config());
+    // 首轮采集需求必须在第一次轮询之前算好，否则前几秒会按「无需求」采集
+    // （表现为进程/窗口条件要等下一次轮询才生效）。
+    refreshSourceNeeds();
+
+    // MCP 服务端（v1.7.0）：启动时按已加载配置决定是否监听。
+    // 初始 load 不触发 onChanged 回调，这里补一次与回调同逻辑的启动。
+    {
+        const auto initSettings = hl::ConfigManager::instance().settingsSnapshot();
+        if (initSettings.mcpEnabled) {
+            hl::mcp::McpServer::instance().start(initSettings.mcpPort,
+                                                 hl::utils::WideToUtf8(initSettings.mcpToken));
+        }
+    }
 
     // 硬件监控：回调 -> 事件分发 -> 规则引擎（与老 Application 一致的装配）
     hl::EventDispatcher::instance().setHandler([](const hl::DeviceEvent& e) {
@@ -615,6 +747,9 @@ bool initDaemon(HINSTANCE hInst) {
     // 网络状态轮询（网卡插拔 / Wi-Fi SSID 切换 / 睡眠唤醒后的重新同步）
     SetTimer(g_msgWnd, kNetworkPollTimerId, kNetworkPollIntervalMs, nullptr);
 
+    // 音频端点轮询（v1.8.2.1：与网络拆分降频，见 kAudioPollTimerId 注释）
+    SetTimer(g_msgWnd, kAudioPollTimerId, kAudioPollIntervalMs, nullptr);
+
     // USB/PnP 兜底轮询：广播漏报时的最终一致性保证（首轮在启动扫描基线上差分，
     // 不会把启动前已存在设备误报为插入）
     SetTimer(g_msgWnd, kUsbPnpVerifyTimerId, kUsbPnpVerifyIntervalMs, nullptr);
@@ -649,6 +784,7 @@ void shutdownDaemon() {
     if (g_msgWnd) {
         KillTimer(g_msgWnd, kBluetoothVerifyTimerId);
         KillTimer(g_msgWnd, kNetworkPollTimerId);
+        KillTimer(g_msgWnd, kAudioPollTimerId);
         KillTimer(g_msgWnd, kUsbPnpVerifyTimerId);
         KillTimer(g_msgWnd, kSourcePollTimerId);
         ::WTSUnRegisterSessionNotification(g_msgWnd);
@@ -665,6 +801,8 @@ void shutdownDaemon() {
         hl::ipc::IpcServer::instance().broadcast(ev);
     }
     hl::ipc::IpcServer::instance().stop();
+    // MCP 服务端：先于配置写盘停止，避免退出窗口内还接受新请求
+    hl::mcp::McpServer::instance().stop();
     std::wstring err;
     // 卸载等「不保存退出」路径跳过写盘：清理后的 rules.json 不能被退出流程重建。
     if (!g_skipSaveOnExit) hl::ConfigManager::instance().save(err);

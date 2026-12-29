@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(PlugOrbit VERSION 1.2.0 LANGUAGES CXX RC)
+project(PlugOrbit VERSION 1.8.3 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -58,6 +58,7 @@ set(HL_ENGINE
     src/engine/DryRun.cpp
     src/engine/RuleStateMachine.cpp
     src/engine/RuleEngine.cpp
+    src/engine/SourceNeeds.cpp
     src/engine/StateManager.cpp
 )
 set(HL_PROCESS
@@ -67,6 +68,7 @@ set(HL_PROCESS
     src/process/ProcessManager.cpp
     src/process/ProcessCoordinator.cpp
     src/process/CommandRunner.cpp
+    src/process/FileAction.cpp
 )
 set(HL_STARTUP
     src/startup/StartupManager.cpp
@@ -86,11 +88,12 @@ set(HL_IPC
     src/ipc/IpcServer.cpp
 )
 
-# Daemon：无界面后台托盘服务（业务全家桶 + IPC 服务端 + 托盘，不含 UI）
+# Daemon：无界面后台托盘服务（业务全家桶 + IPC 服务端 + MCP 服务端 + 托盘，不含 UI）
 set(HL_DAEMON
     ${HL_TRAY}
     src/daemon/DaemonMain.cpp
     src/daemon/IpcDataHandlers.cpp
+    src/daemon/McpServer.cpp
 )
 
 # 将 manifest / 图标的绝对路径注入 RC 模板（windres 以构建目录为工作目录）
@@ -151,6 +154,7 @@ target_link_libraries(PlugOrbit.Daemon PRIVATE
     comctl32 dwmapi uxtheme shlwapi setupapi cfgmgr32
     psapi bthprops comdlg32 windowsapp
     iphlpapi wlanapi taskschd mmdevapi wtsapi32
+    ws2_32
 )
 set_target_properties(PlugOrbit.Daemon PROPERTIES
     OUTPUT_NAME "PlugOrbit.Daemon"
@@ -217,7 +221,10 @@ if(HL_BUILD_TESTS)
         tests/MatchTests.cpp
         tests/LauncherTests.cpp
         tests/SourceFeatureTests.cpp
+        tests/SourceNeedsTests.cpp
+        tests/ServiceStepTests.cpp
         tests/CommandRunnerTests.cpp
+        tests/FileActionTests.cpp
         tests/ExecutionHistoryTests.cpp
         tests/NetworkStableTests.cpp
         tests/PriorityTests.cpp
@@ -230,6 +237,7 @@ if(HL_BUILD_TESTS)
         src/engine/ConditionEval.cpp
         src/engine/DryRun.cpp
         src/engine/RuleStateMachine.cpp
+        src/engine/SourceNeeds.cpp
         src/engine/Debouncer.cpp
         src/engine/DeviceRegistry.cpp
         src/engine/ExecutionHistory.cpp
@@ -241,6 +249,8 @@ if(HL_BUILD_TESTS)
         src/process/ProcessLauncher.cpp
         src/process/ProcessDetector.cpp
         src/process/CommandRunner.cpp
+        src/process/FileAction.cpp
+        src/service/ServiceManager.cpp
     )
     target_include_directories(PlugOrbitTests PRIVATE
         src src/common src/config src/engine src/hardware src/process tests)
@@ -248,4 +258,31 @@ if(HL_BUILD_TESTS)
     target_link_libraries(PlugOrbitTests PRIVATE shlwapi setupapi cfgmgr32 shell32 ole32)
     add_test(NAME PlugOrbitTests COMMAND PlugOrbitTests)
     enable_testing()
+endif()
+
+# ---- 采集层 micro-benchmark（第 6 轮 A：CPU/内存优化的实测基线）----
+# 单独的可执行文件，不参与 ctest：跑一次打印「每秒轮询到底花多少毫秒」，
+# 让 CPU 优化有可对照的数字依据，而不是凭直觉改代码。
+option(HL_BUILD_BENCH "Build the collection-layer micro-benchmark" ON)
+if(HL_BUILD_BENCH)
+    add_executable(PlugOrbitBench
+        tests/BenchCollection.cpp
+        src/common/Utils.cpp
+        src/common/Logger.cpp
+        src/config/ConfigManager.cpp
+        src/config/ModelJson.cpp
+        src/engine/MatchPattern.cpp
+        src/engine/ConditionEval.cpp
+        src/engine/DryRun.cpp
+        src/engine/RuleStateMachine.cpp
+        src/engine/SourceNeeds.cpp
+        src/process/ProcessDetector.cpp
+    )
+    target_include_directories(PlugOrbitBench PRIVATE
+        src src/common src/config src/engine src/process tests)
+    target_link_libraries(PlugOrbitBench PRIVATE shlwapi setupapi cfgmgr32 shell32 ole32)
+    target_compile_definitions(PlugOrbitBench PRIVATE HL_WITH_SOURCE_NEEDS)
+    set_target_properties(PlugOrbitBench PROPERTIES
+        OUTPUT_NAME "PlugOrbitBench"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 endif()

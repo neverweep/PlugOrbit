@@ -29,6 +29,11 @@ public:
     // 枚举所有 PnP 设备（基于 SetupAPI 设备信息集）。
     std::vector<DeviceInfo> enumerate();
 
+    // v1.8.2.1 CPU 优化：轻量枚举——只填 identity.id/instanceId/type/state，
+    // 跳过 FRIENDLYNAME/DEVICEDESC 注册表查询与 ClassifyPnpClass。
+    // 用途：verifyUsbPnpStates 的差分存在性判定；新设备再走 enumerate 补全。
+    std::vector<DeviceInfo> enumerateLight();
+
     void setCallback(std::function<void(const DeviceEvent&)> cb) { cb_ = cb; }
 
     // 过滤投屏/网络发现软件设备（默认开）。DeviceMonitor 初始化时按设置注入。

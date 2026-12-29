@@ -10,10 +10,10 @@
     <AssemblyName>PlugOrbit</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- 版本号单一来源：bug 修复升 patch、新增功能升 minor；与 CMakeLists / app.rc.in / app.manifest 同步 -->
-    <Version>1.2.0</Version>
-    <AssemblyVersion>1.2.0.0</AssemblyVersion>
-    <FileVersion>1.2.0.0</FileVersion>
-    <InformationalVersion>1.2.0</InformationalVersion>
+    <Version>1.8.3</Version>
+    <AssemblyVersion>1.8.3.0</AssemblyVersion>
+    <FileVersion>1.8.3.0</FileVersion>
+    <InformationalVersion>1.8.3</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <!-- WinUI 3：非打包桌面应用（WindowsPackageType=None 即普通 Win32 EXE） -->
@@ -43,6 +43,13 @@
          保持其自身的 TFM/RID 追加逻辑不被破坏），以复现 VS 构建的绝对路径条件。 -->
     <BaseIntermediateOutputPath>$(MSBuildProjectDirectory)\obj\</BaseIntermediateOutputPath>
     <BaseOutputPath>$(MSBuildProjectDirectory)\bin\</BaseOutputPath>
+    <!--
+      排除临时工具链/产物目录：SDK 默认对 **\*.xaml 等做通配收集，
+      若在 artifacts\toolchain 下解压临时 .NET SDK（其 Sdks\*\Rules\*.xaml 会被当作
+      WinUI Page/Resource 编译），会触发 WMC0001 及 makepri PRI175/222 失败。
+      此处显式排除，保证常规构建（含 PRI 生成）不受这些目录影响。
+    -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;release\**;packages-cache\**;build-ui\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

@@ -20,4 +20,10 @@ std::vector<RulePlan> BuildDryRunForRules(const std::vector<RuleConfig>& rules,
 /// <summary>计划动作转中文（UI 与日志共用）。</summary>
 std::wstring PlannedActionText(PlannedAction action);
 
+/// <summary>
+/// 单个动作步骤的一行可读描述（试运行预览与日志共用）。
+/// 例如 "Start service w32time (wait until running, timeout 15000 ms)"。
+/// </summary>
+std::wstring ActionStepLine(const ActionStep& s, const RuleConfig& rule);
+
 } // namespace hl

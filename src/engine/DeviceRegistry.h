@@ -39,6 +39,10 @@ public:
     // 清空
     void clear();
 
+    // 按谓词删除设备（忽略标记为 true 的条目不动）。返回删除数量。
+    // v1.8.2.2：清理历史缺陷产生的畸形条目（如字符串解析变体 id）用。
+    size_t removeIf(const std::function<bool(const DeviceInfo&)>& pred);
+
     // 变更通知
     void setOnChanged(std::function<void(const DeviceInfo&)> cb) { onChanged_ = cb; }
 

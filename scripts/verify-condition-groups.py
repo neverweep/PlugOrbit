@@ -165,8 +165,11 @@ _head, _ = sp.ACTION_SCRIPT.rsplit("}", 1)
 ACTION_SCRIPT = _head + EXTRA_ACTIONS + "\n}\n"
 
 
+_ISOLATED_UI_PID = None
+
+
 def uia(action, arg="", pid=None):
-    pid = pid or pids_of("PlugOrbit")
+    pid = pid or _ISOLATED_UI_PID or pids_of("PlugOrbit")
     if not pid:
         return "UIDEAD"
     env = dict(os.environ)
@@ -245,23 +248,44 @@ def main():
         json.dump(cfg, f, ensure_ascii=False)
 
     before_daemons = daemon_pids()
+    # 只认本脚本新拉起的 UI pid：用户实例运行中时 pids_of(映像名) 会误抓用户实例
+    before_ui = pids_of("PlugOrbit")
+    def all_ui_pids():
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq PlugOrbit.exe", "/FO", "CSV", "/NH"],
+                             capture_output=True, text=True, encoding="utf-8", errors="replace").stdout or ""
+        found = set()
+        for line in out.splitlines():
+            parts = [p.strip('"') for p in line.split('","')]
+            if len(parts) >= 2 and parts[0].lower() == "plugorbit.exe":
+                try:
+                    found.add(int(parts[1]))
+                except ValueError:
+                    pass
+        return found
     env = dict(os.environ)
     env["HL_CONFIG_DIR"] = CONFIG_DIR
     env["HL_IPC_PIPE"] = PIPE
     env["HL_UI_PAGE"] = "RulePage"
+    # 验收钩子：跳过单实例互斥体（用户实例运行中持锁会拒启动隔离 UI）
+    env["HL_NO_SINGLEINSTANCE"] = "1"
+    ui_before = all_ui_pids()
     ui = subprocess.Popen([EXE], cwd=os.path.dirname(EXE), env=env)
     ok = True
     try:
         # 等待 UI 与隔离 daemon 就绪
+        pid = None
         for _ in range(40):
-            if pids_of("PlugOrbit") and (daemon_pids() - before_daemons):
+            new = all_ui_pids() - ui_before
+            if new and (daemon_pids() - before_daemons):
+                pid = next(iter(new))
                 break
             time.sleep(0.5)
         time.sleep(5)
-        pid = pids_of("PlugOrbit")
         if not pid:
             print("UI failed to start")
             return 2
+        global _ISOLATED_UI_PID
+        _ISOLATED_UI_PID = pid
         print("  isolated UI pid=%s, daemon pids=%s" % (pid, sorted(daemon_pids() - before_daemons)), flush=True)
         print("  invoke BtnNew:", uia("invoke", "BtnNew", pid))
         time.sleep(1.5)
@@ -317,6 +341,9 @@ def main():
         print("--- C/D. 勾选组后新建条件：叶子表单的所在组逻辑只读，设备落入组内 ---", flush=True)
         print("  invoke BtnAddLeaf:", uia("invoke", "BtnAddLeaf", pid))
         time.sleep(0.8)
+        # 启动策略下拉在「高级设置」Expander 内（默认折叠），先展开才能被 UIA 读到
+        print("  expand ExpCondAdvancedDevice:", uia("expand", "ExpCondAdvancedDevice", pid))
+        time.sleep(0.6)
         ll = info("CmbLogic")
         ok &= check("leaf form shows disabled read-only 所在组逻辑 = 取反",
                     ll is not None and not ll["enabled"] and ll["sel"] == "取反", repr(ll))
@@ -422,10 +449,16 @@ def main():
         ok &= check("move back to root: group 3 items + DEV4 at root (5 rows)",
                     len(r7) == 5 and "条件组：取反（3 项）" in r7[0] and DEV4 in r7[4], repr(r7))
         # 填规则名 + 程序页加一个程序 + 保存整条规则
+        # v1.8.0 统一链：editor_nav 1 = 触发条件（旧「程序控制」页签已取消）；
+        # v1.8.2：新建程序走 启动执行链(2) → BtnChainAdd（下拉菜单）→ menuclick BtnPickApp → AppFormShell 表单。
         print("  set TxtName:", uia("text", "TxtName=" + RULE_NAME, pid))
-        print("  editor_nav 1:", uia("editor_nav", 1, pid))
-        time.sleep(0.6)
-        print("  invoke BtnAppAdd:", uia("invoke", "BtnAppAdd", pid))
+        print("  editor_nav 2:", uia("editor_nav", 2, pid))
+        time.sleep(0.8)
+        print("  focus:", uia("focus", "", pid))
+        time.sleep(0.5)
+        print("  invoke BtnChainAdd:", uia("invoke", "BtnChainAdd", pid))
+        time.sleep(0.8)
+        print("  menuclick BtnPickApp:", uia("menuclick", "id:BtnPickApp", pid))
         time.sleep(0.8)
         print("  set TxtAppName:", uia("text", "TxtAppName=notepad", pid))
         print("  set TxtAppPath:", uia("text", r"TxtAppPath=C:\Windows\System32\notepad.exe", pid))
@@ -459,6 +492,8 @@ def main():
         for d in (daemon_pids() - before_daemons):
             subprocess.run(["taskkill", "/F", "/PID", str(d)], capture_output=True)
         subprocess.run(["taskkill", "/F", "/PID", str(ui.pid)], capture_output=True)
+        if _ISOLATED_UI_PID:
+            subprocess.run(["taskkill", "/F", "/PID", str(_ISOLATED_UI_PID)], capture_output=True)
         time.sleep(0.5)
         shutil.rmtree(PROFILE, ignore_errors=True)
 

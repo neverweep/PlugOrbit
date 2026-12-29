@@ -99,7 +99,25 @@ std::wstring Trim(const std::wstring& s) {
 
 bool ContainsI(const std::wstring& haystack, const std::wstring& needle) {
     if (needle.empty()) return true;
-    return ToLower(haystack).find(ToLower(needle)) != std::wstring::npos;
+    const size_t n = needle.size();
+    if (n > haystack.size()) return false;
+    // 第 6 轮 A：原实现是 ToLower(haystack).find(ToLower(needle))，
+    // 每次调用都深拷贝并小写化两个字符串（两次堆分配）。
+    // 本函数在条件求值里按「设备数/进程数 × 规则数」高频调用，是明确的热点。
+    // 改为零分配的手写扫描：语义与原实现完全一致（同样用 towlower 逐字符折叠，
+    // 只是边比较边折叠，不再先整体小写化）。
+    const wchar_t* h = haystack.c_str();
+    const wchar_t* nd = needle.c_str();
+    const size_t last = haystack.size() - n;
+    for (size_t i = 0; i <= last; ++i) {
+        size_t j = 0;
+        for (; j < n; ++j) {
+            if (h[i + j] == nd[j]) continue;
+            if (::towlower(h[i + j]) != ::towlower(nd[j])) break;
+        }
+        if (j == n) return true;
+    }
+    return false;
 }
 
 std::wstring GuidToStringImpl(const GUID& g, bool upper) {

@@ -1056,6 +1056,9 @@ public sealed class IpcLauncherService : ILauncherService
                 "run_command" => ActionStepKind.RunCommand,
                 "set_default_audio" => ActionStepKind.SetDefaultAudio,
                 "set_audio_volume" => ActionStepKind.SetAudioVolume,
+                "set_service_start_type" => ActionStepKind.SetServiceStartType,
+                "file_operation" => ActionStepKind.FileOperation,
+                "kill_application" => ActionStepKind.KillApplication,
                 _ => ActionStepKind.Wait,
             },
             Enabled = !j.TryGetProperty("enabled", out var en) || en.ValueKind != System.Text.Json.JsonValueKind.False,
@@ -1064,6 +1067,10 @@ public sealed class IpcLauncherService : ILauncherService
             TargetApplicationId = j.TryGetProperty("target_application_id", out var ta) ? ta.GetString() ?? "" : "",
             TargetServiceName = j.TryGetProperty("target_service_name", out var ts) ? ts.GetString() ?? "" : "",
             ServiceStart = !j.TryGetProperty("service_start", out var ss) || ss.ValueKind != System.Text.Json.JsonValueKind.False,
+            ServiceWaitForState = j.TryGetProperty("service_wait_for_state", out var sw) && sw.ValueKind == System.Text.Json.JsonValueKind.True,
+            ServiceTargetState = j.TryGetProperty("service_target_state", out var st) && st.ValueKind == System.Text.Json.JsonValueKind.Number && st.GetInt32() == 1 ? 1 : 4,
+            ServiceWaitTimeoutMs = Math.Clamp(NonnegInt(j, "service_wait_timeout_ms", 30000), 0, 600000),
+            ServiceStartType = j.TryGetProperty("service_start_type", out var sst) && sst.ValueKind == System.Text.Json.JsonValueKind.Number ? sst.GetInt32() : 3,
             CommandLine = j.TryGetProperty("command_line", out var cl) ? cl.GetString() ?? "" : "",
             WorkingDirectory = j.TryGetProperty("working_directory", out var wd) ? wd.GetString() ?? "" : "",
             WaitCompletion = j.TryGetProperty("wait_completion", out var wc) && wc.ValueKind == System.Text.Json.JsonValueKind.True,
@@ -1074,6 +1081,13 @@ public sealed class IpcLauncherService : ILauncherService
             AudioRender = !j.TryGetProperty("audio_render", out var ar) || ar.ValueKind != System.Text.Json.JsonValueKind.False,
             AudioMute = j.TryGetProperty("audio_mute", out var am) && am.ValueKind == System.Text.Json.JsonValueKind.True,
             AudioVolumePercent = j.TryGetProperty("audio_volume_percent", out var av) && av.ValueKind == System.Text.Json.JsonValueKind.Number ? av.GetInt32() : -1,
+            FileOp = Math.Clamp(NonnegInt(j, "file_op", 0), 0, 3),
+            FileSource = j.TryGetProperty("file_source", out var fs) ? fs.GetString() ?? "" : "",
+            FileDestination = j.TryGetProperty("file_destination", out var fd) ? fd.GetString() ?? "" : "",
+            FileOverwrite = j.TryGetProperty("file_overwrite", out var fo) && fo.ValueKind == System.Text.Json.JsonValueKind.True,
+            FileCreateDirs = !j.TryGetProperty("file_create_dirs", out var fcd) || fcd.ValueKind != System.Text.Json.JsonValueKind.False,
+            KillGraceMs = Math.Clamp(NonnegInt(j, "kill_grace_ms", 2000), 0, 600000),
+            ForceKill = !j.TryGetProperty("force_kill", out var fk) || fk.ValueKind != System.Text.Json.JsonValueKind.False,
             AskUser = j.TryGetProperty("ask_user", out var au) && au.ValueKind == System.Text.Json.JsonValueKind.True,
         };
         return step;
@@ -1089,6 +1103,9 @@ public sealed class IpcLauncherService : ILauncherService
             ActionStepKind.RunCommand => "run_command",
             ActionStepKind.SetDefaultAudio => "set_default_audio",
             ActionStepKind.SetAudioVolume => "set_audio_volume",
+            ActionStepKind.SetServiceStartType => "set_service_start_type",
+            ActionStepKind.FileOperation => "file_operation",
+            ActionStepKind.KillApplication => "kill_application",
             _ => "wait",
         },
         ["enabled"] = s.Enabled,
@@ -1097,6 +1114,10 @@ public sealed class IpcLauncherService : ILauncherService
         ["target_application_id"] = s.TargetApplicationId,
         ["target_service_name"] = s.TargetServiceName,
         ["service_start"] = s.ServiceStart,
+        ["service_wait_for_state"] = s.ServiceWaitForState,
+        ["service_target_state"] = s.ServiceTargetState == 1 ? 1 : 4,
+        ["service_wait_timeout_ms"] = Math.Clamp(s.ServiceWaitTimeoutMs, 0, 600000),
+        ["service_start_type"] = s.ServiceStartType,
         ["command_line"] = s.CommandLine,
         ["working_directory"] = s.WorkingDirectory,
         ["wait_completion"] = s.WaitCompletion,
@@ -1107,6 +1128,13 @@ public sealed class IpcLauncherService : ILauncherService
         ["audio_render"] = s.AudioRender,
         ["audio_mute"] = s.AudioMute,
         ["audio_volume_percent"] = s.AudioVolumePercent,
+        ["file_op"] = Math.Clamp(s.FileOp, 0, 3),
+        ["file_source"] = s.FileSource,
+        ["file_destination"] = s.FileDestination,
+        ["file_overwrite"] = s.FileOverwrite,
+        ["file_create_dirs"] = s.FileCreateDirs,
+        ["kill_grace_ms"] = Math.Clamp(s.KillGraceMs, 0, 600000),
+        ["force_kill"] = s.ForceKill,
         ["ask_user"] = s.AskUser,
     };
 
@@ -1273,6 +1301,80 @@ public sealed class IpcLauncherService : ILauncherService
         _ => "none",
     };
 
+    private static ApplicationConfig ParseApplication(System.Text.Json.JsonElement a)
+    {
+        return new ApplicationConfig
+        {
+            Id = a.GetProperty("id").GetString() ?? "",
+            Enabled = a.TryGetProperty("enabled", out var aEn) ? aEn.GetBoolean() : true,
+            AskUser = a.TryGetProperty("ask_user", out var aAsk) && aAsk.GetBoolean(),
+            Name = a.GetProperty("name").GetString() ?? "",
+            Path = a.GetProperty("path").GetString() ?? "",
+            WorkingDirectory = a.GetProperty("working_directory").GetString() ?? "",
+            Arguments = a.GetProperty("arguments").GetString() ?? "",
+            InstancePolicy = ParsePolicy(a.GetProperty("instance_policy").GetString()),
+            StartupDelayMs = a.GetProperty("startup_delay_ms").GetInt32(),
+            Minimize = a.GetProperty("minimize").GetBoolean(),
+            Hidden = a.GetProperty("hidden").GetBoolean(),
+            WaitForProcess = a.GetProperty("wait_for_process").GetBoolean(),
+            RunAsAdmin = a.GetProperty("run_as_admin").GetBoolean(),
+            SourceStartupName = a.GetProperty("source_startup_name").GetString() ?? "",
+            SourceStartupLocation = a.GetProperty("source_startup_location").GetString() ?? "",
+            SourceStartupCategoryInt = a.GetProperty("source_startup_category").GetInt32(),
+            SourceStartupIsHklm = a.GetProperty("source_startup_is_hklm").GetBoolean(),
+            Disconnect = a.TryGetProperty("disconnect", out var ad) &&
+                         ad.ValueKind == System.Text.Json.JsonValueKind.Object
+                ? ParseDisconnectPolicy(ad) : new DisconnectPolicy(),
+        };
+    }
+
+    private static ServiceActionConfig ParseService(System.Text.Json.JsonElement s)
+    {
+        return new ServiceActionConfig
+        {
+            Name = s.GetProperty("name").GetString() ?? "",
+            Enabled = s.TryGetProperty("enabled", out var sEn) ? sEn.GetBoolean() : true,
+            AskUser = s.TryGetProperty("ask_user", out var sAsk) && sAsk.GetBoolean(),
+            DisplayName = s.GetProperty("display_name").GetString() ?? "",
+            ConnectAction = ParseServiceAction(s.GetProperty("connect_action").GetString()),
+            DisconnectAction = ParseServiceAction(s.GetProperty("disconnect_action").GetString()),
+        };
+    }
+
+    private static void ParseChain(System.Text.Json.JsonElement j, ChainConfig chain)
+    {
+        chain.Parallel = j.TryGetProperty("parallel", out var par) ? par.GetBoolean() : true;
+        if (!j.TryGetProperty("items", out var items) ||
+            items.ValueKind != System.Text.Json.JsonValueKind.Array) return;
+        foreach (var it in items.EnumerateArray())
+        {
+            var kindStr = it.TryGetProperty("kind", out var k) ? k.GetString() : "action";
+            var item = new ChainItem
+            {
+                Kind = kindStr switch
+                {
+                    "application" => ChainItemKind.Application,
+                    "service" => ChainItemKind.Service,
+                    _ => ChainItemKind.Action,
+                },
+                Enabled = it.TryGetProperty("enabled", out var en) ? en.GetBoolean() : true,
+                Stage = it.TryGetProperty("stage", out var stg) ? Math.Max(0, stg.GetInt32()) : 0,
+                AskUser = it.TryGetProperty("ask_user", out var ask) && ask.GetBoolean(),
+                // v1.8.2：程序链项操作（缺省 launch，向后兼容旧配置）
+                AppOp = string.Equals(it.TryGetProperty("app_op", out var op) ? op.GetString() : null,
+                    "terminate", StringComparison.OrdinalIgnoreCase)
+                    ? AppOperation.Terminate : AppOperation.Launch,
+            };
+            if (item.Kind == ChainItemKind.Application && it.TryGetProperty("app", out var app))
+                item.App = ParseApplication(app);
+            else if (item.Kind == ChainItemKind.Service && it.TryGetProperty("service", out var svc))
+                item.Service = ParseService(svc);
+            else if (it.TryGetProperty("action", out var act))
+                item.Action = ParseActionStep(act);
+            chain.Items.Add(item);
+        }
+    }
+
     private RuleConfig ParseRule(System.Text.Json.JsonElement j)
     {
         var r = new RuleConfig
@@ -1284,74 +1386,13 @@ public sealed class IpcLauncherService : ILauncherService
             Priority = j.GetProperty("priority").GetInt32(),
             Conditions = ParseConditions(j.GetProperty("conditions")),
         };
-        // v2：排除条件组（v1 配置无此字段 -> 空组）
         if (j.TryGetProperty("exclusions", out var exc) && exc.ValueKind == System.Text.Json.JsonValueKind.Object)
-        {
             r.Exclusions = ParseConditions(exc);
-        }
-        // 规则级停止策略（v3 及以前）：先解析，供下方无 per-app 策略的旧程序继承迁移
-        if (j.TryGetProperty("disconnect", out var rd) && rd.ValueKind == System.Text.Json.JsonValueKind.Object)
-        {
-            r.Disconnect = ParseDisconnectPolicy(rd);
-        }
-        foreach (var a in j.GetProperty("applications").EnumerateArray())
-        {
-            r.Applications.Add(new ApplicationConfig
-            {
-                Id = a.GetProperty("id").GetString() ?? "",
-                Enabled = a.TryGetProperty("enabled", out var aEn) ? aEn.GetBoolean() : true,
-                AskUser = a.TryGetProperty("ask_user", out var aAsk) && aAsk.GetBoolean(),
-                Name = a.GetProperty("name").GetString() ?? "",
-                Path = a.GetProperty("path").GetString() ?? "",
-                WorkingDirectory = a.GetProperty("working_directory").GetString() ?? "",
-                Arguments = a.GetProperty("arguments").GetString() ?? "",
-                InstancePolicy = ParsePolicy(a.GetProperty("instance_policy").GetString()),
-                StartupDelayMs = a.GetProperty("startup_delay_ms").GetInt32(),
-                Minimize = a.GetProperty("minimize").GetBoolean(),
-                Hidden = a.GetProperty("hidden").GetBoolean(),
-                WaitForProcess = a.GetProperty("wait_for_process").GetBoolean(),
-                RunAsAdmin = a.GetProperty("run_as_admin").GetBoolean(),
-                SourceStartupName = a.GetProperty("source_startup_name").GetString() ?? "",
-                SourceStartupLocation = a.GetProperty("source_startup_location").GetString() ?? "",
-                SourceStartupCategoryInt = a.GetProperty("source_startup_category").GetInt32(),
-                SourceStartupIsHklm = a.GetProperty("source_startup_is_hklm").GetBoolean(),
-                // v4：per-app 停止策略；旧配置程序无此字段 → 继承规则级策略（语义不变迁移）
-                Disconnect = a.TryGetProperty("disconnect", out var ad) &&
-                             ad.ValueKind == System.Text.Json.JsonValueKind.Object
-                    ? ParseDisconnectPolicy(ad)
-                    : r.Disconnect,
-            });
-        }
-
-        // v3：服务动作（旧配置缺省为空）
-        if (j.TryGetProperty("services", out var svcs) && svcs.ValueKind == System.Text.Json.JsonValueKind.Array)
-        {
-            foreach (var s in svcs.EnumerateArray())
-            {
-                var name = s.GetProperty("name").GetString() ?? "";
-                if (name.Length == 0) continue;
-                r.Services.Add(new ServiceActionConfig
-                {
-                    Name = name,
-                    Enabled = s.TryGetProperty("enabled", out var sEn) ? sEn.GetBoolean() : true,
-                    AskUser = s.TryGetProperty("ask_user", out var sAsk) && sAsk.GetBoolean(),
-                    DisplayName = s.GetProperty("display_name").GetString() ?? "",
-                    ConnectAction = ParseServiceAction(s.GetProperty("connect_action").GetString()),
-                    DisconnectAction = ParseServiceAction(s.GetProperty("disconnect_action").GetString()),
-                });
-            }
-        }
-
-        // v5：规则级执行策略（旧配置缺省 → 全 0，行为不变）
         r.Execution = ParseExecutionPolicy(j);
-
-        // v3：动作链（旧配置缺省为空）
-        if (j.TryGetProperty("action_steps", out var steps) &&
-            steps.ValueKind == System.Text.Json.JsonValueKind.Array)
-        {
-            foreach (var st in steps.EnumerateArray())
-                r.ActionSteps.Add(ParseActionStep(st));
-        }
+        if (j.TryGetProperty("start_chain", out var sc) && sc.ValueKind == System.Text.Json.JsonValueKind.Object)
+            ParseChain(sc, r.StartChain);
+        if (j.TryGetProperty("stop_chain", out var tc) && tc.ValueKind == System.Text.Json.JsonValueKind.Object)
+            ParseChain(tc, r.StopChain);
 
         // runtime 段（daemon 附加的引擎状态；rule.get_list 与 rule.diagnose 同结构）
         if (j.TryGetProperty("runtime", out var rt) &&
@@ -1406,59 +1447,87 @@ public sealed class IpcLauncherService : ILauncherService
         CustomDelayMs = d.GetProperty("custom_delay_ms").GetInt32(),
     };
 
+    private static System.Text.Json.Nodes.JsonNode ApplicationToJson(ApplicationConfig a)
+    {
+        return new System.Text.Json.Nodes.JsonObject
+        {
+            ["id"] = a.Id,
+            ["enabled"] = a.Enabled,
+            ["ask_user"] = a.AskUser,
+            ["name"] = a.Name,
+            ["path"] = a.Path,
+            ["working_directory"] = a.WorkingDirectory,
+            ["arguments"] = a.Arguments,
+            ["instance_policy"] = PolicyToString(a.InstancePolicy),
+            ["startup_delay_ms"] = a.StartupDelayMs,
+            ["minimize"] = a.Minimize,
+            ["hidden"] = a.Hidden,
+            ["wait_for_process"] = a.WaitForProcess,
+            ["run_as_admin"] = a.RunAsAdmin,
+            ["source_startup_name"] = a.SourceStartupName,
+            ["source_startup_location"] = a.SourceStartupLocation,
+            ["source_startup_category"] = a.SourceStartupCategoryInt,
+            ["source_startup_is_hklm"] = a.SourceStartupIsHklm,
+            ["disconnect"] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["action"] = DisconnectToString(a.Disconnect.Action),
+                ["grace_period_ms"] = a.Disconnect.GracePeriodMs,
+                ["force_terminate"] = a.Disconnect.ForceTerminate,
+                ["custom_application_id"] = a.Disconnect.CustomApplicationId,
+                ["custom_delay_ms"] = a.Disconnect.CustomDelayMs,
+            },
+        };
+    }
+
+    private static System.Text.Json.Nodes.JsonNode ServiceToJson(ServiceActionConfig s)
+    {
+        return new System.Text.Json.Nodes.JsonObject
+        {
+            ["name"] = s.Name,
+            ["enabled"] = s.Enabled,
+            ["ask_user"] = s.AskUser,
+            ["display_name"] = s.DisplayName,
+            ["connect_action"] = ServiceActionToString(s.ConnectAction),
+            ["disconnect_action"] = ServiceActionToString(s.DisconnectAction),
+        };
+    }
+
+    private static System.Text.Json.Nodes.JsonNode ChainToJson(ChainConfig chain)
+    {
+        var items = new System.Text.Json.Nodes.JsonArray();
+        foreach (var it in chain.Items)
+        {
+            var obj = new System.Text.Json.Nodes.JsonObject
+            {
+                ["kind"] = it.Kind switch
+                {
+                    ChainItemKind.Application => "application",
+                    ChainItemKind.Service => "service",
+                    _ => "action",
+                },
+                ["enabled"] = it.Enabled,
+                ["stage"] = Math.Max(0, it.Stage),
+                ["ask_user"] = it.AskUser,
+            };
+            if (it.Kind == ChainItemKind.Application)
+            {
+                obj["app"] = ApplicationToJson(it.App);
+                // v1.8.2：程序链项操作；缺省 launch 不写键（与 daemon 序列化契约一致）
+                if (it.AppOp == AppOperation.Terminate) obj["app_op"] = "terminate";
+            }
+            else if (it.Kind == ChainItemKind.Service) obj["service"] = ServiceToJson(it.Service);
+            else obj["action"] = ActionStepToJson(it.Action);
+            items.Add(obj);
+        }
+        return new System.Text.Json.Nodes.JsonObject
+        {
+            ["parallel"] = chain.Parallel,
+            ["items"] = items,
+        };
+    }
+
     private static System.Text.Json.Nodes.JsonNode RuleToJson(RuleConfig r)
     {
-        var apps = new System.Text.Json.Nodes.JsonArray();
-        foreach (var a in r.Applications)
-        {
-            apps.Add(new System.Text.Json.Nodes.JsonObject
-            {
-                ["id"] = a.Id,
-                ["enabled"] = a.Enabled,
-                ["ask_user"] = a.AskUser,
-                ["name"] = a.Name,
-                ["path"] = a.Path,
-                ["working_directory"] = a.WorkingDirectory,
-                ["arguments"] = a.Arguments,
-                ["instance_policy"] = PolicyToString(a.InstancePolicy),
-                ["startup_delay_ms"] = a.StartupDelayMs,
-                ["minimize"] = a.Minimize,
-                ["hidden"] = a.Hidden,
-                ["wait_for_process"] = a.WaitForProcess,
-                ["run_as_admin"] = a.RunAsAdmin,
-                ["source_startup_name"] = a.SourceStartupName,
-                ["source_startup_location"] = a.SourceStartupLocation,
-                ["source_startup_category"] = a.SourceStartupCategoryInt,
-                ["source_startup_is_hklm"] = a.SourceStartupIsHklm,
-                // v4：停止策略归属到每个程序
-                ["disconnect"] = new System.Text.Json.Nodes.JsonObject
-                {
-                    ["action"] = DisconnectToString(a.Disconnect.Action),
-                    ["grace_period_ms"] = a.Disconnect.GracePeriodMs,
-                    ["force_terminate"] = a.Disconnect.ForceTerminate,
-                    ["custom_application_id"] = a.Disconnect.CustomApplicationId,
-                    ["custom_delay_ms"] = a.Disconnect.CustomDelayMs,
-                },
-            });
-        }
-
-        var svcs = new System.Text.Json.Nodes.JsonArray();
-        foreach (var s in r.Services)
-        {
-            svcs.Add(new System.Text.Json.Nodes.JsonObject
-            {
-                ["name"] = s.Name,
-                ["enabled"] = s.Enabled,
-                ["ask_user"] = s.AskUser,
-                ["display_name"] = s.DisplayName,
-                ["connect_action"] = ServiceActionToString(s.ConnectAction),
-                ["disconnect_action"] = ServiceActionToString(s.DisconnectAction),
-            });
-        }
-
-        var steps = new System.Text.Json.Nodes.JsonArray();
-        foreach (var s in r.ActionSteps) steps.Add(ActionStepToJson(s));
-
         return new System.Text.Json.Nodes.JsonObject
         {
             ["id"] = r.Id,
@@ -1468,11 +1537,8 @@ public sealed class IpcLauncherService : ILauncherService
             ["priority"] = r.Priority,
             ["conditions"] = GroupToJson(r.Conditions),
             ["exclusions"] = GroupToJson(r.Exclusions),
-            ["applications"] = apps,
-            ["services"] = svcs,
-            // v3：动作链
-            ["action_steps"] = steps,
-            // v5：规则级执行策略
+            ["start_chain"] = ChainToJson(r.StartChain),
+            ["stop_chain"] = ChainToJson(r.StopChain),
             ["execution"] = new System.Text.Json.Nodes.JsonObject
             {
                 ["trigger_delay_ms"] = r.Execution.TriggerDelayMs,
@@ -1531,6 +1597,10 @@ public sealed class IpcLauncherService : ILauncherService
             DuplicateSuppressMs = s.GetProperty("duplicate_suppress_ms").GetInt32(),
             // 旧 daemon 无此键：保持默认 true（与 daemon 侧默认一致）
             FilterCastDevices = !s.TryGetProperty("filter_cast_devices", out var fcd) || fcd.GetBoolean(),
+            // MCP（v1.7.0）：旧 daemon 无这些键时用默认值
+            McpEnabled = s.TryGetProperty("mcp_enabled", out var mcpE) && mcpE.GetBoolean(),
+            McpPort = s.TryGetProperty("mcp_port", out var mcpP) ? mcpP.GetInt32() : 9377,
+            McpToken = s.TryGetProperty("mcp_token", out var mcpT) ? (mcpT.GetString() ?? "") : "",
         };
         if (s.TryGetProperty("hidden_device_types", out var hdt) &&
             hdt.ValueKind == System.Text.Json.JsonValueKind.Array)
@@ -1566,6 +1636,9 @@ public sealed class IpcLauncherService : ILauncherService
             ["state_stable_count"] = s.StateStableCount,
             ["duplicate_suppress_ms"] = s.DuplicateSuppressMs,
             ["filter_cast_devices"] = s.FilterCastDevices,
+            ["mcp_enabled"] = s.McpEnabled,
+            ["mcp_port"] = s.McpPort,
+            ["mcp_token"] = s.McpToken,
         };
         var hdtArr = new System.Text.Json.Nodes.JsonArray();
         foreach (var t in s.HiddenDeviceTypes) hdtArr.Add(t);

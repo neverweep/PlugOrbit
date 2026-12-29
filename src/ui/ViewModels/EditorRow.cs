@@ -17,6 +17,32 @@ public sealed class EditorRow : INotifyPropertyChanged
     public bool IsGroup { get; init; }
     public int Depth { get; init; }
     public PlugOrbit.Models.ConditionGroup ParentGroup { get; init; } = null!;
+    /// <summary>层级总览用的分类标签（如「程序控制」「启动链 · 阶段 0」）。</summary>
+    public string Category { get; init; } = "";
+    /// <summary>层级总览用的摘要说明。</summary>
+    public string Description { get; init; } = "";
+    /// <summary>点击总览行时跳转的页签标识。</summary>
+    public string NavigateTag { get; init; } = "overview";
+    /// <summary>树形总览：是否为可展开父节点（规则 / 触发条件 / 启动执行链 / 停止执行链 / 执行策略）。</summary>
+    public bool IsExpandable { get; init; }
+    /// <summary>树形总览：当前是否展开（用于渲染箭头方向）。</summary>
+    public bool IsExpanded { get; set; } = true;
+    /// <summary>树形总览：唯一节点键（折叠状态记忆用）。</summary>
+    public string NodeKey { get; init; } = "";
+    /// <summary>链列表（启动/停止执行链）：是否显示行尾拖动手柄（v1.8.2 链可拖动）。</summary>
+    public bool ShowDragHandle { get; init; }
+    public Visibility DragHandleVisibility => ShowDragHandle ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>
+    /// v1.8.2.2：链列表行首是否显示多选复选框（拖动把手所在行显示）。
+    /// 总览树/投影列表行不显示（那里没有批量操作入口）；
+    /// 启用/禁用改在列表里直接操作后，复选框是多选的载体。
+    /// </summary>
+    public bool ShowSelectCheckBox { get; init; }
+    public Visibility SelectCheckBoxVisibility => ShowSelectCheckBox ? Visibility.Visible : Visibility.Collapsed;
+    public Thickness OverviewIndent => new(12 + Depth * 16, 0, 0, 0);
+
+    /// <summary>树形总览：展开按钮是否显示（仅可展开父节点显示）。</summary>
+    public Visibility ExpandButtonVisibility => IsExpandable ? Visibility.Visible : Visibility.Collapsed;
 
     private bool _isSelected;
 

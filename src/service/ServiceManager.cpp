@@ -192,13 +192,10 @@ bool TryDirect(const std::wstring& name, bool start, ServiceControlOutcome& out,
     return start ? TryStartDirect(name, out, denied) : TryStopDirect(name, out, denied);
 }
 
-// 经 UAC 提权执行 sc.exe 单条指令。userCancelled 区分「用户拒绝授权」。
-bool RunScElevated(const std::wstring& verb, const std::wstring& name,
-                   ServiceControlOutcome& out, bool& userCancelled) {
-    // 参数里出现引号的概率极低，但要防命令注入式破损：剥掉引号
-    std::wstring safe = name;
-    safe.erase(std::remove(safe.begin(), safe.end(), L'"'), safe.end());
-    const std::wstring params = verb + L" \"" + safe + L"\"";
+// 经 UAC 提权执行 sc.exe 的单条指令（params 为完整参数串）。
+// userCancelled 区分「用户拒绝授权」。
+bool RunScElevatedParams(const std::wstring& params, ServiceControlOutcome& out,
+                         bool& userCancelled) {
     SHELLEXECUTEINFOW sei{};
     sei.cbSize = sizeof(sei);
     sei.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI | SEE_MASK_NOCLOSEPROCESS;
@@ -239,6 +236,15 @@ bool RunScElevated(const std::wstring& verb, const std::wstring& name,
     }
     out.usedElevation = true;
     return true;
+}
+
+// 经 UAC 提权执行 sc.exe 单条指令（verb + 引号包裹的服务名）。
+bool RunScElevated(const std::wstring& verb, const std::wstring& name,
+                   ServiceControlOutcome& out, bool& userCancelled) {
+    // 参数里出现引号的概率极低，但要防命令注入式破损：剥掉引号
+    std::wstring safe = name;
+    safe.erase(std::remove(safe.begin(), safe.end(), L'"'), safe.end());
+    return RunScElevatedParams(verb + L" \"" + safe + L"\"", out, userCancelled);
 }
 
 // 提权后确认最终状态（启动→RUNNING，停止→STOPPED），带短暂等待。
@@ -405,6 +411,148 @@ std::vector<ServiceControlOutcome> ServiceManager::ControlBatch(
         ConfirmFinalState(actions[idx].first, actions[idx].second, results[idx]);
     }
     return results;
+}
+
+// ---------------------------------------------------------------- 启动类型 / 等待状态
+
+// 启动类型枚举 -> 人类可读文本（与 UI 下拉项一致）。
+static std::wstring StartTypeText(ServiceStartType t) {
+    switch (t) {
+    case ServiceStartType::Auto: return L"Automatic";
+    case ServiceStartType::Manual: return L"Manual";
+    case ServiceStartType::Disabled: return L"Disabled";
+    }
+    return L"Unknown";
+}
+
+// 启动类型枚举 -> sc.exe config 的 start= 取值。
+// 注意 sc.exe 用 demand 表示「手动」（与 SERVICE_DEMAND_START 对应），
+// 直接传 manual 会被 sc 拒绝。
+static const wchar_t* StartTypeScValue(ServiceStartType t) {
+    switch (t) {
+    case ServiceStartType::Auto: return L"auto";
+    case ServiceStartType::Manual: return L"demand";
+    case ServiceStartType::Disabled: return L"disabled";
+    }
+    return L"demand";
+}
+
+ServiceControlOutcome ServiceManager::SetStartType(const std::wstring& name, ServiceStartType type) {
+    ServiceControlOutcome out;
+    if (name.empty()) {
+        out.detail = L"Service name is empty";
+        return out;
+    }
+    if (!IsSafeServiceName(name)) {
+        out.detail = L"Invalid service name";
+        return out;
+    }
+
+    // 1) 先无提权直连：ChangeServiceConfigW 需 SERVICE_CHANGE_CONFIG。
+    {
+        DWORD err = 0;
+        SC_HANDLE svc = OpenServiceHandle(name, SERVICE_CHANGE_CONFIG | SERVICE_QUERY_CONFIG, err);
+        if (svc) {
+            const BOOL ok = ::ChangeServiceConfigW(
+                svc, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE,
+                static_cast<DWORD>(static_cast<int>(type)),
+                nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+            const DWORD e = ok ? ERROR_SUCCESS : ::GetLastError();
+            ::CloseServiceHandle(svc);
+            if (ok) {
+                out.success = true;
+                out.detail = L"Start type set to " + StartTypeText(type);
+                return out;
+            }
+            if (e != ERROR_ACCESS_DENIED) {
+                out.detail = L"Failed to change start type (error " + std::to_wstring(e) + L")";
+                return out;
+            }
+            // ACCESS_DENIED → 走 UAC 兜底
+        } else if (err != ERROR_ACCESS_DENIED) {
+            out.detail = L"Failed to open service (error " + std::to_wstring(err) + L")";
+            return out;
+        }
+    }
+
+    // 2) UAC 兜底：sc.exe config "<name>" start= <value>
+    bool userCancelled = false;
+    std::wstring safe = name;
+    safe.erase(std::remove(safe.begin(), safe.end(), L'"'), safe.end());
+    const std::wstring params = L"config \"" + safe + L"\" start= " + StartTypeScValue(type);
+    if (!RunScElevatedParams(params, out, userCancelled)) {
+        return out;
+    }
+    // 提权执行成功 ≠ 配置生效：用 QueryServiceConfig 复核实际启动类型。
+    DWORD err = 0;
+    SC_HANDLE svc = OpenServiceHandle(name, SERVICE_QUERY_CONFIG, err);
+    if (svc) {
+        BYTE buf[4096];
+        DWORD need = 0;
+        if (::QueryServiceConfigW(svc, reinterpret_cast<LPQUERY_SERVICE_CONFIGW>(buf), sizeof(buf), &need)) {
+            auto* cfg = reinterpret_cast<QUERY_SERVICE_CONFIGW*>(buf);
+            if (cfg->dwStartType != static_cast<DWORD>(static_cast<int>(type))) {
+                out.success = false;
+                out.detail = L"Start type change did not take effect (current: " +
+                             std::to_wstring(static_cast<int>(cfg->dwStartType)) + L")";
+                return out;
+            }
+        }
+        ::CloseServiceHandle(svc);
+    }
+    out.success = true;
+    out.detail = L"Start type set to " + StartTypeText(type);
+    return out;
+}
+
+ServiceWaitOutcome ServiceManager::WaitForTargetState(const std::wstring& name, int targetState,
+                                                       DWORD timeoutMs) {
+    ServiceWaitOutcome out;
+    if (name.empty()) {
+        out.detail = L"Service name is empty";
+        return out;
+    }
+    if (targetState != 1 && targetState != 4) {
+        out.detail = L"Unsupported target service state";
+        return out;
+    }
+    DWORD err = 0;
+    SC_HANDLE svc = OpenServiceHandle(name, SERVICE_QUERY_STATUS, err);
+    if (!svc) {
+        out.finalState = -1;
+        out.detail = L"Failed to open service (error " + std::to_wstring(err) + L")";
+        return out;
+    }
+    const DWORD deadline = (timeoutMs == 0) ? 0 : (::GetTickCount() + timeoutMs);
+    for (;;) {
+        SERVICE_STATUS st{};
+        if (!::QueryServiceStatus(svc, &st)) {
+            out.finalState = -1;
+            out.detail = L"Failed to query service state";
+            break;
+        }
+        out.finalState = StateToInt(st.dwCurrentState);
+        if (out.finalState == targetState) {
+            out.reached = true;
+            out.detail = L"Service reached " + StateText(targetState) + L" state";
+            break;
+        }
+        // 不再处于 pending 说明状态已经定型（不会再变成目标态），提前结束。
+        const int pending = (targetState == 4) ? 2 : 3;
+        if (out.finalState != pending) {
+            out.detail = L"Service settled in " + StateText(out.finalState) + L" state";
+            break;
+        }
+        if (timeoutMs != 0 && ::GetTickCount() >= deadline) {
+            out.timedOut = true;
+            out.detail = L"Timed out waiting for service state (current: " +
+                         StateText(out.finalState) + L")";
+            break;
+        }
+        ::Sleep(200);
+    }
+    ::CloseServiceHandle(svc);
+    return out;
 }
 
 } // namespace hl

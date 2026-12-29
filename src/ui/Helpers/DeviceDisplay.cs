@@ -187,6 +187,80 @@ public class DeviceRowViewModel : INotifyPropertyChanged
 }
 
 /// <summary>
+/// 日志文案显示层翻译：daemon 日志原文保持英文规范短语（落盘/IPC/搜索/导出
+/// 全链路不动，机器可解析），仅在 UI 显示时翻译为当前界面语言。
+///
+/// 翻译查找顺序：
+///   1. resw 整串精确键（Log.Txt.<原文>）——完整短语；
+///   2. resw 片段键（Log.Frag.<原文>）——动态拼接文案里的规范片段，
+///      长片段优先替换，避免 "Device connected. Close app..." 被
+///      "Device connected" 短片段截断错译；
+///   3. 均未命中 → 原样返回（错误详情、路径、设备名等自由文本不破坏）。
+///
+/// 多语言扩展：新增语言只需在 lang/&lt;culture&gt;/Resources.resw 补同键词条，
+/// 本机制与 L10n 主体系一致，无需改代码。
+/// </summary>
+public static class LogPhrases
+{
+    /// <summary>整串精确翻译：命中键返回译文，否则原样返回。</summary>
+    public static string T(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text ?? "";
+        var key = "Log.Txt." + text;
+        var v = L10n.T(key, null);
+        // L10n.T 未命中返回 [Missing translation]，视为无词条
+        return v == "[Missing translation]" || string.IsNullOrEmpty(v) ? text : v;
+    }
+
+    /// <summary>
+    /// 片段翻译：动态拼接文案（如 "Device connected. Close app \"x\"?"）里
+    /// 的规范英文片段替换为译文；数据段（路径/PID/设备名）原样保留。
+    /// 长片段优先，防止短片段先命中破坏长短语。
+    /// v1.8.2.2：先查整串 Log.Txt.&lt;原文&gt; —— result 列存在裸词原文
+    /// （connected / disconnected），它们无句点空格，片段键
+    /// （Log.Frag.Device connected. ）永远匹配不上；裸词整串键已在
+    /// resw（Log.Txt.connected 等），此处打通即可翻译。
+    /// </summary>
+    public static string TFrag(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text ?? "";
+        // 整串精确命中优先（裸词与含标点的整串文案都覆盖）
+        var whole = T(text);
+        if (!ReferenceEquals(whole, text)) return whole;
+        // 词条表从 resw 收集：键为 Log.Frag.<英文片段>；长片段优先。
+        var frags = FragTable();
+        var s = text;
+        foreach (var kv in frags)
+        {
+            if (s.Contains(kv.Key, StringComparison.Ordinal))
+                s = s.Replace(kv.Key, kv.Value, StringComparison.Ordinal);
+        }
+        return s;
+    }
+
+    // 片段表缓存（语言重启生效，无需失效逻辑）
+    private static List<KeyValuePair<string, string>>? _fragCache;
+
+    private static List<KeyValuePair<string, string>> FragTable()
+    {
+        if (_fragCache is not null) return _fragCache;
+        var list = new List<KeyValuePair<string, string>>();
+        // resw 无前缀枚举 API，改从 L10n 暴露的词条表扫描 Log.Frag. 前缀
+        foreach (var kv in L10n.AllEntries())
+        {
+            if (kv.Key.StartsWith("Log.Frag.", StringComparison.Ordinal))
+            {
+                var frag = kv.Key["Log.Frag.".Length..];
+                if (frag.Length > 0) list.Add(new(frag, kv.Value));
+            }
+        }
+        list.Sort((a, b) => b.Key.Length.CompareTo(a.Key.Length));   // 长片段优先
+        _fragCache = list;
+        return _fragCache;
+    }
+}
+
+/// <summary>
 /// 日志行的轻量视图模型（总览页「最近事件」与日志页共用同一份实现）。
 ///
 /// 历史教训：此 VM 曾经存在两个同名副本（一个在 PlugOrbit，一个在 PlugOrbit.Helpers）。
@@ -231,7 +305,8 @@ public class LogRowViewModel
         return false;
     }
 
-    // ---- 通用字段 ----
+    // ---- 通用字段（Action/Result 保留 daemon 英文原文：搜索/过滤/差分键
+    //      都吃原文；翻译只在显示属性 ActionText/ResultText/EventTitle 做）----
     public string TimeText { get; }
     public string Action { get; }
     public string Result { get; }
@@ -255,12 +330,15 @@ public class LogRowViewModel
     /// <summary>结果文字颜色（成功绿 / 失败红 / 其它中性灰）。</summary>
     public Brush ResultBrush { get; }
 
-    // ---- 日志页专用展示字段 ----
-    public string ActionText => Action;
+    // ---- 日志页专用展示字段（显示层翻译：原文不动，译文只在这里）----
+    public string ActionText => LogPhrases.T(Action);
 
-    public string ResultText => Result;
+    public string ResultText => LogPhrases.TFrag(Result);
 
     public string DeviceText => string.IsNullOrEmpty(Device) ? "" : L10n.T("Log.DevicePrefix", "设备：") + Device + "  ";
+
+    /// <summary>总览页结果列显示文案（片段翻译；ToolTip 同源）。</summary>
+    public string ResultDisplay => LogPhrases.TFrag(Result);
 
     /// <summary>总览页事件行：设备名作为动作下方的二级信息显示（无设备名时隐藏该行）。</summary>
     public Visibility DeviceVisible =>
@@ -272,7 +350,7 @@ public class LogRowViewModel
     /// 此时回退到等级文案，保证每行都有可读的标识。
     /// </summary>
     public string EventTitle =>
-        !string.IsNullOrEmpty(Action) ? Action : LevelText + L10n.T("Log.MessageSuffix", "消息");
+        !string.IsNullOrEmpty(Action) ? LogPhrases.T(Action) : LevelText + L10n.T("Log.MessageSuffix", "消息");
 
     public string RuleText => string.IsNullOrEmpty(Rule) ? "" : L10n.T("Log.RulePrefix", "规则: ") + Rule;
 
@@ -326,7 +404,7 @@ public class RuleActivityRowViewModel : INotifyPropertyChanged
         StatusText = EnumText.RuleStatus(status);
         // 颜色与规则页卡片同源：执行中/错误用警示色，其余中性
         StatusBrush = EnumText.RuleStatusColor(status);
-        StatusDot = status switch
+        StatusDotBrush = status switch
         {
             RuleStatus.Executing or RuleStatus.Delaying => EnumText.BrushFor("#FFA726"),
             RuleStatus.Error => EnumText.BrushFor("#EF5350"),
@@ -338,7 +416,8 @@ public class RuleActivityRowViewModel : INotifyPropertyChanged
     public string RuleName { get => _ruleName; private set => Set(ref _ruleName, value); }
     public string Detail { get => _detail; private set => Set(ref _detail, value); }
     public string StatusText { get => _statusText; private set => Set(ref _statusText, value); }
-    public Brush StatusDot { get => _statusDot; private set => Set(ref _statusDot, value); }
+    // 名称避开页面级 x:Name="StatusDot"，否则 XamlCompiler 解析 x:Bind 路径时会与页面元素冲突（WMC9999）
+    public Brush StatusDotBrush { get => _statusDot; private set => Set(ref _statusDot, value); }
     public Brush StatusBrush { get => _statusBrush; private set => Set(ref _statusBrush, value); }
 
     public Visibility DetailVisible =>
@@ -401,15 +480,15 @@ public class HistoryRowViewModel
         : !string.IsNullOrEmpty(RuleId) ? RuleId
         : L10n.T("Log.Hist.UnknownRule", "未知规则");
 
-    /// <summary>副行：形态 · 动作 · 详情（各段为空时跳过）。</summary>
+    /// <summary>副行：形态 · 动作 · 详情（各段为空时跳过；显示层逐段翻译，原文不动）。</summary>
     public string SubText
     {
         get
         {
             var parts = new List<string>();
-            if (!string.IsNullOrEmpty(EventKind)) parts.Add(EventKind);
-            if (!string.IsNullOrEmpty(Action) && Action != EventKind) parts.Add(Action);
-            if (!string.IsNullOrEmpty(Entry.Detail)) parts.Add(Entry.Detail);
+            if (!string.IsNullOrEmpty(EventKind)) parts.Add(LogPhrases.T(EventKind));
+            if (!string.IsNullOrEmpty(Action) && Action != EventKind) parts.Add(LogPhrases.T(Action));
+            if (!string.IsNullOrEmpty(Entry.Detail)) parts.Add(LogPhrases.TFrag(Entry.Detail));
             return string.Join(" · ", parts);
         }
     }

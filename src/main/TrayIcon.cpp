@@ -501,6 +501,14 @@ bool TrayIcon::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         // 单击 / 双击 / 仅发 DOWN 的情况都覆盖，重复显示是幂等的。
         // 实测部分系统双击时先发 LBUTTONDOWN + LBUTTONDBLCLK 而不发 LBUTTONUP，
         // 只监听 UP 会漏掉；三种事件统一处理最稳。
+        //
+        // 「重复显示是幂等的」只在 UI 已存在时成立：launchUi 每次都会真的发起
+        // 一个新进程（实测一次双击 = DOWN+UP+DOWN+DBLCLK 4 个事件 → 4 个进程），
+        // 单实例互斥体虽然会踢掉多余进程，但仍造成瞬时多实例。加 600ms 节流：
+        // 一次双击窗口内的重复事件只触发一次回调。
+        const DWORD now = GetTickCount();
+        if (now - lastClickLaunch_ < 600) return true;
+        lastClickLaunch_ = now;
         if (menuHandler_) menuHandler_(IDM_SHOW);
     }
     return true;

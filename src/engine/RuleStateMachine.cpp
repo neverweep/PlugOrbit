@@ -7,7 +7,7 @@ namespace hl {
 int ComputeTriggerDelayMs(const RuleConfig& rule) {
     int delay = std::max(rule.execution.triggerDelayMs, 0);
     // 仅统计启用的程序条目：禁用的程序不会启动，其 startupDelayMs 不应拖慢整条规则。
-    for (const auto& app : rule.applications) {
+    for (const auto& app : rule.applicationsOf(ChainPhase::Start)) {
         if (!app.enabled) continue;
         delay = std::max(delay, std::max(app.startupDelayMs, 0));
     }

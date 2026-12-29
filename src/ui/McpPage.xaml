@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MCP 页面（v1.8.2）：从设置页拆出的独立页，位于左侧导航「设置」上方。
+     配置项：启用开关 / 端口 / Token + 测试连接；保存/放弃走与设置页相同的草稿流程。 -->
+<Page
+    x:Class="PlugOrbit.McpPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:loc="using:PlugOrbit.Helpers"
+    mc:Ignorable="d">
+
+    <Grid RowSpacing="20" Margin="{StaticResource HlPageMargin}" MaxWidth="1200" HorizontalAlignment="Stretch">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ScrollViewer Grid.Row="0"
+                      HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Visible" VerticalScrollMode="Enabled"
+                      IsVerticalRailEnabled="True">
+            <StackPanel Spacing="12" MaxWidth="1200" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6" Margin="0,0,0,12">
+                    <TextBlock Text="MCP（AI 代理接口）" Style="{StaticResource HlPageTitle}" />
+                    <TextBlock Text="外部 AI 代理（MCP 客户端）通过本机 HTTP 接口管理规则"
+                               Style="{StaticResource HlPageSubtitle}" />
+                </StackPanel>
+
+                <Expander Header="MCP（AI 代理接口）" Style="{StaticResource HlExpander}" IsExpanded="True">
+                    <StackPanel Spacing="12" Margin="4,12">
+                        <TextBlock Text="开启后外部 AI 代理（MCP 客户端）可通过本机 HTTP 接口创建、编辑和管理全部规则，与界面操作走同一套校验与落盘。仅监听本机回环地址，局域网不可访问。"
+                                   Style="{StaticResource HlCaption}" TextWrapping="Wrap" />
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="启用 MCP 接口" Style="{StaticResource HlBody}" TextWrapping="NoWrap" />
+                                <TextBlock Text="保存设置后生效；接口地址 http://127.0.0.1:端口/"
+                                           Style="{StaticResource HlCaption}" TextWrapping="NoWrap" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" x:Name="TglMcp"
+                                          loc:Localize.Tip="Tip.Settings.McpEnable|开放本机 MCP 接口，外部 AI 代理可创建/编辑/管理全部规则；保存后生效"
+                                          OnContent="开" OffContent="关"
+                                          HorizontalAlignment="Right" Margin="0,-6,0,0"
+                                          Toggled="TglMcp_Toggled" />
+                        </Grid>
+                        <Rectangle Style="{StaticResource HlDivider}" Margin="0,4,0,4" />
+                        <Grid ColumnSpacing="12" MaxWidth="640" HorizontalAlignment="Left">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" x:Name="TxtMcpPort" Header="端口"
+                                     loc:Localize.Tip="Tip.Settings.McpPort|MCP 服务监听端口（仅 127.0.0.1），默认 9377"
+                                     Style="{StaticResource HlTextBox}" />
+                            <TextBox Grid.Column="1" x:Name="TxtMcpToken" Header="Token（可选）"
+                                     loc:Localize.Tip="Tip.Settings.McpToken|Bearer Token 鉴权；留空表示不鉴权（仅本机回环保护）"
+                                     Style="{StaticResource HlTextBox}" />
+                            <Button Grid.Column="2" x:Name="BtnMcpTest" Content="测试连接" Click="BtnMcpTest_Click"
+                                    loc:Localize.Tip="Tip.Settings.McpTest|按当前输入的端口与 Token 实测 MCP 接口连通性"
+                                    VerticalAlignment="Bottom" Style="{StaticResource HlCompactButton}" />
+                        </Grid>
+                        <TextBlock x:Name="TxtMcpStatus" Style="{StaticResource HlCaption}"
+                                   Foreground="{ThemeResource HlSecondaryTextBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 底栏：状态 + 保存/放弃 -->
+        <Border Grid.Row="1" Style="{StaticResource HlCardCompact}">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" x:Name="TxtStatus" Style="{StaticResource HlCaption}"
+                           VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Button Grid.Column="1" Content="放弃更改" Click="BtnRevert_Click" Padding="16,6"
+                        loc:Localize.Tip="Tip.Settings.Revert|丢弃未保存的修改，重新读取已保存的设置"
+                        IsEnabled="False" x:Name="BtnRevert" Style="{StaticResource HlButton}"
+                        VerticalAlignment="Center" />
+                <Button Grid.Column="2" Content="保存设置" Click="BtnSave_Click" Padding="18,6"
+                        loc:Localize.Tip="Tip.Settings.Save|把本页修改写入配置并让后台服务生效"
+                        Style="{StaticResource HlPrimaryButton}" IsEnabled="False" x:Name="BtnSave"
+                        VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+    </Grid>
+</Page>

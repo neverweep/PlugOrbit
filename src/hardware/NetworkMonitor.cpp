@@ -39,7 +39,7 @@ std::wstring NormalizeAdapterKey(const std::wstring& guid) {
 // WLAN 会话 RAII 包装：查询所有无线接口的当前连接 SSID。
 // 只取 wlan_intf_opcode_current_connection —— 即「当前已连接」的网络，
 // 不会把周围扫描到的 SSID 误当作连接。
-class NetworkMonitor::WlanSessionImpl {
+struct NetworkMonitor::WlanSessionImpl {
 public:
     WlanSessionImpl() {
         DWORD version = 2;

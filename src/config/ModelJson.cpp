@@ -204,6 +204,9 @@ static std::string actionStepToString(ActionStepKind k) {
     case ActionStepKind::RunCommand: return "run_command";
     case ActionStepKind::SetDefaultAudio: return "set_default_audio";
     case ActionStepKind::SetAudioVolume: return "set_audio_volume";
+    case ActionStepKind::SetServiceStartType: return "set_service_start_type";
+    case ActionStepKind::FileOperation: return "file_operation";
+    case ActionStepKind::KillApplication: return "kill_application";
     }
     return "wait";
 }
@@ -216,6 +219,9 @@ static ActionStepKind stringToActionStep(const std::string& s) {
     if (u == "run_command") return ActionStepKind::RunCommand;
     if (u == "set_default_audio") return ActionStepKind::SetDefaultAudio;
     if (u == "set_audio_volume") return ActionStepKind::SetAudioVolume;
+    if (u == "set_service_start_type") return ActionStepKind::SetServiceStartType;
+    if (u == "file_operation") return ActionStepKind::FileOperation;
+    if (u == "kill_application") return ActionStepKind::KillApplication;
     return ActionStepKind::Wait;
 }
 
@@ -471,6 +477,238 @@ static bool jsonToConditionGroup(const Json& j, ConditionGroup& g, std::wstring&
 
 // ---------------------------------------------------------------- 规则
 
+// ---------------------------------------------------------------- 统一执行链载荷序列化
+
+static Json applicationToJson(const ApplicationConfig& a) {
+    Json aj = Json::object();
+    aj["id"] = utils::WideToUtf8(a.id);
+    aj["enabled"] = a.enabled;
+    aj["ask_user"] = a.askUser;
+    aj["name"] = utils::WideToUtf8(a.name);
+    aj["path"] = utils::WideToUtf8(a.path);
+    aj["working_directory"] = utils::WideToUtf8(a.workingDirectory);
+    aj["arguments"] = utils::WideToUtf8(a.arguments);
+    aj["instance_policy"] = instancePolicyToString(a.instancePolicy);
+    aj["startup_delay_ms"] = a.startupDelayMs;
+    aj["minimize"] = a.minimize;
+    aj["hidden"] = a.hidden;
+    aj["wait_for_process"] = a.waitForProcess;
+    aj["run_as_admin"] = a.runAsAdmin;
+    aj["source_startup_name"] = utils::WideToUtf8(a.sourceStartupName);
+    aj["source_startup_location"] = utils::WideToUtf8(a.sourceStartupLocation);
+    aj["source_startup_category"] = a.sourceStartupCategoryInt;
+    aj["source_startup_is_hklm"] = a.sourceStartupIsHKLM;
+    Json ad = Json::object();
+    ad["action"] = disconnectActionToString(a.disconnect.action);
+    ad["grace_period_ms"] = a.disconnect.gracePeriodMs;
+    ad["force_terminate"] = a.disconnect.forceTerminate;
+    ad["custom_application_id"] = utils::WideToUtf8(a.disconnect.customApplicationId);
+    ad["custom_delay_ms"] = a.disconnect.customDelayMs;
+    aj["disconnect"] = ad;
+    return aj;
+}
+
+static bool applicationFromJson(const Json& aj, ApplicationConfig& a, std::wstring& err) {
+    a.id = utils::Utf8ToWide(aj["id"].asString());
+    a.enabled = aj["enabled"].asBool(true);
+    a.askUser = aj["ask_user"].asBool(false);
+    a.name = utils::Utf8ToWide(aj["name"].asString());
+    a.path = utils::Utf8ToWide(aj["path"].asString());
+    a.workingDirectory = utils::Utf8ToWide(aj["working_directory"].asString());
+    a.arguments = utils::Utf8ToWide(aj["arguments"].asString());
+    a.instancePolicy = stringToInstancePolicy(aj["instance_policy"].asString("skip"));
+    a.startupDelayMs = std::max(0, aj["startup_delay_ms"].asInt(2000));
+    a.minimize = aj["minimize"].asBool(false);
+    a.hidden = aj["hidden"].asBool(false);
+    a.waitForProcess = aj["wait_for_process"].asBool(false);
+    a.runAsAdmin = aj["run_as_admin"].asBool(false);
+    a.sourceStartupName = utils::Utf8ToWide(aj["source_startup_name"].asString());
+    a.sourceStartupLocation = utils::Utf8ToWide(aj["source_startup_location"].asString());
+    a.sourceStartupCategoryInt = aj["source_startup_category"].asInt(-1);
+    a.sourceStartupIsHKLM = aj["source_startup_is_hklm"].asBool(false);
+    if (aj["disconnect"].isObject()) {
+        const Json& ad = aj["disconnect"];
+        a.disconnect.action = stringToDisconnectAction(ad["action"].asString("keep_running"));
+        a.disconnect.gracePeriodMs = std::max(0, ad["grace_period_ms"].asInt(5000));
+        a.disconnect.forceTerminate = ad["force_terminate"].asBool(false);
+        a.disconnect.customApplicationId = utils::Utf8ToWide(ad["custom_application_id"].asString());
+        a.disconnect.customDelayMs = std::max(0, ad["custom_delay_ms"].asInt(0));
+    }
+    if (a.path.empty()) {
+        err = L"app " + a.name + L" missing path";
+        return false;
+    }
+    return true;
+}
+
+static Json serviceToJson(const ServiceActionConfig& s) {
+    Json sj = Json::object();
+    sj["name"] = utils::WideToUtf8(s.name);
+    sj["enabled"] = s.enabled;
+    sj["ask_user"] = s.askUser;
+    sj["display_name"] = utils::WideToUtf8(s.displayName);
+    sj["connect_action"] = serviceActionToString(s.connectAction);
+    sj["disconnect_action"] = serviceActionToString(s.disconnectAction);
+    return sj;
+}
+
+static ServiceActionConfig serviceFromJson(const Json& sj) {
+    ServiceActionConfig s;
+    s.name = utils::Utf8ToWide(sj["name"].asString());
+    s.enabled = sj["enabled"].asBool(true);
+    s.askUser = sj["ask_user"].asBool(false);
+    s.displayName = utils::Utf8ToWide(sj["display_name"].asString());
+    s.connectAction = stringToServiceAction(sj["connect_action"].asString("none"));
+    s.disconnectAction = stringToServiceAction(sj["disconnect_action"].asString("none"));
+    return s;
+}
+
+static Json actionToJson(const ActionStep& step) {
+    Json sj = Json::object();
+    sj["kind"] = actionStepToString(step.kind);
+    sj["enabled"] = step.enabled;
+    sj["delay_ms"] = step.delayMs;
+    sj["target_rule_id"] = utils::WideToUtf8(step.targetRuleId);
+    sj["target_application_id"] = utils::WideToUtf8(step.targetApplicationId);
+    sj["target_service_name"] = utils::WideToUtf8(step.targetServiceName);
+    sj["service_start"] = step.serviceStart;
+    sj["service_wait_for_state"] = step.serviceWaitForState;
+    sj["service_target_state"] = step.serviceTargetState == 1 ? 1 : 4;
+    sj["service_wait_timeout_ms"] = std::max(0, std::min(600000, step.serviceWaitTimeoutMs));
+    sj["service_start_type"] = step.serviceStartType;
+    sj["command_line"] = utils::WideToUtf8(step.commandLine);
+    sj["working_directory"] = utils::WideToUtf8(step.workingDirectory);
+    sj["wait_completion"] = step.waitCompletion;
+    sj["timeout_ms"] = std::max(0, std::min(600000, step.timeoutMs));
+    sj["capture_output"] = step.captureOutput;
+    sj["use_powershell"] = step.usePowerShell;
+    sj["audio_endpoint_id"] = utils::WideToUtf8(step.audioEndpointId);
+    sj["audio_render"] = step.audioRender;
+    sj["audio_mute"] = step.audioMute;
+    sj["audio_volume_percent"] = step.audioVolumePercent;
+    sj["file_op"] = std::max(0, std::min(3, step.fileOp));
+    sj["file_source"] = utils::WideToUtf8(step.fileSource);
+    sj["file_destination"] = utils::WideToUtf8(step.fileDestination);
+    sj["file_overwrite"] = step.fileOverwrite;
+    sj["file_create_dirs"] = step.fileCreateDirs;
+    // KillApplication（v1.8.1）：宽限期与强制结束开关
+    sj["kill_grace_ms"] = std::max(0, std::min(600000, step.killGraceMs));
+    sj["force_kill"] = step.forceKill;
+    sj["ask_user"] = step.askUser;
+    return sj;
+}
+
+static ActionStep actionFromJson(const Json& sj) {
+    ActionStep step;
+    step.kind = stringToActionStep(sj["kind"].asString("wait"));
+    step.enabled = sj["enabled"].asBool(true);
+    step.delayMs = std::max(0, std::min(600000, sj["delay_ms"].asInt(0)));
+    step.targetRuleId = utils::Utf8ToWide(sj["target_rule_id"].asString());
+    step.targetApplicationId = utils::Utf8ToWide(sj["target_application_id"].asString());
+    step.targetServiceName = utils::Utf8ToWide(sj["target_service_name"].asString());
+    step.serviceStart = sj["service_start"].asBool(true);
+    step.serviceWaitForState = sj["service_wait_for_state"].asBool(false);
+    step.serviceTargetState = sj["service_target_state"].asInt(4) == 1 ? 1 : 4;
+    step.serviceWaitTimeoutMs = std::max(0, std::min(600000, sj["service_wait_timeout_ms"].asInt(30000)));
+    step.serviceStartType = sj["service_start_type"].asInt(3);
+    step.commandLine = utils::Utf8ToWide(sj["command_line"].asString());
+    step.workingDirectory = utils::Utf8ToWide(sj["working_directory"].asString());
+    step.waitCompletion = sj["wait_completion"].asBool(false);
+    step.timeoutMs = std::max(0, std::min(600000, sj["timeout_ms"].asInt(30000)));
+    step.captureOutput = sj["capture_output"].asBool(false);
+    step.usePowerShell = sj["use_powershell"].asBool(false);
+    step.audioEndpointId = utils::Utf8ToWide(sj["audio_endpoint_id"].asString());
+    step.audioRender = sj["audio_render"].asBool(true);
+    step.audioMute = sj["audio_mute"].asBool(false);
+    step.audioVolumePercent = sj["audio_volume_percent"].asInt(-1);
+    step.fileOp = std::max(0, std::min(3, sj["file_op"].asInt(0)));
+    step.fileSource = utils::Utf8ToWide(sj["file_source"].asString());
+    step.fileDestination = utils::Utf8ToWide(sj["file_destination"].asString());
+    step.fileOverwrite = sj["file_overwrite"].asBool(false);
+    step.fileCreateDirs = sj["file_create_dirs"].asBool(true);
+    step.killGraceMs = std::max(0, std::min(600000, sj["kill_grace_ms"].asInt(2000)));
+    step.forceKill = sj["force_kill"].asBool(true);
+    step.askUser = sj["ask_user"].asBool(false);
+    return step;
+}
+
+static const char* chainItemKindToString(ChainItemKind k) {
+    switch (k) {
+    case ChainItemKind::Application: return "application";
+    case ChainItemKind::Service: return "service";
+    case ChainItemKind::Action: return "action";
+    }
+    return "action";
+}
+static ChainItemKind stringToChainItemKind(const std::string& s) {
+    std::string u = s;
+    std::transform(u.begin(), u.end(), u.begin(), [](char c) { return (char)tolower(c); });
+    if (u == "application") return ChainItemKind::Application;
+    if (u == "service") return ChainItemKind::Service;
+    return ChainItemKind::Action;
+}
+
+static const char* appOperationToString(AppOperation op) {
+    return op == AppOperation::Terminate ? "terminate" : "launch";
+}
+static AppOperation stringToAppOperation(const std::string& s) {
+    std::string u = s;
+    std::transform(u.begin(), u.end(), u.begin(), [](char c) { return (char)tolower(c); });
+    return u == "terminate" ? AppOperation::Terminate : AppOperation::Launch;
+}
+
+static Json chainToJson(const ChainConfig& c) {
+    Json j = Json::object();
+    j["parallel"] = c.parallel;
+    Json items = Json::array();
+    for (const auto& it : c.items) {
+        Json ij = Json::object();
+        ij["kind"] = chainItemKindToString(it.kind);
+        ij["enabled"] = it.enabled;
+        ij["stage"] = std::max(0, it.stage);
+        ij["ask_user"] = it.askUser;
+        if (it.kind == ChainItemKind::Application) {
+            ij["app"] = applicationToJson(it.app);
+            // v1.8.2：程序链项的操作（launch / terminate）；缺省 launch 时不写，向后兼容
+            if (it.appOp != AppOperation::Launch) ij["app_op"] = appOperationToString(it.appOp);
+        }
+        else if (it.kind == ChainItemKind::Service) ij["service"] = serviceToJson(it.service);
+        else ij["action"] = actionToJson(it.action);
+        items.push_back(ij);
+    }
+    j["items"] = items;
+    return j;
+}
+
+static bool chainFromJson(const Json& j, ChainConfig& c, std::wstring& err) {
+    c.parallel = j["parallel"].asBool(true);
+    const Json& items = j["items"];
+    if (!items.isArray()) return true;
+    for (size_t k = 0; k < items.size(); ++k) {
+        const Json& ij = items[k];
+        ChainItem it;
+        it.kind = stringToChainItemKind(ij["kind"].asString("action"));
+        it.enabled = ij["enabled"].asBool(true);
+        it.stage = std::max(0, ij["stage"].asInt(0));
+        it.askUser = ij["ask_user"].asBool(false);
+        if (it.kind == ChainItemKind::Application) {
+            if (!applicationFromJson(ij["app"], it.app, err)) return false;
+            it.enabled = it.enabled && it.app.enabled;
+            it.appOp = stringToAppOperation(ij["app_op"].asString("launch"));
+        } else if (it.kind == ChainItemKind::Service) {
+            it.service = serviceFromJson(ij["service"]);
+            it.enabled = it.enabled && it.service.enabled;
+        } else {
+            it.action = actionFromJson(ij["action"]);
+            it.enabled = it.enabled && it.action.enabled;
+        }
+        c.items.push_back(std::move(it));
+    }
+    return true;
+}
+
+// ---------------------------------------------------------------- 规则
+
 Json ruleToJson(const RuleConfig& r) {
     Json rj = Json::object();
     rj["id"] = utils::WideToUtf8(r.id);
@@ -481,52 +719,6 @@ Json ruleToJson(const RuleConfig& r) {
     rj["conditions"] = conditionGroupToJson(r.conditions);
     // v2：排除条件组（默认 OR）。空组也写出，显式表达「无排除」。
     rj["exclusions"] = conditionGroupToJson(r.exclusions);
-
-    Json apps = Json::array();
-    for (const auto& a : r.applications) {
-        Json aj = Json::object();
-        aj["id"] = utils::WideToUtf8(a.id);
-        aj["enabled"] = a.enabled;
-        aj["ask_user"] = a.askUser;
-        aj["name"] = utils::WideToUtf8(a.name);
-        aj["path"] = utils::WideToUtf8(a.path);
-        aj["working_directory"] = utils::WideToUtf8(a.workingDirectory);
-        aj["arguments"] = utils::WideToUtf8(a.arguments);
-        aj["instance_policy"] = instancePolicyToString(a.instancePolicy);
-        aj["startup_delay_ms"] = a.startupDelayMs;
-        aj["minimize"] = a.minimize;
-        aj["hidden"] = a.hidden;
-        aj["wait_for_process"] = a.waitForProcess;
-        aj["run_as_admin"] = a.runAsAdmin;
-        aj["source_startup_name"] = utils::WideToUtf8(a.sourceStartupName);
-        aj["source_startup_location"] = utils::WideToUtf8(a.sourceStartupLocation);
-        aj["source_startup_category"] = a.sourceStartupCategoryInt;
-        aj["source_startup_is_hklm"] = a.sourceStartupIsHKLM;
-        // v4：停止策略归属到每个程序
-        Json ad = Json::object();
-        ad["action"] = disconnectActionToString(a.disconnect.action);
-        ad["grace_period_ms"] = a.disconnect.gracePeriodMs;
-        ad["force_terminate"] = a.disconnect.forceTerminate;
-        ad["custom_application_id"] = utils::WideToUtf8(a.disconnect.customApplicationId);
-        ad["custom_delay_ms"] = a.disconnect.customDelayMs;
-        aj["disconnect"] = ad;
-        apps.push_back(aj);
-    }
-    rj["applications"] = apps;
-
-    // 服务动作（v3 新增；旧配置缺省为空数组）
-    Json svcs = Json::array();
-    for (const auto& s : r.services) {
-        Json sj = Json::object();
-        sj["name"] = utils::WideToUtf8(s.name);
-        sj["enabled"] = s.enabled;
-        sj["ask_user"] = s.askUser;
-        sj["display_name"] = utils::WideToUtf8(s.displayName);
-        sj["connect_action"] = serviceActionToString(s.connectAction);
-        sj["disconnect_action"] = serviceActionToString(s.disconnectAction);
-        svcs.push_back(sj);
-    }
-    rj["services"] = svcs;
 
     // v5：规则级执行策略（触发延迟 / 冷却 / 重连宽限 / 次数上限 / 时间窗）
     Json ex = Json::object();
@@ -541,33 +733,9 @@ Json ruleToJson(const RuleConfig& r) {
     ex["time_window_days"] = r.execution.daysMask;
     rj["execution"] = ex;
 
-    // v3：动作链步骤（旧配置缺省为空数组 = 仅原有程序/服务动作）
-    Json steps = Json::array();
-    for (const auto& step : r.actionSteps) {
-        Json sj = Json::object();
-        sj["kind"] = actionStepToString(step.kind);
-        sj["enabled"] = step.enabled;
-        sj["delay_ms"] = step.delayMs;
-        sj["target_rule_id"] = utils::WideToUtf8(step.targetRuleId);
-        sj["target_application_id"] = utils::WideToUtf8(step.targetApplicationId);
-        sj["target_service_name"] = utils::WideToUtf8(step.targetServiceName);
-        sj["service_start"] = step.serviceStart;
-        sj["command_line"] = utils::WideToUtf8(step.commandLine);
-        sj["working_directory"] = utils::WideToUtf8(step.workingDirectory);
-        sj["wait_completion"] = step.waitCompletion;
-        sj["timeout_ms"] = std::max(0, std::min(600000, step.timeoutMs));
-        sj["capture_output"] = step.captureOutput;
-        sj["use_powershell"] = step.usePowerShell;
-        sj["audio_endpoint_id"] = utils::WideToUtf8(step.audioEndpointId);
-        sj["audio_render"] = step.audioRender;
-        sj["audio_mute"] = step.audioMute;
-        sj["audio_volume_percent"] = step.audioVolumePercent;
-        sj["ask_user"] = step.askUser;
-        steps.push_back(sj);
-    }
-    rj["action_steps"] = steps;
-
-    // v4：停止策略已下沉到每个程序（applications[].disconnect），规则级不再写出
+    // v1.4：程序控制 / 服务控制 / 动作 / 流程控制统一归属启动与停止两条执行链
+    rj["start_chain"] = chainToJson(r.startChain);
+    rj["stop_chain"] = chainToJson(r.stopChain);
     return rj;
 }
 
@@ -583,7 +751,6 @@ bool ruleFromJson(const Json& rj, RuleConfig& r, std::wstring& err) {
         err = L"Rule " + r.name + L": invalid conditions: " + err;
         return false;
     }
-    // 排除条件：v1 配置无此字段 → 空组（无排除），完全兼容
     if (rj["exclusions"].isObject()) {
         std::wstring excludeErr;
         if (!jsonToConditionGroup(rj["exclusions"], r.exclusions, excludeErr)) {
@@ -592,7 +759,6 @@ bool ruleFromJson(const Json& rj, RuleConfig& r, std::wstring& err) {
         }
     }
 
-    // v5：规则级执行策略（旧配置缺省 "execution" → 全 0，行为不变）
     if (rj["execution"].isObject()) {
         const Json& ex = rj["execution"];
         auto nonneg = [](const Json& j, const char* key, int def) {
@@ -609,105 +775,18 @@ bool ruleFromJson(const Json& rj, RuleConfig& r, std::wstring& err) {
         r.execution.daysMask = nonneg(ex, "time_window_days", 0x7F) & 0x7F;
     }
 
-    // 规则级停止策略（v3 及以前）：先解析，供下方无 per-app 策略的旧程序继承迁移
-    if (rj["disconnect"].isObject()) {
-        const Json& d = rj["disconnect"];
-        r.disconnect.action = stringToDisconnectAction(d["action"].asString("keep_running"));
-        r.disconnect.gracePeriodMs = std::max(0, d["grace_period_ms"].asInt(5000));
-        r.disconnect.forceTerminate = d["force_terminate"].asBool(false);
-        r.disconnect.customApplicationId = utils::Utf8ToWide(d["custom_application_id"].asString());
-        r.disconnect.customDelayMs = std::max(0, d["custom_delay_ms"].asInt(0));
-    }
-
-    const Json& apps = rj["applications"];
-    if (apps.isArray()) {
-        for (size_t k = 0; k < apps.size(); ++k) {
-            const Json& aj = apps[k];
-            ApplicationConfig a;
-            a.id = utils::Utf8ToWide(aj["id"].asString());
-            a.enabled = aj["enabled"].asBool(true);
-            a.askUser = aj["ask_user"].asBool(false);
-            a.name = utils::Utf8ToWide(aj["name"].asString());
-            a.path = utils::Utf8ToWide(aj["path"].asString());
-            a.workingDirectory = utils::Utf8ToWide(aj["working_directory"].asString());
-            a.arguments = utils::Utf8ToWide(aj["arguments"].asString());
-            a.instancePolicy = stringToInstancePolicy(aj["instance_policy"].asString("skip"));
-            a.startupDelayMs = std::max(0, aj["startup_delay_ms"].asInt(2000));
-            a.minimize = aj["minimize"].asBool(false);
-            a.hidden = aj["hidden"].asBool(false);
-            a.waitForProcess = aj["wait_for_process"].asBool(false);
-            a.runAsAdmin = aj["run_as_admin"].asBool(false);
-            a.sourceStartupName = utils::Utf8ToWide(aj["source_startup_name"].asString());
-            a.sourceStartupLocation = utils::Utf8ToWide(aj["source_startup_location"].asString());
-            a.sourceStartupCategoryInt = aj["source_startup_category"].asInt(-1);
-            a.sourceStartupIsHKLM = aj["source_startup_is_hklm"].asBool(false);
-            // v4：per-app 停止策略；旧配置程序无此字段 → 继承规则级策略（语义不变迁移）
-            if (aj["disconnect"].isObject()) {
-                const Json& ad = aj["disconnect"];
-                a.disconnect.action = stringToDisconnectAction(ad["action"].asString("keep_running"));
-                a.disconnect.gracePeriodMs = std::max(0, ad["grace_period_ms"].asInt(5000));
-                a.disconnect.forceTerminate = ad["force_terminate"].asBool(false);
-                a.disconnect.customApplicationId = utils::Utf8ToWide(ad["custom_application_id"].asString());
-                a.disconnect.customDelayMs = std::max(0, ad["custom_delay_ms"].asInt(0));
-            } else {
-                a.disconnect = r.disconnect;
-            }
-            // 与 ConfigManager::deserialize 一致：空 path 会在下一次加载配置时被判为
-            // 无效并重置为默认配置，故 IPC 写入路径同样必须拒绝（防止整份配置丢失）。
-            if (a.path.empty()) {
-                err = L"Rule " + r.name + L" app " + a.name + L" missing path";
-                return false;
-            }
-            r.applications.push_back(a);
+    if (rj["start_chain"].isObject()) {
+        if (!chainFromJson(rj["start_chain"], r.startChain, err)) {
+            err = L"Rule " + r.name + L": " + err;
+            return false;
         }
     }
-
-    // 服务动作：v3 配置新增；旧配置缺失 → 空列表，完全兼容
-    const Json& svcs = rj["services"];
-    if (svcs.isArray()) {
-        for (size_t k = 0; k < svcs.size(); ++k) {
-            const Json& sj = svcs[k];
-            ServiceActionConfig s;
-            s.name = utils::Utf8ToWide(sj["name"].asString());
-            s.enabled = sj["enabled"].asBool(true);
-            s.askUser = sj["ask_user"].asBool(false);
-            s.displayName = utils::Utf8ToWide(sj["display_name"].asString());
-            s.connectAction = stringToServiceAction(sj["connect_action"].asString("none"));
-            s.disconnectAction = stringToServiceAction(sj["disconnect_action"].asString("none"));
-            if (!s.name.empty()) r.services.push_back(s);
+    if (rj["stop_chain"].isObject()) {
+        if (!chainFromJson(rj["stop_chain"], r.stopChain, err)) {
+            err = L"Rule " + r.name + L": " + err;
+            return false;
         }
     }
-
-    // v3：动作链步骤（旧配置缺失 → 空列表，完全兼容）
-    const Json& steps = rj["action_steps"];
-    if (steps.isArray()) {
-        for (size_t k = 0; k < steps.size(); ++k) {
-            const Json& sj = steps[k];
-            ActionStep step;
-            step.kind = stringToActionStep(sj["kind"].asString("wait"));
-            step.enabled = sj["enabled"].asBool(true);
-            step.delayMs = std::max(0, std::min(600000, sj["delay_ms"].asInt(0)));
-            step.targetRuleId = utils::Utf8ToWide(sj["target_rule_id"].asString());
-            step.targetApplicationId = utils::Utf8ToWide(sj["target_application_id"].asString());
-            step.targetServiceName = utils::Utf8ToWide(sj["target_service_name"].asString());
-            step.serviceStart = sj["service_start"].asBool(true);
-            step.commandLine = utils::Utf8ToWide(sj["command_line"].asString());
-            step.workingDirectory = utils::Utf8ToWide(sj["working_directory"].asString());
-            // 旧配置缺字段 → wait=false（与历史即发即忘语义一致），timeout 用默认 30s。
-            step.waitCompletion = sj["wait_completion"].asBool(false);
-            step.timeoutMs = std::max(0, std::min(600000, sj["timeout_ms"].asInt(30000)));
-            step.captureOutput = sj["capture_output"].asBool(false);
-            step.usePowerShell = sj["use_powershell"].asBool(false);
-            step.audioEndpointId = utils::Utf8ToWide(sj["audio_endpoint_id"].asString());
-            step.audioRender = sj["audio_render"].asBool(true);
-            step.audioMute = sj["audio_mute"].asBool(false);
-            step.audioVolumePercent = sj["audio_volume_percent"].asInt(-1);
-            step.askUser = sj["ask_user"].asBool(false);
-            r.actionSteps.push_back(step);
-        }
-    }
-
-    // 规则级 disconnect 已在 applications 之前解析（供旧配置迁移继承）
     return true;
 }
 
@@ -738,6 +817,10 @@ Json settingsToJson(const Settings& s) {
     for (size_t i = 0; i < s.hiddenDeviceTypes.size(); ++i)
         arr[static_cast<size_t>(i)] = Json(s.hiddenDeviceTypes[i]);
     settings["hidden_device_types"] = arr;
+    // MCP 服务端（v1.7.0）：开关/端口/token；token 仅在本机配置文件里，不出现在日志
+    settings["mcp_enabled"] = s.mcpEnabled;
+    settings["mcp_port"] = s.mcpPort;
+    settings["mcp_token"] = utils::WideToUtf8(s.mcpToken);
     return settings;
 }
 
@@ -812,6 +895,13 @@ void settingsFromJson(const Json& s, Settings& cfg) {
             }
         }
     }
+    // MCP 服务端（v1.7.0）：增量覆盖语义；端口夹取到合法范围
+    if (has("mcp_enabled"))
+        cfg.mcpEnabled = s["mcp_enabled"].asBool(cfg.mcpEnabled);
+    if (has("mcp_port"))
+        cfg.mcpPort = std::max(1, std::min(65535, s["mcp_port"].asInt(cfg.mcpPort)));
+    if (has("mcp_token"))
+        cfg.mcpToken = utils::Utf8ToWide(s["mcp_token"].asString());
 }
 
 // ---------------------------------------------------------------- 设备

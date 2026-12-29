@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <future>
 #include <thread>
 
 // C++/WinRT 投影（cppwinrt.exe 生成）面向 MSVC 的 ABI/编译器行为；MinGW/Clang 构建下
@@ -34,30 +35,89 @@ static const GUID BT_DEVICE_INTERFACE_GUID =
 // BluetoothLEDevice 上体现，BluetoothDevice 对其返回 null。
 // 在独立 MTA 线程执行（消息循环线程可能是 STA，阻塞 .get() 有死锁风险），
 // 2 秒超时，超时按未连接处理。
+//
+// CPU/内存优化（v1.8.2.1）：探测线程改为常驻单例 + 任务队列。
+// 原实现每次探测都新建线程 + init_apartment/uninit_apartment 成对执行
+// （蓝牙设备每 15 秒一轮，每设备一次），WinRT 初始化是重操作且线程
+// 创建本身有内核开销；常驻线程把初始化摊销为一次，空闲时阻塞等待不占 CPU。
 #if HL_BLUETOOTH_WINRT
+#include <condition_variable>
+#include <deque>
+
+namespace {
+
+struct WinrtProbeQueue {
+    // 常驻 MTA 线程：init_apartment 只做一次
+    WinrtProbeQueue() {
+        std::thread([this] { run(); }).detach();
+    }
+
+    // 同步探测：提交任务并等待结果（2 秒超时，超时按未连接处理）。
+    // 返回值语义与旧实现一致：true=已连接。
+    bool probe(uint64_t addr) {
+        std::promise<bool> prom;
+        auto fut = prom.get_future();
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            if (!running_) return false;   // 线程已退出（析构后误用防御）
+            pending_.push_back({addr, &prom});
+        }
+        cv_.notify_one();
+        // 等待结果；探测线程挂死时按未连接放行（与旧超时语义一致）
+        if (fut.wait_for(std::chrono::seconds(2)) != std::future_status::ready)
+            return false;
+        return fut.get();
+    }
+
+private:
+    struct Task {
+        uint64_t addr;
+        std::promise<bool>* prom;
+    };
+
+    void run() {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        for (;;) {
+            Task t;
+            {
+                std::unique_lock<std::mutex> lk(mu_);
+                cv_.wait(lk, [this] { return !pending_.empty() || !running_; });
+                if (!running_ && pending_.empty()) break;
+                t = pending_.front();
+                pending_.pop_front();
+            }
+            bool connected = false;
+            try {
+                using namespace winrt::Windows::Devices::Bluetooth;
+                auto dev = BluetoothDevice::FromBluetoothAddressAsync(t.addr).get();
+                bool classic = dev != nullptr && dev.ConnectionStatus() ==
+                                   BluetoothConnectionStatus::Connected;
+                auto le = BluetoothLEDevice::FromBluetoothAddressAsync(t.addr).get();
+                bool leOk = le != nullptr && le.ConnectionStatus() ==
+                                BluetoothConnectionStatus::Connected;
+                connected = classic || leOk;
+            } catch (...) { connected = false; }
+            t.prom->set_value(connected);
+        }
+        winrt::uninit_apartment();
+    }
+
+    std::mutex mu_;
+    std::condition_variable cv_;
+    std::deque<Task> pending_;
+    bool running_ = true;
+};
+
+// 单例队列：首次使用时创建常驻线程，进程退出随进程销毁（daemon 常驻无析构时机）
+WinrtProbeQueue& probeQueue() {
+    static WinrtProbeQueue q;
+    return q;
+}
+
+} // namespace
+
 static bool winrtDeviceConnected(uint64_t addr) {
-    std::atomic<bool> done{false};
-    bool connected = false;
-    std::thread worker([&]() {
-        try {
-            winrt::init_apartment(winrt::apartment_type::multi_threaded);
-            using namespace winrt::Windows::Devices::Bluetooth;
-            auto dev = BluetoothDevice::FromBluetoothAddressAsync(addr).get();
-            bool classic = dev != nullptr && dev.ConnectionStatus() ==
-                               BluetoothConnectionStatus::Connected;
-            auto le = BluetoothLEDevice::FromBluetoothAddressAsync(addr).get();
-            bool leOk = le != nullptr && le.ConnectionStatus() ==
-                            BluetoothConnectionStatus::Connected;
-            connected = classic || leOk;
-            winrt::uninit_apartment();
-        } catch (...) { connected = false; }
-        done = true;
-    });
-    for (int i = 0; i < 40 && !done.load(); ++i)
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    if (done.load()) worker.join();
-    else worker.detach();   // 超时放行，后台线程自然结束
-    return connected;
+    return probeQueue().probe(addr);
 }
 #else
 static bool winrtDeviceConnected(uint64_t) { return false; }

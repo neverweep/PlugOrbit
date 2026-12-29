@@ -270,21 +270,30 @@ public partial class App : Application
         // 单实例检查必须发生在创建任何窗口 / 建立 IPC 连接之前：
         // 否则第二个实例已经把服务连上、看门狗跑起来，再退出会留下半初始化状态。
         // takeover 标记由提权/降权重启的旧实例留下，指示本实例是「交接来的新实例」。
+        // HL_NO_SINGLEINSTANCE=1：UIA 验收钩子——机器上已有用户实例时，隔离验收实例
+        // （独立 HL_CONFIG_DIR/HL_IPC_PIPE）仍需可启动，跳过互斥体与激活逻辑。生产不设该变量，行为不变。
         var takeover = Elevation.ConsumeTakeoverMarker();
-        try
+        if (Environment.GetEnvironmentVariable("HL_NO_SINGLEINSTANCE") != "1")
         {
-            if (ActivateExistingInstance(takeover))
+            try
             {
-                Trace("another instance already running; activated it and exiting");
-                Environment.Exit(0);
-                return;
+                if (ActivateExistingInstance(takeover))
+                {
+                    Trace("another instance already running; activated it and exiting");
+                    Environment.Exit(0);
+                    return;
+                }
+                Trace("single-instance mutex acquired" + (takeover ? " (takeover)" : ""));
             }
-            Trace("single-instance mutex acquired" + (takeover ? " (takeover)" : ""));
+            catch (Exception ex)
+            {
+                // 互斥体本身出问题不应阻止应用启动，但必须留下证据
+                Trace("single-instance check failed: " + ex.Message);
+            }
         }
-        catch (Exception ex)
+        else
         {
-            // 互斥体本身出问题不应阻止应用启动，但必须留下证据
-            Trace("single-instance check failed: " + ex.Message);
+            Trace("single-instance check skipped (HL_NO_SINGLEINSTANCE=1)");
         }
 
         // 提权重启来的实例带注册参数：此刻已持有管理员令牌，注册免 UAC 任务不再弹 UAC

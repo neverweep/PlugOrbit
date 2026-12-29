@@ -60,8 +60,9 @@
                 <NavigationViewItem x:Uid="NavLogs" Content="日志" Tag="LogPage" Icon="Comment" />
             </NavigationView.MenuItems>
 
-            <!-- 底部固定：设置 / 关于 -->
+            <!-- 底部固定：设置 / 关于（MCP 独立页面放在设置上方） -->
             <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Uid="NavMcp" Content="MCP" Tag="McpPage" Icon="Link" />
                 <NavigationViewItem x:Uid="NavSettings" Content="设置" Tag="SettingsPage" Icon="Setting" />
                 <NavigationViewItem x:Uid="NavAbout" Content="关于" Tag="AboutPage" Icon="Help" />
             </NavigationView.FooterMenuItems>

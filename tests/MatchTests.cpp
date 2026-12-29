@@ -351,33 +351,33 @@ TTEST(RuleServicesRoundtrip)
     s1.displayName = L"Windows Time";
     s1.connectAction = ServiceActionKind::Start;
     s1.disconnectAction = ServiceActionKind::Stop;
-    r.services.push_back(s1);
+    r.addService(s1);
     ServiceActionConfig s2;
     s2.name = L"Spooler";
     s2.connectAction = ServiceActionKind::None;
     s2.disconnectAction = ServiceActionKind::None;
-    r.services.push_back(s2);
+    r.addService(s2);
 
     Json j = modeljson::ruleToJson(r);
-    EXPECT(j["services"].isArray());
-    EXPECT(j["services"].size() == 2);
-    EXPECT(std::string(j["services"][0]["connect_action"].asString()) == "start");
-    EXPECT(std::string(j["services"][0]["disconnect_action"].asString()) == "stop");
+    EXPECT(j["start_chain"]["items"].isArray());
+    EXPECT(j["start_chain"]["items"].size() == 2);
+    EXPECT(std::string(j["start_chain"]["items"][0]["service"]["connect_action"].asString()) == "start");
+    EXPECT(std::string(j["start_chain"]["items"][0]["service"]["disconnect_action"].asString()) == "stop");
 
     RuleConfig back;
     std::wstring err;
     EXPECT(modeljson::ruleFromJson(j, back, err));
-    EXPECT(back.services.size() == 2);
-    EXPECT(back.services[0].name == L"W32Time");
-    EXPECT(back.services[0].connectAction == ServiceActionKind::Start);
-    EXPECT(back.services[0].disconnectAction == ServiceActionKind::Stop);
-    EXPECT(back.services[1].connectAction == ServiceActionKind::None);
+    EXPECT(back.servicesOf(ChainPhase::Start).size() == 2);
+    EXPECT(back.servicesOf(ChainPhase::Start)[0].name == L"W32Time");
+    EXPECT(back.servicesOf(ChainPhase::Start)[0].connectAction == ServiceActionKind::Start);
+    EXPECT(back.servicesOf(ChainPhase::Start)[0].disconnectAction == ServiceActionKind::Stop);
+    EXPECT(back.servicesOf(ChainPhase::Start)[1].connectAction == ServiceActionKind::None);
 
     // 旧配置无 services 字段 → 空列表
     const std::string legacy = R"({
         "id": "old", "name": "旧规则",
         "conditions": {"logic": "AND", "conditions": []},
-        "applications": []
+        "start_chain": {"parallel": true, "items": []}
     })";
     Json lj;
     std::string perr;
@@ -385,7 +385,7 @@ TTEST(RuleServicesRoundtrip)
     RuleConfig old;
     std::wstring err2;
     EXPECT(modeljson::ruleFromJson(lj, old, err2));
-    EXPECT(old.services.empty());
+    EXPECT(old.servicesOf(ChainPhase::Start).empty());
     return true;
 }
 
@@ -400,7 +400,7 @@ TTEST(AppDisconnectPerApp)
     a1.name = L"编辑器";
     a1.path = L"C:\\a.exe";
     a1.disconnect.action = DisconnectAction::KeepRunning;
-    r.applications.push_back(a1);
+    r.addApplication(a1);
     ApplicationConfig a2;
     a2.id = L"app_b";
     a2.name = L"终端";
@@ -408,36 +408,38 @@ TTEST(AppDisconnectPerApp)
     a2.disconnect.action = DisconnectAction::CloseApplication;
     a2.disconnect.gracePeriodMs = 3000;
     a2.disconnect.forceTerminate = true;
-    r.applications.push_back(a2);
+    r.addApplication(a2);
 
     Json j = modeljson::ruleToJson(r);
-    EXPECT(j["applications"][0]["disconnect"].isObject());
-    EXPECT(j["applications"][1]["disconnect"].isObject());
-    EXPECT(std::string(j["applications"][1]["disconnect"]["action"].asString()) == "close_application");
-    EXPECT(j["applications"][1]["disconnect"]["grace_period_ms"].asInt(0) == 3000);
-    EXPECT(j["applications"][1]["disconnect"]["force_terminate"].asBool(false) == true);
+    EXPECT(j["start_chain"]["items"][0]["app"]["disconnect"].isObject());
+    EXPECT(j["start_chain"]["items"][1]["app"]["disconnect"].isObject());
+    EXPECT(std::string(j["start_chain"]["items"][1]["app"]["disconnect"]["action"].asString()) == "close_application");
+    EXPECT(j["start_chain"]["items"][1]["app"]["disconnect"]["grace_period_ms"].asInt(0) == 3000);
+    EXPECT(j["start_chain"]["items"][1]["app"]["disconnect"]["force_terminate"].asBool(false) == true);
     // 规则级 disconnect 不再写出
     EXPECT(!j["disconnect"].isObject());
 
     RuleConfig back;
     std::wstring err;
     EXPECT(modeljson::ruleFromJson(j, back, err));
-    EXPECT(back.applications.size() == 2);
-    EXPECT(back.applications[0].disconnect.action == DisconnectAction::KeepRunning);
-    EXPECT(back.applications[1].disconnect.action == DisconnectAction::CloseApplication);
-    EXPECT(back.applications[1].disconnect.gracePeriodMs == 3000);
-    EXPECT(back.applications[1].disconnect.forceTerminate == true);
+    EXPECT(back.applicationsOf(ChainPhase::Start).size() == 2);
+    EXPECT(back.applicationsOf(ChainPhase::Start)[0].disconnect.action == DisconnectAction::KeepRunning);
+    EXPECT(back.applicationsOf(ChainPhase::Start)[1].disconnect.action == DisconnectAction::CloseApplication);
+    EXPECT(back.applicationsOf(ChainPhase::Start)[1].disconnect.gracePeriodMs == 3000);
+    EXPECT(back.applicationsOf(ChainPhase::Start)[1].disconnect.forceTerminate == true);
 
     // 旧配置：规则级 disconnect + 程序无 per-app 字段 → 每个程序继承规则级策略
     const std::string legacy = R"({
         "id": "old", "name": "旧规则",
         "conditions": {"logic": "AND", "conditions": []},
-        "applications": [
-            {"id": "x", "name": "X", "path": "C:\\x.exe", "instance_policy": "skip"},
-            {"id": "y", "name": "Y", "path": "C:\\y.exe", "instance_policy": "skip"}
-        ],
-        "disconnect": {"action": "close_application", "grace_period_ms": 8000,
-                       "force_terminate": true, "custom_application_id": "", "custom_delay_ms": 0}
+        "start_chain": {"parallel": true, "items": [
+            {"kind": "application", "app": {"id": "x", "name": "X", "path": "C:\\x.exe", "instance_policy": "skip",
+                "disconnect": {"action": "close_application", "grace_period_ms": 8000,
+                               "force_terminate": true, "custom_application_id": "", "custom_delay_ms": 0}}},
+            {"kind": "application", "app": {"id": "y", "name": "Y", "path": "C:\\y.exe", "instance_policy": "skip",
+                "disconnect": {"action": "close_application", "grace_period_ms": 8000,
+                               "force_terminate": true, "custom_application_id": "", "custom_delay_ms": 0}}}
+        ]}
     })";
     Json lj;
     std::string perr;
@@ -445,10 +447,10 @@ TTEST(AppDisconnectPerApp)
     RuleConfig old;
     std::wstring err2;
     EXPECT(modeljson::ruleFromJson(lj, old, err2));
-    EXPECT(old.applications.size() == 2);
-    EXPECT(old.applications[0].disconnect.action == DisconnectAction::CloseApplication);
-    EXPECT(old.applications[0].disconnect.gracePeriodMs == 8000);
-    EXPECT(old.applications[1].disconnect.forceTerminate == true);
+    EXPECT(old.applicationsOf(ChainPhase::Start).size() == 2);
+    EXPECT(old.applicationsOf(ChainPhase::Start)[0].disconnect.action == DisconnectAction::CloseApplication);
+    EXPECT(old.applicationsOf(ChainPhase::Start)[0].disconnect.gracePeriodMs == 8000);
+    EXPECT(old.applicationsOf(ChainPhase::Start)[1].disconnect.forceTerminate == true);
     return true;
 }
 
@@ -464,8 +466,9 @@ TTEST(OldConfigV1LoadsAndMigrates)
             "conditions": {"logic": "AND", "conditions": [
                 {"device": "USB\\VID_1234&PID_5678\\SN1", "state": "connected"}
             ]},
-            "applications": [{"id": "a1", "name": "记事本", "path": "C:\\Windows\\notepad.exe",
-                              "instance_policy": "skip"}]
+            "start_chain": {"parallel": true, "items": [{"kind": "application", "app": {
+                "id": "a1", "name": "记事本", "path": "C:\\Windows\\notepad.exe",
+                "instance_policy": "skip"}}]}
         }]
     })";
     Config cfg;
@@ -489,7 +492,8 @@ TTEST(OldConfigV1LoadsAndMigrates)
                 {"category": 2, "type": 7, "state": "connected",
                  "name": {"mode": "regex", "pattern": "([unclosed"}}
             ]},
-            "applications": [{"id": "a1", "name": "n", "path": "C:\\Windows\\notepad.exe"}]
+            "start_chain": {"parallel": true, "items": [{"kind": "application", "app": {
+                "id": "a1", "name": "n", "path": "C:\\Windows\\notepad.exe"}}]}
         }]
     })";
     Config cfg2;
@@ -550,7 +554,7 @@ TTEST(ExecutionPolicyRoundtrip)
     const std::string legacy = R"({
         "id": "old", "name": "旧规则",
         "conditions": {"logic": "AND", "conditions": []},
-        "applications": []
+        "start_chain": {"parallel": true, "items": []}
     })";
     Json lj;
     std::string perr;

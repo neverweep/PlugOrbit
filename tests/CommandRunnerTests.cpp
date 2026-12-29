@@ -190,17 +190,17 @@ TTEST(cmd_step_new_fields_json_roundtrip_and_legacy_defaults) {
     waitStep.workingDirectory = L"C:\\src";
     waitStep.waitCompletion = true;
     waitStep.timeoutMs = 120000;
-    r.actionSteps.push_back(waitStep);
+    r.addAction(waitStep);
 
     const auto j = modeljson::ruleToJson(r);
-    EXPECT(j.contains("action_steps"));
+    EXPECT(j.contains("start_chain"));
     RuleConfig back;
     std::wstring err;
     EXPECT(modeljson::ruleFromJson(j, back, err));
-    EXPECT(back.actionSteps.size() == 1);
-    EXPECT(back.actionSteps[0].waitCompletion);
-    EXPECT(back.actionSteps[0].timeoutMs == 120000);
-    EXPECT(back.actionSteps[0].commandLine == L"robocopy C:\\src D:\\dst /mir");
+    EXPECT(back.actionsOf(ChainPhase::Start).size() == 1);
+    EXPECT(back.actionsOf(ChainPhase::Start)[0].waitCompletion);
+    EXPECT(back.actionsOf(ChainPhase::Start)[0].timeoutMs == 120000);
+    EXPECT(back.actionsOf(ChainPhase::Start)[0].commandLine == L"robocopy C:\\src D:\\dst /mir");
 
     // 旧配置（无新字段）→ 缺省 wait=false + timeout=30000，行为与历史一致
     // 注意条件组结构：logic 是字符串枚举，children 数组名是 "conditions"（与 ModelJson 一致）
@@ -208,17 +208,17 @@ TTEST(cmd_step_new_fields_json_roundtrip_and_legacy_defaults) {
         "{\"id\":\"old_rule\",\"name\":\"old\",\"enabled\":true,\"priority\":0,"
         "\"conditions\":{\"logic\":\"AND\",\"conditions\":[]},"
         "\"exclusions\":{\"logic\":\"AND\",\"conditions\":[]},"
-        "\"applications\":[],\"services\":[],"
-        "\"action_steps\":[{\"kind\":\"run_command\",\"enabled\":true,"
-        "\"command_line\":\"echo legacy\",\"working_directory\":\"\",\"ask_user\":false}]}";
+        "\"start_chain\":{\"parallel\":true,\"items\":[]},"
+        "\"start_chain\":{\"parallel\":true,\"items\":[{\"kind\":\"action\",\"action\":{\"kind\":\"run_command\",\"enabled\":true,"
+        "\"command_line\":\"echo legacy\",\"working_directory\":\"\",\"ask_user\":false}}]}}";
     RuleConfig old;
     json::Json legacy;
     std::string jerr;
     EXPECT(json::Json::parse(legacyJson, legacy, jerr));
     EXPECT(modeljson::ruleFromJson(legacy, old, err));
-    EXPECT(old.actionSteps.size() == 1);
-    EXPECT(!old.actionSteps[0].waitCompletion);        // 关键兼容断言
-    EXPECT(old.actionSteps[0].timeoutMs == 30000);     // 缺省 30s
+    EXPECT(old.actionsOf(ChainPhase::Start).size() == 1);
+    EXPECT(!old.actionsOf(ChainPhase::Start)[0].waitCompletion);        // 关键兼容断言
+    EXPECT(old.actionsOf(ChainPhase::Start)[0].timeoutMs == 30000);     // 缺省 30s
     return true;
 }
 
@@ -230,17 +230,17 @@ TTEST(cmd_step_timeout_clamped) {
     a.kind = ActionStepKind::RunCommand;
     a.commandLine = L"echo x";
     a.timeoutMs = 99999999;
-    r.actionSteps.push_back(a);
+    r.addAction(a);
     ActionStep b = a;
     b.timeoutMs = -50;
-    r.actionSteps.push_back(b);
+    r.addAction(b);
 
     const auto j = modeljson::ruleToJson(r);
     RuleConfig back;
     std::wstring err;
     EXPECT(modeljson::ruleFromJson(j, back, err));
-    EXPECT(back.actionSteps[0].timeoutMs == 600000);
-    EXPECT(back.actionSteps[1].timeoutMs == 0);
+    EXPECT(back.actionsOf(ChainPhase::Start)[0].timeoutMs == 600000);
+    EXPECT(back.actionsOf(ChainPhase::Start)[1].timeoutMs == 0);
     return true;
 }
 
@@ -292,12 +292,12 @@ TTEST(cmd_step_capture_output_json_roundtrip) {
     a.kind = ActionStepKind::RunCommand;
     a.commandLine = L"echo x";
     a.captureOutput = true;
-    r.actionSteps.push_back(a);
+    r.addAction(a);
     const auto j = modeljson::ruleToJson(r);
     RuleConfig back;
     std::wstring err;
     EXPECT(modeljson::ruleFromJson(j, back, err));
-    EXPECT(back.actionSteps[0].captureOutput);
+    EXPECT(back.actionsOf(ChainPhase::Start)[0].captureOutput);
     // 旧配置缺字段 → 缺省 false 兼容
     ActionStep legacy;
     legacy.kind = ActionStepKind::RunCommand;
@@ -351,12 +351,12 @@ TTEST(cmd_step_powershell_json_roundtrip) {
     a.kind = ActionStepKind::RunCommand;
     a.commandLine = L"Get-Date";
     a.usePowerShell = true;
-    r.actionSteps.push_back(a);
+    r.addAction(a);
     const auto j = modeljson::ruleToJson(r);
     RuleConfig back;
     std::wstring err;
     EXPECT(modeljson::ruleFromJson(j, back, err));
-    EXPECT(back.actionSteps[0].usePowerShell);
+    EXPECT(back.actionsOf(ChainPhase::Start)[0].usePowerShell);
     // 旧配置缺字段 → 缺省 false 兼容（仍走 cmd）
     ActionStep legacy;
     EXPECT(!legacy.usePowerShell);

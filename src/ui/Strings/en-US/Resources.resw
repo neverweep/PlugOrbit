@@ -591,10 +591,10 @@ Unsaved setting changes will be lost.</value>
     <value>When the device or device group in this condition is already plugged in at startup (no arrival event): Trigger once = evaluate with the current state and run immediately if satisfied; Snapshot only = record state, do not trigger, wait for later plug events; Simulate arrival = treat it as newly plugged in and run the full debounce/verify/dedup chain. Applies only to this rule and is saved with the condition</value>
   </data>
   <data name="Tip.Editor.DiscAction" xml:space="preserve">
-    <value>What happens to this app when the device disconnects: close / keep running / no action / custom</value>
+    <value>What happens to this app when the device is unplugged: close / keep running / no action / custom</value>
   </data>
   <data name="Tip.Editor.DiscCustomApp" xml:space="preserve">
-    <value>Used only when the disconnect action is Custom: the app to launch after disconnect</value>
+    <value>Used only when the on-unplug action is Custom: the app to launch after the device is unplugged</value>
   </data>
   <data name="Tip.Editor.DiscForce" xml:space="preserve">
     <value>Force-terminate after the grace period; when unchecked, send a close request and wait (only for the Close app action)</value>
@@ -832,6 +832,18 @@ Unsaved setting changes will be lost.</value>
   </data>
   <data name="Tip.Settings.LogRetention" xml:space="preserve">
     <value>Automatically delete logs older than this many days</value>
+  </data>
+  <data name="Tip.Settings.McpEnable" xml:space="preserve">
+    <value>Expose a local MCP interface so external AI agents can create/edit/manage all rules; takes effect after saving</value>
+  </data>
+  <data name="Tip.Settings.McpPort" xml:space="preserve">
+    <value>MCP server port (127.0.0.1 only), default 9377</value>
+  </data>
+  <data name="Tip.Settings.McpToken" xml:space="preserve">
+    <value>Bearer token authentication; leave empty for no auth (loopback-only protection)</value>
+  </data>
+  <data name="Tip.Settings.McpTest" xml:space="preserve">
+    <value>Test MCP connectivity with the current port and token</value>
   </data>
   <data name="Tip.Settings.MinTrayClose" xml:space="preserve">
     <value>Closing the window hides it to the tray; monitoring keeps running</value>
@@ -2025,11 +2037,11 @@ Unsaved setting changes will be lost.</value>
   <data name="断开指定 SSID（当前未连接）" xml:space="preserve">
     <value>Disconnected from specified SSID (not currently connected)</value>
   </data>
-  <data name="断开时动作" xml:space="preserve">
-    <value>On-disconnect action</value>
+  <data name="拔出时动作" xml:space="preserve">
+    <value>On-unplug action</value>
   </data>
-  <data name="断开时启动的程序（自定义动作）" xml:space="preserve">
-    <value>Program to launch on disconnect (custom action)</value>
+  <data name="拔出时启动的程序（自定义动作）" xml:space="preserve">
+    <value>Program to launch on unplug (custom action)</value>
   </data>
   <data name="新实例" xml:space="preserve">
     <value>New instance</value>
@@ -2724,8 +2736,8 @@ Unsaved setting changes will be lost.</value>
   <data name="设备断开" xml:space="preserve">
     <value>Device disconnected</value>
   </data>
-  <data name="设备断开时 · 本程序的停止策略" xml:space="preserve">
-    <value>On device disconnect - stop policy for this program</value>
+  <data name="设备拔出时 · 本程序的停止策略" xml:space="preserve">
+    <value>On device unplug - stop policy for this program</value>
   </data>
   <data name="设备标识（输入即按包含过滤，可手输未连接设备）" xml:space="preserve">
     <value>Device ID (type to filter by substring; disconnected devices can be entered manually)</value>
@@ -3571,7 +3583,7 @@ Unsaved setting changes will be lost.</value>
     <value>Move the selected step down one position (runs later)</value>
   </data>
   <data name="Tip.Editor.ActionKind" xml:space="preserve">
-    <value>Action step kind: wait / run app / service control / trigger rule / run command</value>
+    <value>Action step kind: wait / run app / service control (with optional wait-for-state) / trigger rule / run command / change service start type</value>
   </data>
   <data name="Tip.Log.Clear" xml:space="preserve">
     <value>Clear all historical logs (asks for confirmation)</value>
@@ -4011,5 +4023,701 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   </data>
   <data name="Tip.Editor.SourceServiceCond" xml:space="preserve">
     <value>Service condition: running / stopped (by Windows service name, e.g. w32time)</value>
+  </data>
+  <data name="修改服务启动类型" xml:space="preserve">
+    <value>Change service start type</value>
+  </data>
+  <data name="等待服务达到目标状态" xml:space="preserve">
+    <value>Wait for service to reach target state</value>
+  </data>
+  <data name="目标状态" xml:space="preserve">
+    <value>Target state</value>
+  </data>
+  <data name="正在运行" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="等待超时（毫秒，0 = 不限时）" xml:space="preserve">
+    <value>Wait timeout (ms, 0 = unlimited)</value>
+  </data>
+  <data name="服务启动类型" xml:space="preserve">
+    <value>Service start type</value>
+  </data>
+  <data name="等待达到 " xml:space="preserve">
+    <value>Wait until </value>
+  </data>
+  <data name="，超时 " xml:space="preserve">
+    <value>, timeout </value>
+  </data>
+  <data name=" ms" xml:space="preserve">
+    <value> ms</value>
+  </data>
+  <data name="自动 / 手动 / 已禁用" xml:space="preserve">
+    <value>Automatic / Manual / Disabled</value>
+  </data>
+  <data name="服务等待超时请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>Service wait timeout must be an integer between 0 and 600000 ms.</value>
+  </data>
+  <data name="修改服务 {tName} 启动类型为 {type}" xml:space="preserve">
+    <value>Change start type of service {tName} to {type}</value>
+  </data>
+  <data name="动作链：存在未选择服务的「修改服务启动类型」步骤，请补全或删除。" xml:space="preserve">
+    <value>Action chain: a "Change service start type" step has no service selected; complete or remove it.</value>
+  </data>
+  <data name="设置系统音量/静音" xml:space="preserve">
+    <value>Set system volume / mute</value>
+  </data>
+  <data name="（等待达到 " xml:space="preserve">
+    <value> (wait until </value>
+  </data>
+  <data name="文件操作" xml:space="preserve">
+    <value>File operation</value>
+  </data>
+  <data name="复制文件" xml:space="preserve">
+    <value>Copy file</value>
+  </data>
+  <data name="复制目录（递归）" xml:space="preserve">
+    <value>Copy directory (recursive)</value>
+  </data>
+  <data name="移动文件 / 重命名" xml:space="preserve">
+    <value>Move / rename file</value>
+  </data>
+  <data name="创建目录（含父目录）" xml:space="preserve">
+    <value>Create directory (with parents)</value>
+  </data>
+  <data name="源路径" xml:space="preserve">
+    <value>Source path</value>
+  </data>
+  <data name="目标路径" xml:space="preserve">
+    <value>Destination path</value>
+  </data>
+  <data name="允许覆盖已存在文件" xml:space="preserve">
+    <value>Overwrite existing files</value>
+  </data>
+  <data name="自动创建目标父目录" xml:space="preserve">
+    <value>Create target parent directories</value>
+  </data>
+  <data name="支持 %USERPROFILE% 等环境变量；默认不覆盖已有文件，不做删除。" xml:space="preserve">
+    <value>Supports environment variables such as %USERPROFILE%; overwrite is off by default and no files are deleted.</value>
+  </data>
+  <data name=" → " xml:space="preserve">
+    <value> -&gt; </value>
+  </data>
+  <data name="（允许覆盖）" xml:space="preserve">
+    <value> (overwrite)</value>
+  </data>
+  <data name="文件操作：请填写源路径和目标路径。" xml:space="preserve">
+    <value>File operation: enter both source and destination paths.</value>
+  </data>
+  <data name="文件操作：目标路径不能位于源路径内部。" xml:space="preserve">
+    <value>File operation: destination must not be inside the source path.</value>
+  </data>
+  <data name="动作步骤类型：等待 / 启动程序 / 服务控制（支持等待达到状态）/ 触发规则 / 执行命令 / 修改服务启动类型 / 文件操作" xml:space="preserve">
+    <value>Action step kind: wait / run app / service control (with wait-for-state) / trigger rule / run command / change service start type / file operation</value>
+  </data>
+  <data name="动作链：存在源或目标为空的「文件操作」步骤，请补全或删除。" xml:space="preserve">
+    <value>Action chain: a file operation step has an empty source or destination; complete or remove it.</value>
+  </data>
+  <data name="动作链：存在目标为空的「创建目录」步骤，请补全或删除。" xml:space="preserve">
+    <value>Action chain: a create directory step has an empty destination; complete or remove it.</value>
+  </data>
+  <data name="Tip.Editor.StartParallel" xml:space="preserve">
+    <value>Run items in the chain concurrently; clear to run them sequentially.</value>
+  </data>
+  <data name="停止执行链" xml:space="preserve">
+    <value>Stop chain</value>
+  </data>
+  <data name="停止链附加项目" xml:space="preserve">
+    <value>Additional stop steps</value>
+  </data>
+  <data name="删除所选" xml:space="preserve">
+    <value>Delete selected</value>
+  </data>
+  <data name="动作与流程控制" xml:space="preserve">
+    <value>Actions &amp; flow control</value>
+  </data>
+  <data name="同阶段同时执行" xml:space="preserve">
+    <value>Run each stage concurrently</value>
+  </data>
+  <data name="启动执行链" xml:space="preserve">
+    <value>Start chain</value>
+  </data>
+  <data name="按「触发条件 → 启动执行链 → 停止执行链 → 执行策略」的层级展示本规则的全部配置。点击任一行直达对应编辑页；在程序/服务/动作控制中添加的项目会自动出现在这里。" xml:space="preserve">
+    <value>Shows the full rule hierarchy: triggers, start chain, stop chain, and execution policy. Click any row to jump to its editor; items added in app, service, or action controls appear here automatically.</value>
+  </data>
+  <data name="新建停止步骤" xml:space="preserve">
+    <value>New stop step</value>
+  </data>
+  <data name="条件失效或规则禁用时执行。启动链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加停止时执行的命令、音频、文件与流程控制。" xml:space="preserve">
+    <value>Runs when conditions stop matching or the rule is disabled. How each app or service in the start chain stops is shown here automatically (no need to configure it twice); add extra commands, audio, file, or flow steps below.</value>
+  </data>
+  <data name="条件满足时执行。程序控制、服务控制、动作与流程控制添加后自动进入本链；同一阶段默认同时执行，不同阶段按阶段号先后执行。" xml:space="preserve">
+    <value>Runs when conditions are met. Apps, services, actions, and flow steps added to the rule join this chain automatically; items in the same stage run concurrently by default, and stages run in order.</value>
+  </data>
+  <data name="拔出时自动包含的动作" xml:space="preserve">
+    <value>Actions automatically included on disconnect</value>
+  </data>
+  <data name="规则层级总览" xml:space="preserve">
+    <value>Rule hierarchy overview</value>
+  </data>
+  <data name="规则总览" xml:space="preserve">
+    <value>Overview</value>
+  </data>
+  <data name="链执行顺序（自动投影）" xml:space="preserve">
+    <value>Chain order (auto-projected)</value>
+  </data>
+  <data name="依次执行" xml:space="preserve">
+    <value>Run sequentially</value>
+  </data>
+  <data name="冷却" xml:space="preserve">
+    <value>Cooldown</value>
+  </data>
+  <data name="动作控制" xml:space="preserve">
+    <value>Action control</value>
+  </data>
+  <data name="同时执行" xml:space="preserve">
+    <value>Run concurrently</value>
+  </data>
+  <data name="同阶段依次执行" xml:space="preserve">
+    <value>Run each stage sequentially</value>
+  </data>
+  <data name="已删除拔出项。" xml:space="preserve">
+    <value>Disconnect item deleted.</value></data>
+  <data name="服务停止" xml:space="preserve">
+    <value>Service stop</value>
+  </data>
+  <data name="流程控制" xml:space="preserve">
+    <value>Flow control</value>
+  </data>
+  <data name="程序停止" xml:space="preserve">
+    <value>App stop</value>
+  </data>
+  <data name="请先选中要删除的拔出项。" xml:space="preserve">
+    <value>Select a disconnect item to delete first.</value></data>
+  <data name="请先选中要编辑的停止步骤。" xml:space="preserve">
+    <value>Select a stop step to edit first.</value>
+  </data>
+  <data name="阶段" xml:space="preserve">
+    <value>Stage</value>
+  </data>
+  <data name="阶段 " xml:space="preserve">
+    <value>Stage </value>
+  </data>
+  <data name="启动链暂无项目。点上方「程序控制」「服务控制」或「动作与流程控制」添加，添加后自动出现在这里。" xml:space="preserve">
+    <value>No start chain items yet. Add items via App control, Service control, or Actions &amp; flow control above; they will appear here automatically.</value>
+  </data>
+  <data name="添加后自动进入启动执行链或停止执行链。动作控制包含命令、音频、文件与服务启动类型；流程控制包含等待与触发其它规则（带防循环保护）。同一阶段默认同时执行。" xml:space="preserve">
+    <value>Added items automatically join the start or stop chain. Action control covers commands, audio, files and service start type; flow control covers wait and trigger-rule (with loop protection). Items in the same stage run concurrently by default.</value>
+  </data>
+  <data name="启动链中还没有程序或服务项，停止时无需继承任何行为。" xml:space="preserve">
+    <value>The start chain has no apps or services yet, so there is nothing to inherit when stopping.</value>
+  </data>
+  <data name="停止链暂无附加项目。点上方「新建停止步骤」添加命令、音频、文件或流程控制。" xml:space="preserve">
+    <value>No additional stop steps yet. Use New stop step above to add a command, audio, file, or flow step.</value>
+  </data>
+  <data name="关闭抽屉" xml:space="preserve">
+    <value>Close drawer</value>
+  </data>
+  <data name="关闭（Esc）" xml:space="preserve">
+    <value>Close (Esc)</value>
+  </data>
+  <data name="保存中…" xml:space="preserve">
+    <value>Saving…</value>
+  </data>
+  <data name="有未保存更改" xml:space="preserve">
+    <value>Unsaved changes</value>
+  </data>
+  <data name="一" xml:space="preserve">
+    <value>Mon</value>
+  </data>
+  <data name="二" xml:space="preserve">
+    <value>Tue</value>
+  </data>
+  <data name="三" xml:space="preserve">
+    <value>Wed</value>
+  </data>
+  <data name="四" xml:space="preserve">
+    <value>Thu</value>
+  </data>
+  <data name="五" xml:space="preserve">
+    <value>Fri</value>
+  </data>
+  <data name="六" xml:space="preserve">
+    <value>Sat</value>
+  </data>
+  <data name="日" xml:space="preserve">
+    <value>Sun</value>
+  </data>
+  <data name="以下为本规则自定义的停止步骤，可新建、编辑、删除与拖动排序。" xml:space="preserve">
+    <value>Custom stop steps for this rule: create, edit, delete, and drag to reorder.</value>
+  </data>
+  <data name="以下由启动执行链中程序的停止策略与服务断开动作自动生成，修改请到「启动执行链」对应程序/服务。" xml:space="preserve">
+    <value>Auto-generated from the stop policy of apps and disconnect actions of services in the start chain. Edit them in the start chain.</value>
+  </data>
+  <data name="展开或折叠" xml:space="preserve">
+    <value>Expand or collapse</value>
+  </data>
+  <data name="自动生成，不可修改" xml:space="preserve">
+    <value>Auto-generated, not editable</value>
+  </data>
+  <data name="动作步骤" xml:space="preserve">
+    <value>Action step</value>
+  </data>
+  <data name="已关闭编辑。" xml:space="preserve">
+    <value>Editing closed.</value>
+  </data>
+  <data name="条件" xml:space="preserve">
+    <value>Condition</value>
+  </data>
+  <data name="确定删除该条目？此操作可通过「撤销」还原。" xml:space="preserve">
+    <value>Delete this item? You can restore it with Undo.</value>
+  </data>
+  <data name="确定删除选中的 {rows.Count} 项？此操作可通过「撤销」还原。" xml:space="preserve">
+    <value>Delete the selected {rows.Count} items? You can restore them with Undo.</value>
+  </data>
+  <data name="编辑动作步骤后点保存，列表保持可见" xml:space="preserve">
+    <value>Edit the action step and save; the list stays visible</value>
+  </data>
+  <data name="编辑服务后点保存，列表保持可见" xml:space="preserve">
+    <value>Edit the service and save; the list stays visible</value>
+  </data>
+  <data name="编辑条件后点保存，列表保持可见" xml:space="preserve">
+    <value>Edit the condition and save; the list stays visible</value>
+  </data>
+  <data name="编辑程序后点保存，列表保持可见" xml:space="preserve">
+    <value>Edit the app and save; the list stays visible</value>
+  </data>
+  <data name="Tip.Editor.ChainAdd" xml:space="preserve">
+    <value>Add an item to the chain: an application, a service, an action, or flow control.</value>
+  </data>
+  <data name="Tip.Editor.ChainEdit" xml:space="preserve">
+    <value>Edit the selected chain item (opens the matching form by type).</value>
+  </data>
+  <data name="Tip.Editor.ChainUp" xml:space="preserve">
+    <value>Move the selected item up one position (runs earlier).</value>
+  </data>
+  <data name="Tip.Editor.ChainDown" xml:space="preserve">
+    <value>Move the selected item down one position (runs later).</value>
+  </data>
+  <data name="一条链包含全部程序、服务、动作与流程控制。按住行尾把手拖动排序；双击行或点「编辑所选」修改。同一阶段默认同时执行。" xml:space="preserve">
+    <value>One chain holds all applications, services, actions and flow controls. Drag the row handle to reorder; double-click a row or use Edit selected. Items in the same stage run concurrently by default.</value>
+  </data>
+  <data name="执行链" xml:space="preserve">
+    <value>Chain</value>
+  </data>
+  <data name="动作 / 流程控制" xml:space="preserve">
+    <value>Action / flow control</value>
+  </data>
+  <data name="在链上添加项目：程序、服务、动作或流程控制" xml:space="preserve">
+    <value>Add an item to the chain: an application, a service, an action, or flow control.</value>
+  </data>
+  <data name="请先在链上选中要移动的项目。" xml:space="preserve">
+    <value>Select a chain item to move first.</value>
+  </data>
+  <data name="请先在链上选中要编辑的项目。" xml:space="preserve">
+    <value>Select a chain item to edit first.</value>
+  </data>
+  <data name="链上还没有项目。点上方「新建」添加程序、服务、动作或流程控制。" xml:space="preserve">
+    <value>The chain is empty. Use New above to add an application, service, action, or flow control.</value>
+  </data>
+  <data name="将在保存后监听 http://127.0.0.1:" xml:space="preserve">
+    <value>Will listen on http://127.0.0.1: after saving</value>
+  </data>
+  <data name="（带 Token 鉴权）" xml:space="preserve">
+    <value> (token auth)</value>
+  </data>
+  <data name="已关闭，外部 agent 无法访问规则接口" xml:space="preserve">
+    <value>Off; external agents cannot reach the rule interface</value>
+  </data>
+  <data name="请输入 1-65535 之间的端口号" xml:space="preserve">
+    <value>Enter a port between 1 and 65535</value>
+  </data>
+  <data name="正在连接……" xml:space="preserve">
+    <value>Connecting…</value>
+  </data>
+  <data name="连接成功：" xml:space="preserve">
+    <value>Connected: </value>
+  </data>
+  <data name="连接失败：" xml:space="preserve">
+    <value>Connection failed: </value>
+  </data>
+  <data name="MCP（AI 代理接口）" xml:space="preserve">
+    <value>MCP (AI Agent Interface)</value>
+  </data>
+  <data name="开启后外部 AI 代理（MCP 客户端）可通过本机 HTTP 接口创建、编辑和管理全部规则，与界面操作走同一套校验与落盘。仅监听本机回环地址，局域网不可访问。" xml:space="preserve">
+    <value>When enabled, external AI agents (MCP clients) can create, edit, and manage all rules through a local HTTP interface that shares the same validation and persistence as the UI. Listens on the loopback only; not reachable from the LAN.</value>
+  </data>
+  <data name="启用 MCP 接口" xml:space="preserve">
+    <value>Enable MCP interface</value>
+  </data>
+  <data name="保存设置后生效；接口地址 http://127.0.0.1:端口/" xml:space="preserve">
+    <value>Takes effect after saving; endpoint http://127.0.0.1:port/</value>
+  </data>
+  <data name="开" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="关" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="端口" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Token（可选）" xml:space="preserve">
+    <value>Token (optional)</value>
+  </data>
+  <data name="测试连接" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="Tip.Editor.PickApp" xml:space="preserve">
+    <value>Add an app launch item: pick an exe, set arguments and launch options</value>
+  </data>
+  <data name="Tip.Editor.PickSvc" xml:space="preserve">
+    <value>Add a service item: start/stop a local Windows service</value>
+  </data>
+  <data name="Tip.Editor.PickAction" xml:space="preserve">
+    <value>Add an action or flow step: wait/command/trigger rule/volume/file</value>
+  </data>
+  <data name="Tip.Editor.StopAdd" xml:space="preserve">
+    <value>Add a step to run on disconnect: app, service, action, or flow control</value>
+  </data>
+  <data name="Tip.Editor.StopEdit" xml:space="preserve">
+    <value>Edit the selected disconnect item</value>
+  </data>
+  <data name="Tip.Editor.StopDelete" xml:space="preserve">
+    <value>Delete the selected disconnect item</value>
+  </data>
+  <data name="暂无附加项目。点上方「新建」添加停止时执行的命令、音频、文件或流程控制。" xml:space="preserve">
+    <value>No extra items yet. Click New above to add commands, audio, files, or flow steps to run when stopping.</value>
+  </data>
+  <data name="本规则自定义的停止步骤，可新建、编辑、删除与拖动排序。" xml:space="preserve">
+    <value>Custom stop steps of this rule. Create, edit, delete, and drag to reorder.</value>
+  </data>
+  <data name="程序 = 启动一个 exe；服务 = 控制一个 Windows 服务；动作 = 等待/命令/音量/文件等步骤" xml:space="preserve">
+    <value>App = launch an exe; Service = control a Windows service; Action = wait/command/volume/file steps</value>
+  </data>
+  <data name="选择要添加的类型" xml:space="preserve">
+    <value>Choose what to add</value>
+  </data>
+  <data name="附加项目" xml:space="preserve">
+    <value>Extra items</value>
+  </data>
+  <data name="终止程序" xml:space="preserve">
+    <value>Kill application</value>
+  </data>
+  <data name="要终止的程序（来自本规则已绑定的程序）" xml:space="preserve">
+    <value>Application to kill (from apps bound to this rule)</value>
+  </data>
+  <data name="优雅关闭宽限期（毫秒，0 = 不等待）" xml:space="preserve">
+    <value>Grace period for close (ms, 0 = no wait)</value>
+  </data>
+  <data name="宽限期满后强制结束进程" xml:space="preserve">
+    <value>Force kill process after grace period</value>
+  </data>
+  <data name="Tip.Editor.ActionKillForce" xml:space="preserve">
+    <value>Sends a close message (WM_CLOSE) first so the app can save data and exit; if the grace period expires and this is checked, the process is terminated (unsaved data may be lost); unchecked = close message only, never force-kills</value>
+  </data>
+  <data name="结束该程序的全部运行实例（含非本规则启动的）；推荐先用宽限期让程序正常退出，强制结束可能丢失未保存数据。" xml:space="preserve">
+    <value>Kills all running instances of the app (including ones not started by this rule). Prefer a grace period so the app exits normally; force-killing may lose unsaved data.</value>
+  </data>
+  <data name="请选择要终止的程序。" xml:space="preserve">
+    <value>Select an application to kill.</value>
+  </data>
+  <data name="优雅关闭宽限期请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>Grace period must be an integer between 0 and 600000 milliseconds.</value>
+  </data>
+  <data name="终止程序 " xml:space="preserve">
+    <value>Kill application </value>
+  </data>
+  <data name="（宽限期后强杀）" xml:space="preserve">
+    <value> (force after grace)</value>
+  </data>
+  <data name="（仅发送关闭消息）" xml:space="preserve">
+    <value> (close only)</value>
+  </data>
+  <data name="Tip.Editor.AppOp" xml:space="preserve">
+    <value>What this program item does in the chain: launch it, or terminate all of its running instances</value>
+  </data>
+  <data name="Tip.Editor.PickFlow" xml:space="preserve">
+    <value>Add a flow step: delay wait only</value>
+  </data>
+  <data name="从启动项导入…" xml:space="preserve">
+    <value>Import from startup items…</value>
+  </data>
+  <data name="停止链程序未填写名称。" xml:space="preserve">
+    <value>Stop-chain program is missing a name.</value>
+  </data>
+  <data name="动作链：存在未选择程序的「终止程序」步骤，请补全或删除。" xml:space="preserve">
+    <value>Action chain: a 'Kill application' step has no program selected. Fill it in or remove it.</value>
+  </data>
+  <data name="动作链：终止程序步骤的宽限期必须在 0~600000 毫秒之间（当前 {step.KillGraceMs}）。" xml:space="preserve">
+    <value>Action chain: kill grace period must be between 0 and 600000 ms (currently {step.KillGraceMs}).</value>
+  </data>
+  <data name="执行动作" xml:space="preserve">
+    <value>Action</value>
+  </data>
+  <data name="把被本规则接管/禁用的自启动项恢复为系统默认" xml:space="preserve">
+    <value>Restore the startup item taken over/disabled by this rule to the system default</value>
+  </data>
+  <data name="描述（可选）：这条规则做什么" xml:space="preserve">
+    <value>Description (optional): what this rule does</value>
+  </data>
+  <data name="新建 ▾" xml:space="preserve">
+    <value>New ▾</value>
+  </data>
+  <data name="新建动作步骤" xml:space="preserve">
+    <value>New action step</value>
+  </data>
+  <data name="新建流程步骤" xml:space="preserve">
+    <value>New flow step</value>
+  </data>
+  <data name="暂无附加项目。点上方「新建」添加停止时执行的程序、服务、动作或流程。" xml:space="preserve">
+    <value>No extra items yet. Click 'New' above to add a program, service, action or flow executed on stop.</value>
+  </data>
+  <data name="本规则自定义的拔出项（程序、服务、动作、流程），可新建、编辑、删除与拖动排序；双击行或点「编辑所选」修改。" xml:space="preserve">
+    <value>Custom unplug items of this rule (program, service, action, flow): create, edit, delete and drag to reorder.</value>
+  </data>
+  <data name="条件失效或规则禁用时执行。启动链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加停止时执行的程序、服务、动作与流程。" xml:space="preserve">
+    <value>Runs when conditions stop matching or the rule is disabled. Stop behaviour from the start chain is projected here automatically; you can also add stop-time programs, services, actions and flows below.</value>
+  </data>
+  <data name="流程" xml:space="preserve">
+    <value>Flow</value>
+  </data>
+  <data name="等待（延时）" xml:space="preserve">
+    <value>Wait (delay)</value>
+  </data>
+  <data name="请先在拔出链上选中要移动的项目。" xml:space="preserve">
+    <value>Select an item on the disconnect chain to move first.</value></data>
+  <data name="请先选中要编辑的拔出项。" xml:space="preserve">
+    <value>Select a disconnect item to edit first.</value></data>
+  <data name="（旧版）" xml:space="preserve">
+    <value>(Legacy) </value>
+  </data>
+  <data name="拔出硬件" xml:space="preserve">
+    <value>On unplug</value>
+  </data>
+  <data name="一条链包含全部程序、服务、动作与流程控制。按住行尾把手拖动排序；双击行或点「编辑所选」修改。" xml:space="preserve">
+    <value>One chain contains all programs, services, actions and flows. Drag the handle at the end of a row to reorder; double-click a row or click 'Edit selected' to edit.</value>
+  </data>
+  <data name="条件满足时执行。程序控制、服务控制、动作与流程控制添加后自动进入本链；勾选「同时执行」时链上各项同时运行，不勾选则按列表顺序依次执行。" xml:space="preserve">
+    <value>Runs when conditions are met. Programs, services, actions and flows added are appended to this chain; check 'Run concurrently' to run all items at once, or leave unchecked to run them in list order.</value>
+  </data>
+  <data name="插入执行链" xml:space="preserve">
+    <value>Attach chain</value>
+  </data>
+  <data name="拔出执行链" xml:space="preserve">
+    <value>Detach chain</value>
+  </data>
+  <data name="按「触发条件 → 插入执行链 → 拔出执行链 → 执行策略」的层级展示本规则的全部配置。点击任一行直达对应编辑页；在程序/服务/动作控制中添加的项目会自动出现在这里。" xml:space="preserve">
+    <value>Shows the full rule hierarchy: triggers, attach chain, detach chain, and execution policy. Click any row to jump to its editor; items added in app, service, or action controls appear here automatically.</value>
+  </data>
+  <data name="以下由插入执行链中程序的停止策略与服务断开动作自动生成，修改请到「插入执行链」对应程序/服务。" xml:space="preserve">
+    <value>Generated from stop policies of programs and service disconnect actions in the attach chain; edit them in the corresponding program/service in the attach chain.</value>
+  </data>
+  <data name="条件失效或规则禁用时执行。插入执行链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加拔出时执行的程序、服务、动作与流程。" xml:space="preserve">
+    <value>Condition-based stop runs when conditions stop matching or the rule is disabled. Stop behaviour from the attach chain is auto-projected here; you can also add detach-time programs, services, actions and flows below.</value>
+  </data>
+  <data name="插入执行链中还没有程序或服务项，拔出时无需继承任何行为。" xml:space="preserve">
+    <value>No programs or services in the attach chain yet; nothing to inherit on detach.</value>
+  </data>
+  <data name="NavMcp.Content" xml:space="preserve">
+    <value>MCP</value>
+  </data>
+  <data name="外部 AI 代理（MCP 客户端）通过本机 HTTP 接口管理规则" xml:space="preserve">
+    <value>External AI agents (MCP clients) manage rules through a local HTTP interface</value>
+  </data>
+  <data name="已与配置文件同步" xml:space="preserve">
+    <value>Up to date with the config file</value>
+  </data>
+  <data name="无项目" xml:space="preserve">
+    <value>No items</value>
+  </data>
+  <!-- Log phrases: keys are daemon canonical English; en-US values are identity. -->
+  <data name="Log.Txt.Device event" xml:space="preserve">
+    <value>Device event</value>
+  </data>
+  <data name="Log.Txt.Device rescan" xml:space="preserve">
+    <value>Device rescan</value>
+  </data>
+  <data name="Log.Txt.Action chain" xml:space="preserve">
+    <value>Action chain</value>
+  </data>
+  <data name="Log.Txt.Launch app" xml:space="preserve">
+    <value>Launch app</value>
+  </data>
+  <data name="Log.Txt.Close app" xml:space="preserve">
+    <value>Close app</value>
+  </data>
+  <data name="Log.Txt.Audio action" xml:space="preserve">
+    <value>Audio action</value>
+  </data>
+  <data name="Log.Txt.Audio restore" xml:space="preserve">
+    <value>Audio restore</value>
+  </data>
+  <data name="Log.Txt.Service action" xml:space="preserve">
+    <value>Service action</value>
+  </data>
+  <data name="Log.Txt.File action" xml:space="preserve">
+    <value>File action</value>
+  </data>
+  <data name="Log.Txt.Custom action" xml:space="preserve">
+    <value>Custom action</value>
+  </data>
+  <data name="Log.Txt.Rule policy" xml:space="preserve">
+    <value>Rule policy</value>
+  </data>
+  <data name="Log.Txt.Config migration" xml:space="preserve">
+    <value>Config migration</value>
+  </data>
+  <data name="Log.Txt.Config load failed" xml:space="preserve">
+    <value>Config load failed</value>
+  </data>
+  <data name="Log.Txt.Network monitor" xml:space="preserve">
+    <value>Network monitor</value>
+  </data>
+  <data name="Log.Txt.Network monitor - SSID" xml:space="preserve">
+    <value>Network monitor - SSID</value>
+  </data>
+  <data name="Log.Txt.Storage device arrival" xml:space="preserve">
+    <value>Storage device arrival</value>
+  </data>
+  <data name="Log.Txt.Volume mount wait" xml:space="preserve">
+    <value>Volume mount wait</value>
+  </data>
+  <data name="Log.Txt.Migrate startup entry" xml:space="preserve">
+    <value>Migrate startup entry</value>
+  </data>
+  <data name="Log.Txt.Matcher" xml:space="preserve">
+    <value>Matcher</value>
+  </data>
+  <data name="Log.Txt.connected" xml:space="preserve">
+    <value>connected</value>
+  </data>
+  <data name="Log.Txt.disconnected" xml:space="preserve">
+    <value>disconnected</value>
+  </data>
+  <data name="Log.Txt.v2 -> v3 done" xml:space="preserve">
+    <value>v2 -> v3 done</value>
+  </data>
+  <data name="Log.Txt.v1 -> v2 done" xml:space="preserve">
+    <value>v1 -> v2 done</value>
+  </data>
+  <data name="Log.Txt.Command cancelled (user declined)" xml:space="preserve">
+    <value>Command cancelled (user declined)</value>
+  </data>
+  <data name="Log.Txt.Command output truncated (64KB limit)" xml:space="preserve">
+    <value>Command output truncated (64KB limit)</value>
+  </data>
+  <data name="Log.Txt.Terminate application: path is empty" xml:space="preserve">
+    <value>Terminate application: path is empty</value>
+  </data>
+  <data name="Log.Txt.Timeout: physical disk arrived but no volume mount detected" xml:space="preserve">
+    <value>Timeout: physical disk arrived but no volume mount detected</value>
+  </data>
+  <data name="Log.Frag.Device connected. " xml:space="preserve">
+    <value>Device connected. </value>
+  </data>
+  <data name="Log.Frag.Device disconnected. " xml:space="preserve">
+    <value>Device disconnected. </value>
+  </data>
+  <data name="Log.Frag.Started " xml:space="preserve">
+    <value>Started </value>
+  </data>
+  <data name="Log.Frag. launch cancelled (user declined)" xml:space="preserve">
+    <value> launch cancelled (user declined)</value>
+  </data>
+  <data name="Log.Frag. launch cancelled" xml:space="preserve">
+    <value> launch cancelled</value>
+  </data>
+  <data name="Log.Frag. killed (PID " xml:space="preserve">
+    <value> killed (PID </value>
+  </data>
+  <data name="Log.Frag. kill cancelled (user declined)" xml:space="preserve">
+    <value> kill cancelled (user declined)</value>
+  </data>
+  <data name="Log.Frag. kill failed (PID " xml:space="preserve">
+    <value> kill failed (PID </value>
+  </data>
+  <data name="Log.Frag.Kill application: no running instance of " xml:space="preserve">
+    <value>Kill application: no running instance of </value>
+  </data>
+  <data name="Log.Frag. terminated (PID " xml:space="preserve">
+    <value> terminated (PID </value>
+  </data>
+  <data name="Log.Frag. terminate cancelled (user declined)" xml:space="preserve">
+    <value> terminate cancelled (user declined)</value>
+  </data>
+  <data name="Log.Frag. terminate failed (PID " xml:space="preserve">
+    <value> terminate failed (PID </value>
+  </data>
+  <data name="Log.Frag.Terminate application: no running instance of " xml:space="preserve">
+    <value>Terminate application: no running instance of </value>
+  </data>
+  <data name="Log.Frag. closed" xml:space="preserve">
+    <value> closed</value>
+  </data>
+  <data name="Log.Frag. close cancelled (user declined)" xml:space="preserve">
+    <value> close cancelled (user declined)</value>
+  </data>
+  <data name="Log.Frag. close failed" xml:space="preserve">
+    <value> close failed</value>
+  </data>
+  <data name="Log.Frag.Trigger rule " xml:space="preserve">
+    <value>Trigger rule </value>
+  </data>
+  <data name="Log.Frag.Trigger rule not found: " xml:space="preserve">
+    <value>Trigger rule not found: </value>
+  </data>
+  <data name="Log.Frag.Complete: " xml:space="preserve">
+    <value>Complete: </value>
+  </data>
+  <data name="Log.Frag. device(s)" xml:space="preserve">
+    <value> device(s)</value>
+  </data>
+  <data name="Log.Frag. cancelled (user declined)" xml:space="preserve">
+    <value> cancelled (user declined)</value>
+  </data>
+  <data name="Log.Frag. (fixed " xml:space="preserve">
+    <value> (fixed </value>
+  </data>
+  <data name="Log.Frag. (PID " xml:space="preserve">
+    <value> (PID </value>
+  </data>
+  <data name="Log.Frag. -> " xml:space="preserve">
+    <value> -> </value>
+  </data>
+  <data name="Log.Frag.Restored default audio endpoint (" xml:space="preserve">
+    <value>Restored default audio endpoint (</value>
+  </data>
+  <data name="Log.Frag.Restore default audio endpoint failed: " xml:space="preserve">
+    <value>Restore default audio endpoint failed: </value>
+  </data>
+  <data name="Log.Frag.Restored audio volume to " xml:space="preserve">
+    <value>Restored audio volume to </value>
+  </data>
+  <data name="Log.Frag.Restored audio mute=" xml:space="preserve">
+    <value>Restored audio mute=</value>
+  </data>
+  <data name="Log.Frag.render" xml:space="preserve">
+    <value>render</value>
+  </data>
+  <data name="Log.Frag.Set start type of " xml:space="preserve">
+    <value>Set start type of </value>
+  </data>
+  <data name="Log.Frag.Run command: " xml:space="preserve">
+    <value>Run command: </value>
+  </data>
+  <data name="Log.Frag.Run command cancelled (daemon shutting down): " xml:space="preserve">
+    <value>Run command cancelled (daemon shutting down): </value>
+  </data>
+  <data name="Log.Frag.Command output: " xml:space="preserve">
+    <value>Command output: </value>
+  </data>
+  <data name="Log.Frag.GetAdaptersAddresses failed: " xml:space="preserve">
+    <value>GetAdaptersAddresses failed: </value>
+  </data>
+  <data name="Log.Frag.Invalid regex downgraded to unrestricted: " xml:space="preserve">
+    <value>Invalid regex downgraded to unrestricted: </value>
+  </data>
+  <data name="Log.Frag. wait aborted (config reloaded)" xml:space="preserve">
+    <value> wait aborted (config reloaded)</value>
   </data>
 </root>

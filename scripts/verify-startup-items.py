@@ -69,7 +69,8 @@ def main():
         time.sleep(1.2)
         print("  editor_nav 1:", uia("editor_nav", 1, pid))
         time.sleep(0.6)
-        print("  invoke BtnAppImport:", uia("invoke", "BtnAppImport", pid))
+        print("  invoke BtnChainAdd:", uia("invoke", "BtnChainAdd", pid)); time.sleep(0.8)
+        print("  menuclick BtnAppImport:", uia("menuclick", "id:BtnAppImport", pid))
         time.sleep(3.0)   # PackageManager 枚举 + 解析全部 manifest
 
         names = all_names()

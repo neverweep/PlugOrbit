@@ -98,11 +98,11 @@ TTEST(reg_trigger_delay_ignores_disabled_app) {
     ApplicationConfig inactive;
     inactive.enabled = false;
     inactive.startupDelayMs = 5000;
-    r.applications = { active, inactive };
+    r.startChain.items.clear(); r.addApplication(active); r.addApplication(inactive);
     EXPECT(ComputeTriggerDelayMs(r) == 300);
 
     inactive.enabled = true;
-    r.applications[1] = inactive;
+    r.startChain.items[1].app = inactive;
     EXPECT(ComputeTriggerDelayMs(r) == 5000);
 
     r.execution.triggerDelayMs = 9000;

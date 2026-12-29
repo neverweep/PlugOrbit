@@ -213,4 +213,44 @@ std::vector<DeviceInfo> PnpMonitor::enumerate() {
     return out;
 }
 
+// v1.8.2.1 CPU 优化：轻量枚举。差分存在性判定只需要 identity.id（PNP\<instanceId>），
+// 跳过 FRIENDLYNAME/DEVICEDESC 两次注册表查询、ClassifyPnpClass 与 EnsureFriendlyName
+// （后者内部可能再读注册表补名称）。instanceId 查询（SetupDiGetDeviceInstanceIdW）
+// 是取得 id 的唯一必要调用，保留。
+std::vector<DeviceInfo> PnpMonitor::enumerateLight() {
+    static const wchar_t* classes[] = {
+        L"MEDIA", L"AudioEndpoint", L"Camera", L"Image",
+        L"Mouse", L"Keyboard",
+    };
+    std::vector<DeviceInfo> out;
+    for (auto* cls : classes) {
+        GUID classGuids[8]{};
+        DWORD guidCount = 0;
+        if (!SetupDiClassGuidsFromNameW(cls, classGuids, 8, &guidCount)) continue;
+        for (DWORD g = 0; g < guidCount; ++g) {
+            HDEVINFO set = SetupDiGetClassDevsW(&classGuids[g], nullptr, nullptr, DIGCF_PRESENT);
+            if (set == INVALID_HANDLE_VALUE) continue;
+            SP_DEVINFO_DATA devData{};
+            devData.cbSize = sizeof(devData);
+            for (DWORD i = 0; SetupDiEnumDeviceInfo(set, i, &devData); ++i) {
+                wchar_t instBuf[MAX_DEVICE_ID_LEN]{};
+                DeviceInfo info;
+                info.identity.type = DeviceType::PnP;
+                info.state = DeviceState::Connected;
+                info.lastSeen = utils::Now();
+                if (!SetupDiGetDeviceInstanceIdW(set, &devData, instBuf, MAX_DEVICE_ID_LEN, nullptr))
+                    continue;
+                info.identity.instanceId = instBuf;
+                if (info.identity.instanceId.empty()) continue;
+                if (filterCastDevices_ && IsNetworkDiscoveryDeviceId(info.identity.instanceId)) continue;
+                info.identity.id = L"PNP\\" + info.identity.instanceId;
+                info.identity.physicalId = info.identity.instanceId;
+                out.push_back(info);
+            }
+            SetupDiDestroyDeviceInfoList(set);
+        }
+    }
+    return out;
+}
+
 } // namespace hl

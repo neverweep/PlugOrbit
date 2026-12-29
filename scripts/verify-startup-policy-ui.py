@@ -74,6 +74,14 @@ switch ($act) {
     }
   }
   'has' { Write-Output $(if (FindById $arg) { 'YES' } else { 'NO' }) }
+  'focus' {
+    # 把目标 UI 窗口置前：MenuFlyout 弹出依赖窗口前台焦点；用户实例抢占前台时菜单会立刻关闭
+    try {
+      Add-Type -AssemblyName Microsoft.VisualBasic
+      [Microsoft.VisualBasic.Interaction]::AppActivate([int]$env:HL_UIA_PID) | Out-Null
+      Write-Output 'OK'
+    } catch { Write-Output ('ERR:' + $_.Exception.Message) }
+  }
   'info' {
     $e = FindById $arg
     if ($null -eq $e) { Write-Output 'NOTFOUND'; exit 0 }
@@ -92,6 +100,86 @@ switch ($act) {
     $e = FindById $arg
     if ($null -eq $e) { Write-Output 'NOTFOUND'; exit 0 }
     try { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Write-Output 'OK' }
+    catch { Write-Output ('ERR:' + $_.Exception.Message) }
+  }
+  'expand' {
+    # 展开指定 Expander（ExpandCollapsePattern）：折叠容器内的控件（如 CmbDeviceStartupPolicy）
+    # 在 UIA 里 IsOffscreen=True，info/set 前必须先展开
+    $e = FindById $arg
+    if ($null -eq $e) { Write-Output 'NOTFOUND'; exit 0 }
+    try {
+      $ecp = $e.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+      if ($ecp.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Expanded) {
+        $ecp.Expand()
+      }
+      Write-Output 'OK'
+    } catch { Write-Output ('ERR:' + $_.Exception.Message) }
+  }
+  'menuhas' {
+    # arg = "id:<AutomationId>" 或 "name:<base64>"; 不点击，只判断菜单项是否存在（YES/NO）
+    $menuCond = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::MenuItem)),
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$env:HL_UIA_PID)))
+    $mi = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $menuCond)
+    $isId = $arg.StartsWith('id:')
+    $want = if ($isId) { $arg.Substring(3) } else { $arg.Substring(5) }
+    $found = $false
+    for ($i = 0; $i -lt $mi.Count; $i++) {
+      if ($isId) {
+        if ($mi.Item($i).Current.AutomationId -eq $want) { $found = $true; break }
+      } else {
+        if ((B64 $mi.Item($i).Current.Name) -eq $want) { $found = $true; break }
+      }
+    }
+    Write-Output $(if ($found) { 'YES' } else { 'NO' })
+  }
+  'menuclick' {
+    # arg = "id:<AutomationId>" 或 "name:<base64文本>"；跨整个桌面（含 popup 菜单窗口）找本进程的菜单项并 Invoke。
+    # WinUI 的 MenuFlyout 是独立 popup 窗口，不在主窗口 UIA 子树里，FindById 找不到，必须从 $root 搜。
+    $menuCond = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::MenuItem)),
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$env:HL_UIA_PID)))
+    $mi = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $menuCond)
+    $isId = $arg.StartsWith('id:')
+    $want = if ($isId) { $arg.Substring(3) } else { $arg.Substring(5) }
+    $hit = $null
+    for ($i = 0; $i -lt $mi.Count; $i++) {
+      if ($isId) {
+        if ($mi.Item($i).Current.AutomationId -eq $want) { $hit = $mi.Item($i); break }
+      } else {
+        if ((B64 $mi.Item($i).Current.Name) -eq $want) { $hit = $mi.Item($i); break }
+      }
+    }
+    if ($null -eq $hit) {
+      $names = ($mi | ForEach-Object { $_.Current.AutomationId + ':' + (B64 $_.Current.Name) }) -join ','
+      Write-Output ('NOITEM:' + $mi.Count + '|' + $names); exit 0
+    }
+    try {
+      $hit.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Write-Output 'OK'
+    } catch {
+      try {
+        $hit.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Write-Output 'OK'
+      } catch { Write-Output ('ERR:' + $_.Exception.Message) }
+    }
+  }
+  'textbtn' {
+    # arg = base64(按钮文本)：在整窗范围内按 Name 查找 Button 并点击（行内按钮无 AutomationId 时用）
+    $want = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($arg))
+    $c = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $want)
+    $btns = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $c)
+    $hit = $null
+    for ($i = 0; $i -lt $btns.Count; $i++) {
+      if ($btns.Item($i).Current.ControlType -eq [System.Windows.Automation.ControlType]::Button) { $hit = $btns.Item($i); break }
+    }
+    if ($null -eq $hit) { Write-Output ('NOBTN:' + $btns.Count); exit 0 }
+    try { $hit.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Write-Output 'OK' }
     catch { Write-Output ('ERR:' + $_.Exception.Message) }
   }
   'toggle' {

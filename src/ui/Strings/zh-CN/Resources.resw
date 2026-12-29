@@ -587,10 +587,10 @@
     <value>开机时若本条件里的设备/设备组已经插着（没有插入事件），如何处理：开机补触发一次=直接用当前状态判断，满足即执行；仅快照=开机只记录状态，不触发，等后续插拔；模拟刚插入=把已插着的设备当作刚插入，走防抖/复测/去重完整链路。仅对本规则生效，随条件保存</value>
   </data>
   <data name="Tip.Editor.DiscAction" xml:space="preserve">
-    <value>设备断开时对该程序的处理：关闭程序 / 保持运行 / 不执行动作 / 自定义动作</value>
+    <value>设备拔出时对该程序的处理：关闭程序 / 保持运行 / 不执行动作 / 自定义动作</value>
   </data>
   <data name="Tip.Editor.DiscCustomApp" xml:space="preserve">
-    <value>仅当断开时动作为「自定义动作」时使用：设备断开后启动的这个程序</value>
+    <value>仅当拔出时动作为「自定义动作」时使用：设备拔出后启动的这个程序</value>
   </data>
   <data name="Tip.Editor.DiscForce" xml:space="preserve">
     <value>宽限期结束后强制结束进程；不勾选则发送关闭消息等待自行退出（仅「关闭程序」动作时可设置）</value>
@@ -828,6 +828,18 @@
   </data>
   <data name="Tip.Settings.LogRetention" xml:space="preserve">
     <value>自动清理超过该天数的旧日志</value>
+  </data>
+  <data name="Tip.Settings.McpEnable" xml:space="preserve">
+    <value>开放本机 MCP 接口，外部 AI 代理可创建/编辑/管理全部规则；保存后生效</value>
+  </data>
+  <data name="Tip.Settings.McpPort" xml:space="preserve">
+    <value>MCP 服务监听端口（仅 127.0.0.1），默认 9377</value>
+  </data>
+  <data name="Tip.Settings.McpToken" xml:space="preserve">
+    <value>Bearer Token 鉴权；留空表示不鉴权（仅本机回环保护）</value>
+  </data>
+  <data name="Tip.Settings.McpTest" xml:space="preserve">
+    <value>按当前输入的端口与 Token 实测 MCP 接口连通性</value>
   </data>
   <data name="Tip.Settings.MinTrayClose" xml:space="preserve">
     <value>点窗口关闭按钮时仅隐藏窗口，后台监控继续运行</value>
@@ -2017,11 +2029,11 @@
   <data name="断开指定 SSID（当前未连接）" xml:space="preserve">
     <value>断开指定 SSID（当前未连接）</value>
   </data>
-  <data name="断开时动作" xml:space="preserve">
-    <value>断开时动作</value>
+  <data name="拔出时动作" xml:space="preserve">
+    <value>拔出时动作</value>
   </data>
-  <data name="断开时启动的程序（自定义动作）" xml:space="preserve">
-    <value>断开时启动的程序（自定义动作）</value>
+  <data name="拔出时启动的程序（自定义动作）" xml:space="preserve">
+    <value>拔出时启动的程序（自定义动作）</value>
   </data>
   <data name="新实例" xml:space="preserve">
     <value>新实例</value>
@@ -2716,8 +2728,8 @@
   <data name="设备断开" xml:space="preserve">
     <value>设备断开</value>
   </data>
-  <data name="设备断开时 · 本程序的停止策略" xml:space="preserve">
-    <value>设备断开时 · 本程序的停止策略</value>
+  <data name="设备拔出时 · 本程序的停止策略" xml:space="preserve">
+    <value>设备拔出时 · 本程序的停止策略</value>
   </data>
   <data name="设备标识（输入即按包含过滤，可手输未连接设备）" xml:space="preserve">
     <value>设备标识（输入即按包含过滤，可手输未连接设备）</value>
@@ -3563,7 +3575,7 @@
     <value>把所选步骤下移一位（更晚执行）</value>
   </data>
   <data name="Tip.Editor.ActionKind" xml:space="preserve">
-    <value>动作步骤类型：等待 / 启动程序 / 服务控制 / 触发规则 / 执行命令</value>
+    <value>动作步骤类型：等待 / 启动程序 / 服务控制（支持等待达到状态）/ 触发规则 / 执行命令 / 修改服务启动类型 / 文件操作</value>
   </data>
   <data name="Tip.Log.Clear" xml:space="preserve">
     <value>清空全部历史日志（需确认）</value>
@@ -4003,5 +4015,703 @@
   </data>
   <data name="Tip.Editor.SourceServiceCond" xml:space="preserve">
     <value>Tip.Editor.SourceServiceCond</value>
+  </data>
+  <data name="修改服务启动类型" xml:space="preserve">
+    <value>修改服务启动类型</value>
+  </data>
+  <data name="等待服务达到目标状态" xml:space="preserve">
+    <value>等待服务达到目标状态</value>
+  </data>
+  <data name="目标状态" xml:space="preserve">
+    <value>目标状态</value>
+  </data>
+  <data name="正在运行" xml:space="preserve">
+    <value>正在运行</value>
+  </data>
+  <data name="等待超时（毫秒，0 = 不限时）" xml:space="preserve">
+    <value>等待超时（毫秒，0 = 不限时）</value>
+  </data>
+  <data name="服务启动类型" xml:space="preserve">
+    <value>服务启动类型</value>
+  </data>
+  <data name="等待达到 " xml:space="preserve">
+    <value>等待达到 </value>
+  </data>
+  <data name="，超时 " xml:space="preserve">
+    <value>，超时 </value>
+  </data>
+  <data name=" ms" xml:space="preserve">
+    <value> ms</value>
+  </data>
+  <data name="自动 / 手动 / 已禁用" xml:space="preserve">
+    <value>自动 / 手动 / 已禁用</value>
+  </data>
+  <data name="服务等待超时请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>服务等待超时请输入 0~600000 的整数毫秒。</value>
+  </data>
+  <data name="修改服务 {tName} 启动类型为 {type}" xml:space="preserve">
+    <value>修改服务 {tName} 启动类型为 {type}</value>
+  </data>
+  <data name="动作链：存在未选择服务的「修改服务启动类型」步骤，请补全或删除。" xml:space="preserve">
+    <value>动作链：存在未选择服务的「修改服务启动类型」步骤，请补全或删除。</value>
+  </data>
+  <data name="设置系统音量/静音" xml:space="preserve">
+    <value>设置系统音量/静音</value>
+  </data>
+  <data name="（等待达到 " xml:space="preserve">
+    <value>（等待达到 </value>
+  </data>
+  <data name="文件操作" xml:space="preserve">
+    <value>文件操作</value>
+  </data>
+  <data name="复制文件" xml:space="preserve">
+    <value>复制文件</value>
+  </data>
+  <data name="复制目录（递归）" xml:space="preserve">
+    <value>复制目录（递归）</value>
+  </data>
+  <data name="移动文件 / 重命名" xml:space="preserve">
+    <value>移动文件 / 重命名</value>
+  </data>
+  <data name="创建目录（含父目录）" xml:space="preserve">
+    <value>创建目录（含父目录）</value>
+  </data>
+  <data name="源路径" xml:space="preserve">
+    <value>源路径</value>
+  </data>
+  <data name="目标路径" xml:space="preserve">
+    <value>目标路径</value>
+  </data>
+  <data name="允许覆盖已存在文件" xml:space="preserve">
+    <value>允许覆盖已存在文件</value>
+  </data>
+  <data name="自动创建目标父目录" xml:space="preserve">
+    <value>自动创建目标父目录</value>
+  </data>
+  <data name="支持 %USERPROFILE% 等环境变量；默认不覆盖已有文件，不做删除。" xml:space="preserve">
+    <value>支持 %USERPROFILE% 等环境变量；默认不覆盖已有文件，不做删除。</value>
+  </data>
+  <data name=" → " xml:space="preserve">
+    <value> → </value>
+  </data>
+  <data name="（允许覆盖）" xml:space="preserve">
+    <value>（允许覆盖）</value>
+  </data>
+  <data name="文件操作：请填写源路径和目标路径。" xml:space="preserve">
+    <value>文件操作：请填写源路径和目标路径。</value>
+  </data>
+  <data name="文件操作：目标路径不能位于源路径内部。" xml:space="preserve">
+    <value>文件操作：目标路径不能位于源路径内部。</value>
+  </data>
+  <data name="动作步骤类型：等待 / 启动程序 / 服务控制（支持等待达到状态）/ 触发规则 / 执行命令 / 修改服务启动类型 / 文件操作" xml:space="preserve">
+    <value>动作步骤类型：等待 / 启动程序 / 服务控制（支持等待达到状态）/ 触发规则 / 执行命令 / 修改服务启动类型 / 文件操作</value>
+  </data>
+  <data name="动作链：存在源或目标为空的「文件操作」步骤，请补全或删除。" xml:space="preserve">
+    <value>动作链：存在源或目标为空的「文件操作」步骤，请补全或删除。</value>
+  </data>
+  <data name="动作链：存在目标为空的「创建目录」步骤，请补全或删除。" xml:space="preserve">
+    <value>动作链：存在目标为空的「创建目录」步骤，请补全或删除。</value>
+  </data>
+  <data name="Tip.Editor.StartParallel" xml:space="preserve">
+    <value>勾选后链上各项同时运行；取消则严格按列表顺序依次执行</value>
+  </data>
+  <data name="停止执行链" xml:space="preserve">
+    <value>停止执行链</value>
+  </data>
+  <data name="停止链附加项目" xml:space="preserve">
+    <value>停止链附加项目</value>
+  </data>
+  <data name="删除所选" xml:space="preserve">
+    <value>删除所选</value>
+  </data>
+  <data name="动作与流程控制" xml:space="preserve">
+    <value>动作与流程控制</value>
+  </data>
+  <data name="同阶段同时执行" xml:space="preserve">
+    <value>同阶段同时执行</value>
+  </data>
+  <data name="启动执行链" xml:space="preserve">
+    <value>启动执行链</value>
+  </data>
+  <data name="按「触发条件 → 启动执行链 → 停止执行链 → 执行策略」的层级展示本规则的全部配置。点击任一行直达对应编辑页；在程序/服务/动作控制中添加的项目会自动出现在这里。" xml:space="preserve">
+    <value>按「触发条件 → 启动执行链 → 停止执行链 → 执行策略」的层级展示本规则的全部配置。点击任一行直达对应编辑页；在程序/服务/动作控制中添加的项目会自动出现在这里。</value>
+  </data>
+  <data name="新建停止步骤" xml:space="preserve">
+    <value>新建停止步骤</value>
+  </data>
+  <data name="条件失效或规则禁用时执行。启动链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加停止时执行的命令、音频、文件与流程控制。" xml:space="preserve">
+    <value>条件失效或规则禁用时执行。启动链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加停止时执行的命令、音频、文件与流程控制。</value>
+  </data>
+  <data name="条件满足时执行。程序控制、服务控制、动作与流程控制添加后自动进入本链；同一阶段默认同时执行，不同阶段按阶段号先后执行。" xml:space="preserve">
+    <value>条件满足时执行。程序控制、服务控制、动作与流程控制添加后自动进入本链；同一阶段默认同时执行，不同阶段按阶段号先后执行。</value>
+  </data>
+  <data name="拔出时自动包含的动作" xml:space="preserve">
+    <value>拔出时自动包含的动作</value>
+  </data>
+  <data name="规则层级总览" xml:space="preserve">
+    <value>规则层级总览</value>
+  </data>
+  <data name="规则总览" xml:space="preserve">
+    <value>规则总览</value>
+  </data>
+  <data name="链执行顺序（自动投影）" xml:space="preserve">
+    <value>链执行顺序（自动投影）</value>
+  </data>
+  <data name="依次执行" xml:space="preserve">
+    <value>依次执行</value>
+  </data>
+  <data name="冷却" xml:space="preserve">
+    <value>冷却</value>
+  </data>
+  <data name="动作控制" xml:space="preserve">
+    <value>动作控制</value>
+  </data>
+  <data name="同时执行" xml:space="preserve">
+    <value>同时执行</value>
+  </data>
+  <data name="同阶段依次执行" xml:space="preserve">
+    <value>同阶段依次执行</value>
+  </data>
+  <data name="已删除拔出项。" xml:space="preserve">
+    <value>已删除拔出项。</value></data>
+  <data name="服务停止" xml:space="preserve">
+    <value>服务停止</value>
+  </data>
+  <data name="流程控制" xml:space="preserve">
+    <value>流程控制</value>
+  </data>
+  <data name="程序停止" xml:space="preserve">
+    <value>程序停止</value>
+  </data>
+  <data name="请先选中要删除的拔出项。" xml:space="preserve">
+    <value>请先选中要删除的拔出项。</value></data>
+  <data name="请先选中要编辑的停止步骤。" xml:space="preserve">
+    <value>请先选中要编辑的停止步骤。</value>
+  </data>
+  <data name="阶段" xml:space="preserve">
+    <value>阶段</value>
+  </data>
+  <data name="阶段 " xml:space="preserve">
+    <value>阶段 </value>
+  </data>
+  <data name="启动链暂无项目。点上方「程序控制」「服务控制」或「动作与流程控制」添加，添加后自动出现在这里。" xml:space="preserve">
+    <value>启动链暂无项目。点上方「程序控制」「服务控制」或「动作与流程控制」添加，添加后自动出现在这里。</value>
+  </data>
+  <data name="添加后自动进入启动执行链或停止执行链。动作控制包含命令、音频、文件与服务启动类型；流程控制包含等待与触发其它规则（带防循环保护）。同一阶段默认同时执行。" xml:space="preserve">
+    <value>添加后自动进入启动执行链或停止执行链。动作控制包含命令、音频、文件与服务启动类型；流程控制包含等待与触发其它规则（带防循环保护）。同一阶段默认同时执行。</value>
+  </data>
+  <data name="启动链中还没有程序或服务项，停止时无需继承任何行为。" xml:space="preserve">
+    <value>启动链中还没有程序或服务项，停止时无需继承任何行为。</value>
+  </data>
+  <data name="停止链暂无附加项目。点上方「新建停止步骤」添加命令、音频、文件或流程控制。" xml:space="preserve">
+    <value>停止链暂无附加项目。点上方「新建停止步骤」添加命令、音频、文件或流程控制。</value>
+  </data>
+  <data name="关闭抽屉" xml:space="preserve">
+    <value>关闭抽屉</value>
+  </data>
+  <data name="关闭（Esc）" xml:space="preserve">
+    <value>关闭（Esc）</value>
+  </data>
+  <data name="保存中…" xml:space="preserve">
+    <value>保存中…</value>
+  </data>
+  <data name="有未保存更改" xml:space="preserve">
+    <value>有未保存更改</value>
+  </data>
+  <data name="一" xml:space="preserve">
+    <value>一</value>
+  </data>
+  <data name="二" xml:space="preserve">
+    <value>二</value>
+  </data>
+  <data name="三" xml:space="preserve">
+    <value>三</value>
+  </data>
+  <data name="四" xml:space="preserve">
+    <value>四</value>
+  </data>
+  <data name="五" xml:space="preserve">
+    <value>五</value>
+  </data>
+  <data name="六" xml:space="preserve">
+    <value>六</value>
+  </data>
+  <data name="日" xml:space="preserve">
+    <value>日</value>
+  </data>
+  <data name="以下为本规则自定义的停止步骤，可新建、编辑、删除与拖动排序。" xml:space="preserve">
+    <value>以下为本规则自定义的停止步骤，可新建、编辑、删除与拖动排序。</value>
+  </data>
+  <data name="以下由启动执行链中程序的停止策略与服务断开动作自动生成，修改请到「启动执行链」对应程序/服务。" xml:space="preserve">
+    <value>以下由启动执行链中程序的停止策略与服务断开动作自动生成，修改请到「启动执行链」对应程序/服务。</value>
+  </data>
+  <data name="展开或折叠" xml:space="preserve">
+    <value>展开或折叠</value>
+  </data>
+  <data name="自动生成，不可修改" xml:space="preserve">
+    <value>自动生成，不可修改</value>
+  </data>
+  <data name="动作步骤" xml:space="preserve">
+    <value>动作步骤</value>
+  </data>
+  <data name="已关闭编辑。" xml:space="preserve">
+    <value>已关闭编辑。</value>
+  </data>
+  <data name="条件" xml:space="preserve">
+    <value>条件</value>
+  </data>
+  <data name="确定删除该条目？此操作可通过「撤销」还原。" xml:space="preserve">
+    <value>确定删除该条目？此操作可通过「撤销」还原。</value>
+  </data>
+  <data name="确定删除选中的 {rows.Count} 项？此操作可通过「撤销」还原。" xml:space="preserve">
+    <value>确定删除选中的 {rows.Count} 项？此操作可通过「撤销」还原。</value>
+  </data>
+  <data name="编辑动作步骤后点保存，列表保持可见" xml:space="preserve">
+    <value>编辑动作步骤后点保存，列表保持可见</value>
+  </data>
+  <data name="编辑服务后点保存，列表保持可见" xml:space="preserve">
+    <value>编辑服务后点保存，列表保持可见</value>
+  </data>
+  <data name="编辑条件后点保存，列表保持可见" xml:space="preserve">
+    <value>编辑条件后点保存，列表保持可见</value>
+  </data>
+  <data name="编辑程序后点保存，列表保持可见" xml:space="preserve">
+    <value>编辑程序后点保存，列表保持可见</value>
+  </data>
+  <data name="Tip.Editor.ChainAdd" xml:space="preserve">
+    <value>在链上添加项目：程序、服务、动作或流程控制</value>
+  </data>
+  <data name="Tip.Editor.ChainEdit" xml:space="preserve">
+    <value>编辑链上选中的项目（按类型打开对应表单）</value>
+  </data>
+  <data name="Tip.Editor.ChainUp" xml:space="preserve">
+    <value>把所选项目上移一位（更早执行）</value>
+  </data>
+  <data name="Tip.Editor.ChainDown" xml:space="preserve">
+    <value>把所选项目下移一位（更晚执行）</value>
+  </data>
+  <data name="一条链包含全部程序、服务、动作与流程控制。按住行尾把手拖动排序；双击行或点「编辑所选」修改。同一阶段默认同时执行。" xml:space="preserve">
+    <value>一条链包含全部程序、服务、动作与流程控制。按住行尾把手拖动排序；双击行或点「编辑所选」修改。同一阶段默认同时执行。</value>
+  </data>
+  <data name="执行链" xml:space="preserve">
+    <value>执行链</value>
+  </data>
+  <data name="动作 / 流程控制" xml:space="preserve">
+    <value>动作 / 流程控制</value>
+  </data>
+  <data name="在链上添加项目：程序、服务、动作或流程控制" xml:space="preserve">
+    <value>在链上添加项目：程序、服务、动作或流程控制</value>
+  </data>
+  <data name="请先在链上选中要移动的项目。" xml:space="preserve">
+    <value>请先在链上选中要移动的项目。</value>
+  </data>
+  <data name="请先在链上选中要编辑的项目。" xml:space="preserve">
+    <value>请先在链上选中要编辑的项目。</value>
+  </data>
+  <data name="链上还没有项目。点上方「新建」添加程序、服务、动作或流程控制。" xml:space="preserve">
+    <value>链上还没有项目。点上方「新建」添加程序、服务、动作或流程控制。</value>
+  </data>
+  <data name="将在保存后监听 http://127.0.0.1:" xml:space="preserve">
+    <value>将在保存后监听 http://127.0.0.1:</value>
+  </data>
+  <data name="（带 Token 鉴权）" xml:space="preserve">
+    <value>（带 Token 鉴权）</value>
+  </data>
+  <data name="已关闭，外部 agent 无法访问规则接口" xml:space="preserve">
+    <value>已关闭，外部 agent 无法访问规则接口</value>
+  </data>
+  <data name="请输入 1-65535 之间的端口号" xml:space="preserve">
+    <value>请输入 1-65535 之间的端口号</value>
+  </data>
+  <data name="正在连接……" xml:space="preserve">
+    <value>正在连接……</value>
+  </data>
+  <data name="连接成功：" xml:space="preserve">
+    <value>连接成功：</value>
+  </data>
+  <data name="连接失败：" xml:space="preserve">
+    <value>连接失败：</value>
+  </data>
+  <data name="MCP（AI 代理接口）" xml:space="preserve">
+    <value>MCP（AI 代理接口）</value>
+  </data>
+  <data name="开启后外部 AI 代理（MCP 客户端）可通过本机 HTTP 接口创建、编辑和管理全部规则，与界面操作走同一套校验与落盘。仅监听本机回环地址，局域网不可访问。" xml:space="preserve">
+    <value>开启后外部 AI 代理（MCP 客户端）可通过本机 HTTP 接口创建、编辑和管理全部规则，与界面操作走同一套校验与落盘。仅监听本机回环地址，局域网不可访问。</value>
+  </data>
+  <data name="启用 MCP 接口" xml:space="preserve">
+    <value>启用 MCP 接口</value>
+  </data>
+  <data name="保存设置后生效；接口地址 http://127.0.0.1:端口/" xml:space="preserve">
+    <value>保存设置后生效；接口地址 http://127.0.0.1:端口/</value>
+  </data>
+  <data name="开" xml:space="preserve">
+    <value>开</value>
+  </data>
+  <data name="关" xml:space="preserve">
+    <value>关</value>
+  </data>
+  <data name="端口" xml:space="preserve">
+    <value>端口</value>
+  </data>
+  <data name="Token（可选）" xml:space="preserve">
+    <value>Token（可选）</value>
+  </data>
+  <data name="测试连接" xml:space="preserve">
+    <value>测试连接</value>
+  </data>
+  <data name="Tip.Editor.PickApp" xml:space="preserve">
+    <value>添加一个程序启动项：选择 exe、设置参数与启动方式</value>
+  </data>
+  <data name="Tip.Editor.PickSvc" xml:space="preserve">
+    <value>添加一个服务控制项：启动/停止本机服务</value>
+  </data>
+  <data name="Tip.Editor.PickAction" xml:space="preserve">
+    <value>添加动作或流程控制：等待/命令/触发规则/音量/文件</value>
+  </data>
+  <data name="Tip.Editor.StopAdd" xml:space="preserve">
+    <value>添加拔出时执行的动作步骤：程序、服务、动作或流程控制</value>
+  </data>
+  <data name="Tip.Editor.StopEdit" xml:space="preserve">
+    <value>编辑选中的拔出项</value>
+  </data>
+  <data name="Tip.Editor.StopDelete" xml:space="preserve">
+    <value>删除选中的拔出项</value>
+  </data>
+  <data name="暂无附加项目。点上方「新建」添加停止时执行的命令、音频、文件或流程控制。" xml:space="preserve">
+    <value>暂无附加项目。点上方「新建」添加停止时执行的命令、音频、文件或流程控制。</value>
+  </data>
+  <data name="本规则自定义的停止步骤，可新建、编辑、删除与拖动排序。" xml:space="preserve">
+    <value>本规则自定义的停止步骤，可新建、编辑、删除与拖动排序。</value>
+  </data>
+  <data name="程序 = 启动一个 exe；服务 = 控制一个 Windows 服务；动作 = 等待/命令/音量/文件等步骤" xml:space="preserve">
+    <value>程序 = 启动一个 exe；服务 = 控制一个 Windows 服务；动作 = 等待/命令/音量/文件等步骤</value>
+  </data>
+  <data name="选择要添加的类型" xml:space="preserve">
+    <value>选择要添加的类型</value>
+  </data>
+  <data name="附加项目" xml:space="preserve">
+    <value>附加项目</value>
+  </data>
+  <data name="终止程序" xml:space="preserve">
+    <value>终止程序</value>
+  </data>
+  <data name="要终止的程序（来自本规则已绑定的程序）" xml:space="preserve">
+    <value>要终止的程序（来自本规则已绑定的程序）</value>
+  </data>
+  <data name="优雅关闭宽限期（毫秒，0 = 不等待）" xml:space="preserve">
+    <value>优雅关闭宽限期（毫秒，0 = 不等待）</value>
+  </data>
+  <data name="宽限期满后强制结束进程" xml:space="preserve">
+    <value>宽限期满后强制结束进程</value>
+  </data>
+  <data name="Tip.Editor.ActionKillForce" xml:space="preserve">
+    <value>先发送关闭消息（WM_CLOSE）让程序保存数据自行退出；超过宽限期且勾选本项时强制结束进程（可能丢失未保存数据）；不勾选则只发关闭消息、不强制</value>
+  </data>
+  <data name="结束该程序的全部运行实例（含非本规则启动的）；推荐先用宽限期让程序正常退出，强制结束可能丢失未保存数据。" xml:space="preserve">
+    <value>结束该程序的全部运行实例（含非本规则启动的）；推荐先用宽限期让程序正常退出，强制结束可能丢失未保存数据。</value>
+  </data>
+  <data name="请选择要终止的程序。" xml:space="preserve">
+    <value>请选择要终止的程序。</value>
+  </data>
+  <data name="优雅关闭宽限期请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>优雅关闭宽限期请输入 0~600000 的整数毫秒。</value>
+  </data>
+  <data name="终止程序 " xml:space="preserve">
+    <value>终止程序 </value>
+  </data>
+  <data name="（宽限期后强杀）" xml:space="preserve">
+    <value>（宽限期后强杀）</value>
+  </data>
+  <data name="（仅发送关闭消息）" xml:space="preserve">
+    <value>（仅发送关闭消息）</value>
+  </data>
+  <data name="Tip.Editor.AppOp" xml:space="preserve">
+    <value>本程序在链中的操作：启动程序 或 终止程序（结束该程序全部运行实例）</value>
+  </data>
+  <data name="Tip.Editor.PickFlow" xml:space="preserve">
+    <value>添加一个流程步骤：仅延时等待</value>
+  </data>
+  <data name="从启动项导入…" xml:space="preserve">
+    <value>从启动项导入…</value>
+  </data>
+  <data name="停止链程序未填写名称。" xml:space="preserve">
+    <value>停止链程序未填写名称。</value>
+  </data>
+  <data name="动作链：存在未选择程序的「终止程序」步骤，请补全或删除。" xml:space="preserve">
+    <value>动作链：存在未选择程序的「终止程序」步骤，请补全或删除。</value>
+  </data>
+  <data name="动作链：终止程序步骤的宽限期必须在 0~600000 毫秒之间（当前 {step.KillGraceMs}）。" xml:space="preserve">
+    <value>动作链：终止程序步骤的宽限期必须在 0~600000 毫秒之间（当前 {step.KillGraceMs}）。</value>
+  </data>
+  <data name="执行动作" xml:space="preserve">
+    <value>执行动作</value>
+  </data>
+  <data name="把被本规则接管/禁用的自启动项恢复为系统默认" xml:space="preserve">
+    <value>把被本规则接管/禁用的自启动项恢复为系统默认</value>
+  </data>
+  <data name="描述（可选）：这条规则做什么" xml:space="preserve">
+    <value>描述（可选）：这条规则做什么</value>
+  </data>
+  <data name="新建 ▾" xml:space="preserve">
+    <value>新建 ▾</value>
+  </data>
+  <data name="新建动作步骤" xml:space="preserve">
+    <value>新建动作步骤</value>
+  </data>
+  <data name="新建流程步骤" xml:space="preserve">
+    <value>新建流程步骤</value>
+  </data>
+  <data name="暂无附加项目。点上方「新建」添加停止时执行的程序、服务、动作或流程。" xml:space="preserve">
+    <value>暂无附加项目。点上方「新建」添加停止时执行的程序、服务、动作或流程。</value>
+  </data>
+  <data name="本规则自定义的拔出项（程序、服务、动作、流程），可新建、编辑、删除与拖动排序；双击行或点「编辑所选」修改。" xml:space="preserve">
+    <value>本规则自定义的拔出项（程序、服务、动作、流程），可新建、编辑、删除与拖动排序；双击行或点「编辑所选」修改。</value>
+  </data>
+  <data name="条件失效或规则禁用时执行。启动链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加停止时执行的程序、服务、动作与流程。" xml:space="preserve">
+    <value>条件失效或规则禁用时执行。启动链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加停止时执行的程序、服务、动作与流程。</value>
+  </data>
+  <data name="流程" xml:space="preserve">
+    <value>流程</value>
+  </data>
+  <data name="等待（延时）" xml:space="preserve">
+    <value>等待（延时）</value>
+  </data>
+  <data name="请先在拔出链上选中要移动的项目。" xml:space="preserve">
+    <value>请先在拔出链上选中要移动的项目。</value></data>
+  <data name="请先选中要编辑的拔出项。" xml:space="preserve">
+    <value>请先选中要编辑的拔出项。</value></data>
+  <data name="（旧版）" xml:space="preserve">
+    <value>（旧版）</value>
+  </data>
+  <data name="拔出硬件" xml:space="preserve">
+    <value>拔出硬件</value>
+  </data>
+  <data name="一条链包含全部程序、服务、动作与流程控制。按住行尾把手拖动排序；双击行或点「编辑所选」修改。" xml:space="preserve">
+    <value>一条链包含全部程序、服务、动作与流程控制。按住行尾把手拖动排序；双击行或点「编辑所选」修改。</value>
+  </data>
+  <data name="条件满足时执行。程序控制、服务控制、动作与流程控制添加后自动进入本链；勾选「同时执行」时链上各项同时运行，不勾选则按列表顺序依次执行。" xml:space="preserve">
+    <value>条件满足时执行。程序控制、服务控制、动作与流程控制添加后自动进入本链；勾选「同时执行」时链上各项同时运行，不勾选则按列表顺序依次执行。</value>
+  </data>
+  <data name="插入执行链" xml:space="preserve">
+    <value>插入执行链</value>
+  </data>
+  <data name="拔出执行链" xml:space="preserve">
+    <value>拔出执行链</value>
+  </data>
+  <data name="按「触发条件 → 插入执行链 → 拔出执行链 → 执行策略」的层级展示本规则的全部配置。点击任一行直达对应编辑页；在程序/服务/动作控制中添加的项目会自动出现在这里。" xml:space="preserve">
+    <value>按「触发条件 → 插入执行链 → 拔出执行链 → 执行策略」的层级展示本规则的全部配置。点击任一行直达对应编辑页；在程序/服务/动作控制中添加的项目会自动出现在这里。</value>
+  </data>
+  <data name="以下由插入执行链中程序的停止策略与服务断开动作自动生成，修改请到「插入执行链」对应程序/服务。" xml:space="preserve">
+    <value>以下由插入执行链中程序的停止策略与服务断开动作自动生成，修改请到「插入执行链」对应程序/服务。</value>
+  </data>
+  <data name="条件失效或规则禁用时执行。插入执行链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加拔出时执行的程序、服务、动作与流程。" xml:space="preserve">
+    <value>条件失效或规则禁用时执行。插入执行链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加拔出时执行的程序、服务、动作与流程。</value>
+  </data>
+  <data name="插入执行链中还没有程序或服务项，拔出时无需继承任何行为。" xml:space="preserve">
+    <value>插入执行链中还没有程序或服务项，拔出时无需继承任何行为。</value>
+  </data>
+  <data name="NavMcp.Content" xml:space="preserve">
+    <value>MCP</value>
+  </data>
+  <data name="外部 AI 代理（MCP 客户端）通过本机 HTTP 接口管理规则" xml:space="preserve">
+    <value>外部 AI 代理（MCP 客户端）通过本机 HTTP 接口管理规则</value>
+  </data>
+  <data name="已与配置文件同步" xml:space="preserve">
+    <value>已与配置文件同步</value>
+  </data>
+  <data name="无项目" xml:space="preserve">
+    <value>无项目</value>
+  </data>
+  <!-- ============ 日志短语显示层翻译（LogPhrases）============ -->
+  <!-- 键规则：Log.Txt.<daemon英文原文> 整串精确；Log.Frag.<片段> 动态文案片段替换。 -->
+  <!-- 落盘/IPC 保持英文原文，仅 UI 显示层翻译；新增语言补同键词条即可。 -->
+  <data name="Log.Txt.Device event" xml:space="preserve">
+    <value>设备事件</value>
+  </data>
+  <data name="Log.Txt.Device rescan" xml:space="preserve">
+    <value>设备重新扫描</value>
+  </data>
+  <data name="Log.Txt.Action chain" xml:space="preserve">
+    <value>动作链</value>
+  </data>
+  <data name="Log.Txt.Launch app" xml:space="preserve">
+    <value>启动程序</value>
+  </data>
+  <data name="Log.Txt.Close app" xml:space="preserve">
+    <value>关闭程序</value>
+  </data>
+  <data name="Log.Txt.Audio action" xml:space="preserve">
+    <value>音频动作</value>
+  </data>
+  <data name="Log.Txt.Audio restore" xml:space="preserve">
+    <value>音频恢复</value>
+  </data>
+  <data name="Log.Txt.Service action" xml:space="preserve">
+    <value>服务动作</value>
+  </data>
+  <data name="Log.Txt.File action" xml:space="preserve">
+    <value>文件动作</value>
+  </data>
+  <data name="Log.Txt.Custom action" xml:space="preserve">
+    <value>自定义动作</value>
+  </data>
+  <data name="Log.Txt.Rule policy" xml:space="preserve">
+    <value>规则策略</value>
+  </data>
+  <data name="Log.Txt.Config migration" xml:space="preserve">
+    <value>配置迁移</value>
+  </data>
+  <data name="Log.Txt.Config load failed" xml:space="preserve">
+    <value>配置加载失败</value>
+  </data>
+  <data name="Log.Txt.Network monitor" xml:space="preserve">
+    <value>网络监控</value>
+  </data>
+  <data name="Log.Txt.Network monitor - SSID" xml:space="preserve">
+    <value>网络监控 - SSID</value>
+  </data>
+  <data name="Log.Txt.Storage device arrival" xml:space="preserve">
+    <value>存储设备到达</value>
+  </data>
+  <data name="Log.Txt.Volume mount wait" xml:space="preserve">
+    <value>卷挂载等待</value>
+  </data>
+  <data name="Log.Txt.Migrate startup entry" xml:space="preserve">
+    <value>迁移自启动项</value>
+  </data>
+  <data name="Log.Txt.Matcher" xml:space="preserve">
+    <value>匹配器</value>
+  </data>
+  <data name="Log.Txt.connected" xml:space="preserve">
+    <value>已连接</value>
+  </data>
+  <data name="Log.Txt.disconnected" xml:space="preserve">
+    <value>已断开</value>
+  </data>
+  <data name="Log.Txt.v2 -> v3 done" xml:space="preserve">
+    <value>v2 → v3 迁移完成</value>
+  </data>
+  <data name="Log.Txt.v1 -> v2 done" xml:space="preserve">
+    <value>v1 → v2 迁移完成</value>
+  </data>
+  <data name="Log.Txt.Command cancelled (user declined)" xml:space="preserve">
+    <value>命令已取消（用户拒绝）</value>
+  </data>
+  <data name="Log.Txt.Command output truncated (64KB limit)" xml:space="preserve">
+    <value>命令输出被截断（64KB 上限）</value>
+  </data>
+  <data name="Log.Txt.Terminate application: path is empty" xml:space="preserve">
+    <value>终止程序：路径为空</value>
+  </data>
+  <data name="Log.Txt.Timeout: physical disk arrived but no volume mount detected" xml:space="preserve">
+    <value>超时：物理磁盘已到达但未检测到卷挂载</value>
+  </data>
+  <data name="Log.Frag.Device connected. " xml:space="preserve">
+    <value>设备已连接。</value>
+  </data>
+  <data name="Log.Frag.Device disconnected. " xml:space="preserve">
+    <value>设备已断开。</value>
+  </data>
+  <data name="Log.Frag.Started " xml:space="preserve">
+    <value>已启动 </value>
+  </data>
+  <data name="Log.Frag. launch cancelled (user declined)" xml:space="preserve">
+    <value> 启动已取消（用户拒绝）</value>
+  </data>
+  <data name="Log.Frag. launch cancelled" xml:space="preserve">
+    <value> 启动已取消</value>
+  </data>
+  <data name="Log.Frag. killed (PID " xml:space="preserve">
+    <value> 已结束（PID </value>
+  </data>
+  <data name="Log.Frag. kill cancelled (user declined)" xml:space="preserve">
+    <value> 结束已取消（用户拒绝）</value>
+  </data>
+  <data name="Log.Frag. kill failed (PID " xml:space="preserve">
+    <value> 结束失败（PID </value>
+  </data>
+  <data name="Log.Frag.Kill application: no running instance of " xml:space="preserve">
+    <value>结束程序：没有正在运行的实例 </value>
+  </data>
+  <data name="Log.Frag. terminated (PID " xml:space="preserve">
+    <value> 已终止（PID </value>
+  </data>
+  <data name="Log.Frag. terminate cancelled (user declined)" xml:space="preserve">
+    <value> 终止已取消（用户拒绝）</value>
+  </data>
+  <data name="Log.Frag. terminate failed (PID " xml:space="preserve">
+    <value> 终止失败（PID </value>
+  </data>
+  <data name="Log.Frag.Terminate application: no running instance of " xml:space="preserve">
+    <value>终止程序：没有正在运行的实例 </value>
+  </data>
+  <data name="Log.Frag. closed" xml:space="preserve">
+    <value> 已关闭</value>
+  </data>
+  <data name="Log.Frag. close cancelled (user declined)" xml:space="preserve">
+    <value> 关闭已取消（用户拒绝）</value>
+  </data>
+  <data name="Log.Frag. close failed" xml:space="preserve">
+    <value> 关闭失败</value>
+  </data>
+  <data name="Log.Frag.Trigger rule " xml:space="preserve">
+    <value>触发规则 </value>
+  </data>
+  <data name="Log.Frag.Trigger rule not found: " xml:space="preserve">
+    <value>触发规则未找到：</value>
+  </data>
+  <data name="Log.Frag.Complete: " xml:space="preserve">
+    <value>完成：</value>
+  </data>
+  <data name="Log.Frag. device(s)" xml:space="preserve">
+    <value> 台设备</value>
+  </data>
+  <data name="Log.Frag. cancelled (user declined)" xml:space="preserve">
+    <value> 已取消（用户拒绝）</value>
+  </data>
+  <data name="Log.Frag. (fixed " xml:space="preserve">
+    <value> （修正 </value>
+  </data>
+  <data name="Log.Frag. (PID " xml:space="preserve">
+    <value> （PID </value>
+  </data>
+  <data name="Log.Frag. -> " xml:space="preserve">
+    <value> → </value>
+  </data>
+  <data name="Log.Frag.Restored default audio endpoint (" xml:space="preserve">
+    <value>已恢复默认音频输出设备（</value>
+  </data>
+  <data name="Log.Frag.Restore default audio endpoint failed: " xml:space="preserve">
+    <value>恢复默认音频输出设备失败：</value>
+  </data>
+  <data name="Log.Frag.Restored audio volume to " xml:space="preserve">
+    <value>已恢复音频音量至 </value>
+  </data>
+  <data name="Log.Frag.Restored audio mute=" xml:space="preserve">
+    <value>已恢复音频静音=</value>
+  </data>
+  <data name="Log.Frag.render" xml:space="preserve">
+    <value>渲染</value>
+  </data>
+  <data name="Log.Frag.Set start type of " xml:space="preserve">
+    <value>设置启动类型：</value>
+  </data>
+  <data name="Log.Frag.Run command: " xml:space="preserve">
+    <value>运行命令：</value>
+  </data>
+  <data name="Log.Frag.Run command cancelled (daemon shutting down): " xml:space="preserve">
+    <value>运行命令已取消（守护进程退出中）：</value>
+  </data>
+  <data name="Log.Frag.Command output: " xml:space="preserve">
+    <value>命令输出：</value>
+  </data>
+  <data name="Log.Frag.GetAdaptersAddresses failed: " xml:space="preserve">
+    <value>GetAdaptersAddresses 失败：</value>
+  </data>
+  <data name="Log.Frag.Invalid regex downgraded to unrestricted: " xml:space="preserve">
+    <value>无效正则降级为不限制：</value>
+  </data>
+  <data name="Log.Frag. wait aborted (config reloaded)" xml:space="preserve">
+    <value> 等待中止（配置已重载）</value>
   </data>
 </root>

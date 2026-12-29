@@ -4,6 +4,7 @@
 #include <mutex>
 #include <string>
 #include <functional>
+#include <vector>
 
 namespace hl {
 
@@ -53,6 +54,34 @@ public:
     Config snapshot() const {
         std::lock_guard<std::mutex> lk(mu_);
         return config_;
+    }
+
+    // ---- 窄快照（第 6 轮 A：CPU/内存优化）----
+    // snapshot() 会深拷贝整份配置（含所有规则、条件树、字符串）。但很多调用点
+    // 其实只需要其中一个小字段（防抖毫秒数 / 设备元数据 / 单条规则名），
+    // 却为此付出整份深拷贝的代价 —— 实测这些调用点在设备事件与每秒轮询路径上，
+    // 是 daemon 空闲 CPU 的第二大来源（第一是事件源的全量进程快照）。
+    // 以下窄快照只拷贝需要的那部分。
+
+    /// <summary>只取设置项（结构体拷贝，无堆分配）。</summary>
+    Settings settingsSnapshot() const {
+        std::lock_guard<std::mutex> lk(mu_);
+        return config_.settings;
+    }
+
+    /// <summary>只取设备元数据（别名/分组），不拷贝规则。</summary>
+    std::vector<DeviceMeta> deviceMetasSnapshot() const {
+        std::lock_guard<std::mutex> lk(mu_);
+        return config_.deviceMetas;
+    }
+
+    /// <summary>按规则 Id 查显示名；查不到返回空串。不拷贝整份配置。</summary>
+    std::wstring ruleNameById(const std::wstring& ruleId) const {
+        std::lock_guard<std::mutex> lk(mu_);
+        for (const auto& r : config_.rules) {
+            if (r.id == ruleId) return r.name;
+        }
+        return {};
     }
 
     std::wstring configPath() const;

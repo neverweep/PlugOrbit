@@ -70,7 +70,8 @@ def main():
         time.sleep(1.5)
         print("  editor_nav apps(1):", sp.uia("editor_nav", 1, pid), flush=True)
         time.sleep(1.0)
-        print("  invoke BtnAppImport:", sp.uia("invoke", "BtnAppImport", pid), flush=True)
+        print("  invoke BtnChainAdd:", sp.uia("invoke", "BtnChainAdd", pid), flush=True); time.sleep(0.8)
+        print("  menuclick BtnAppImport:", sp.uia("menuclick", "id:BtnAppImport", pid), flush=True)
         time.sleep(3.0)
 
         texts = [dec(l) for l in sp.uia("windowtexts", "", pid).splitlines() if l.strip()]

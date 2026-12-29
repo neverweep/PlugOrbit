@@ -87,6 +87,9 @@ public enum ActionStepKind
     RunCommand = 4,     // 经 cmd.exe /c 执行命令行
     SetDefaultAudio = 5, // 切换默认播放/录音设备（可逆）
     SetAudioVolume = 6,  // 设置系统音量/静音（可逆）
+    SetServiceStartType = 7, // 修改服务启动类型（自动/手动/已禁用，第 6 轮 B）
+    FileOperation = 8,       // 文件操作：复制/移动/建目录（第 7 轮，不做删除）
+    KillApplication = 9,     // 终止程序：结束指定程序的全部运行实例（v1.8.1）
 }
 
 public enum InstancePolicy { Skip = 0, Activate, NewInstance, SingleInstance, Ask }
@@ -323,6 +326,7 @@ public class ApplicationConfig
     public bool SourceStartupIsHklm { get; set; }
 
     /// <summary>本程序自己的停止策略：设备断开时对这个程序做什么（v4 起程序级，不再用规则级）。</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public DisconnectPolicy Disconnect { get; set; } = new();
 }
 
@@ -360,20 +364,145 @@ public class RuleConfig
     /// <summary>Exclude 条件组（daemon 侧默认 OR 组；最终语义：Include 满足且 Exclude 不命中）。</summary>
     public ConditionGroup Exclusions { get; set; } = new();
 
-    public List<ApplicationConfig> Applications { get; set; } = new();
-
-    /// <summary>已废弃（v4 起程序级断开策略）：仅解析旧配置时用于向各程序迁移。</summary>
-    public DisconnectPolicy Disconnect { get; set; } = new();
-    public List<ServiceActionConfig> Services { get; set; } = new();
-
     /// <summary>规则级执行策略（v5 新增；旧配置缺省全 0 = 不限制）。</summary>
     public ExecutionPolicy Execution { get; set; } = new();
 
-    /// <summary>动作链（v3）：按顺序执行的步骤（等待/启动程序/服务/触发规则/命令）。</summary>
-    public List<ActionStep> ActionSteps { get; set; } = new();
+    /// <summary>启动执行链：条件满足时运行（程序 / 服务 / 动作 / 流程控制统一在此）。</summary>
+    public ChainConfig StartChain { get; set; } = new();
+
+    /// <summary>停止执行链：条件失效或规则禁用时运行。</summary>
+    public ChainConfig StopChain { get; set; } = new();
 
     /// <summary>运行时状态快照（rule.get_list 的 runtime 段填充；仅内存，不随规则保存）。</summary>
     public RuleRuntime? Runtime { get; set; }
+
+    public ChainConfig Chain(ChainPhase phase) => phase == ChainPhase.Stop ? StopChain : StartChain;
+
+    /// <summary>历史分类视图：读写直接投影到 StartChain.Items，不另存数组。</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IList<ApplicationConfig> Applications => new ChainItemList<ApplicationConfig>(StartChain,
+        ChainItemKind.Application, i => i.App, (i, v) => i.App = v,
+        v => new ChainItem { Kind = ChainItemKind.Application, App = v, Enabled = v.Enabled, AskUser = v.AskUser });
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IList<ServiceActionConfig> Services => new ChainItemList<ServiceActionConfig>(StartChain,
+        ChainItemKind.Service, i => i.Service, (i, v) => i.Service = v,
+        v => new ChainItem { Kind = ChainItemKind.Service, Service = v, Enabled = v.Enabled, AskUser = v.AskUser });
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IList<ActionStep> ActionSteps => new ChainItemList<ActionStep>(StartChain,
+        ChainItemKind.Action, i => i.Action, (i, v) => i.Action = v,
+        v => new ChainItem { Kind = ChainItemKind.Action, Action = v, Enabled = v.Enabled, AskUser = v.AskUser });
+
+    /// <summary>仅用于导入旧配置时的规则级策略中转，不随新格式序列化。</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DisconnectPolicy Disconnect { get; set; } = new();
+}
+
+/// <summary>统一执行链的分类投影：对 IList&lt;T&gt; 的读写直接落到 ChainConfig.Items。</summary>
+public class ChainItemList<T> : IList<T>
+{
+    private readonly ChainConfig _chain;
+    private readonly ChainItemKind _kind;
+    private readonly Func<ChainItem, T> _get;
+    private readonly Action<ChainItem, T> _set;
+    private readonly Func<T, ChainItem> _create;
+
+    public ChainItemList(ChainConfig chain, ChainItemKind kind,
+        Func<ChainItem, T> get, Action<ChainItem, T> set, Func<T, ChainItem> create)
+    {
+        _chain = chain; _kind = kind; _get = get; _set = set; _create = create;
+    }
+
+    private List<int> Indices() => _chain.Items
+        .Select((it, idx) => (it, idx))
+        .Where(x => x.it.Kind == _kind)
+        .Select(x => x.idx).ToList();
+
+    public int Count => _chain.Items.Count(i => i.Kind == _kind);
+    public bool IsReadOnly => false;
+    public T this[int index]
+    {
+        get => _get(_chain.Items[Indices()[index]]);
+        set => _set(_chain.Items[Indices()[index]], value);
+    }
+    public int IndexOf(T item) => Indices().FindIndex(idx => Equals(_get(_chain.Items[idx]), item));
+    public void Insert(int index, T item) => _chain.Items.Insert(Indices()[index], _create(item));
+    public void RemoveAt(int index) => _chain.Items.RemoveAt(Indices()[index]);
+    public void Add(T item) => _chain.Items.Add(_create(item));
+    public void Clear()
+    {
+        foreach (var idx in Indices().OrderByDescending(x => x)) _chain.Items.RemoveAt(idx);
+    }
+    public bool Contains(T item) => IndexOf(item) >= 0;
+    public void CopyTo(T[] array, int arrayIndex)
+    {
+        foreach (var v in this) array[arrayIndex++] = v;
+    }
+    public IEnumerator<T> GetEnumerator() => Indices().Select(idx => _get(_chain.Items[idx])).GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    public bool Remove(T item)
+    {
+        int idx = IndexOf(item);
+        if (idx < 0) return false;
+        RemoveAt(idx);
+        return true;
+    }
+}
+
+public enum ChainPhase { Start = 0, Stop = 1 }
+
+public enum ChainItemKind { Application = 0, Service = 1, Action = 2 }
+
+/// <summary>程序链项的操作（v1.8.2，与 C++ AppOperation 一一对应）：启动 / 终止。</summary>
+public enum AppOperation { Launch = 0, Terminate = 1 }
+
+/// <summary>统一执行链项：程序控制、服务控制、动作与流程控制共用一个列表。</summary>
+public class ChainItem
+{
+    public ChainItemKind Kind { get; set; } = ChainItemKind.Action;
+    public bool Enabled { get; set; } = true;
+    public int Stage { get; set; }
+    public bool AskUser { get; set; }
+    /// <summary>程序链项操作：启动（缺省）/ 终止（结束该程序全部运行实例，v1.8.2）。</summary>
+    public AppOperation AppOp { get; set; } = AppOperation.Launch;
+    public ApplicationConfig App { get; set; } = new();
+    public ServiceActionConfig Service { get; set; } = new();
+    public ActionStep Action { get; set; } = new();
+
+    public string DisplayName => Kind switch
+    {
+        ChainItemKind.Application => string.IsNullOrEmpty(App.Name) ? App.Path : App.Name,
+        ChainItemKind.Service => string.IsNullOrEmpty(Service.DisplayName) ? Service.Name : Service.DisplayName,
+        _ => Action.Kind.ToString()
+    };
+}
+
+public class ChainConfig
+{
+    /// <summary>同一 Stage 内是否同时执行（默认 true）。</summary>
+    public bool Parallel { get; set; } = true;
+    public List<ChainItem> Items { get; set; } = new();
+
+    public void AddApplication(ApplicationConfig app, int stage = 0)
+    {
+        Items.Add(new ChainItem { Kind = ChainItemKind.Application, Enabled = app.Enabled,
+            AskUser = app.AskUser, Stage = Math.Max(0, stage), App = app });
+    }
+    public void AddService(ServiceActionConfig svc, int stage = 0)
+    {
+        Items.Add(new ChainItem { Kind = ChainItemKind.Service, Enabled = svc.Enabled,
+            AskUser = svc.AskUser, Stage = Math.Max(0, stage), Service = svc });
+    }
+    public void AddAction(ActionStep step, int stage = 0)
+    {
+        Items.Add(new ChainItem { Kind = ChainItemKind.Action, Enabled = step.Enabled,
+            AskUser = step.AskUser, Stage = Math.Max(0, stage), Action = step });
+    }
+    public List<ApplicationConfig> ApplicationsOf() =>
+        Items.Where(i => i.Kind == ChainItemKind.Application).Select(i => i.App).ToList();
+    public List<ServiceActionConfig> ServicesOf() =>
+        Items.Where(i => i.Kind == ChainItemKind.Service).Select(i => i.Service).ToList();
+    public List<ActionStep> ActionsOf() =>
+        Items.Where(i => i.Kind == ChainItemKind.Action).Select(i => i.Action).ToList();
 }
 
 /// <summary>动作链步骤（v3）：有序执行的一步。</summary>
@@ -389,6 +518,12 @@ public class ActionStep
     // RunService：服务名 + 启动/停止
     public string TargetServiceName { get; set; } = "";
     public bool ServiceStart { get; set; } = true;
+    // RunService：启停指令送达后是否等待服务达到目标状态（第 6 轮 B，审计 1.6）
+    public bool ServiceWaitForState { get; set; }
+    public int ServiceTargetState { get; set; } = 4; // 1=已停止 / 4=正在运行
+    public int ServiceWaitTimeoutMs { get; set; } = 30000; // 0..600000，0=不限时
+    // SetServiceStartType：2=自动 / 3=手动 / 4=已禁用
+    public int ServiceStartType { get; set; } = 3;
     // RunCommand：命令行与工作目录
     public string CommandLine { get; set; } = "";
     public string WorkingDirectory { get; set; } = "";
@@ -405,6 +540,15 @@ public class ActionStep
     public bool AudioRender { get; set; } = true;
     public bool AudioMute { get; set; }
     public int AudioVolumePercent { get; set; } = -1;
+    // 文件操作动作（第 7 轮，审计 1.10）：0=复制文件 / 1=复制目录 / 2=移动文件 / 3=创建目录
+    public int FileOp { get; set; }
+    public string FileSource { get; set; } = "";
+    public string FileDestination { get; set; } = "";
+    public bool FileOverwrite { get; set; }
+    public bool FileCreateDirs { get; set; } = true;
+    // 终止程序动作（v1.8.1）：优雅关闭宽限毫秒（0..600000，缺省 2000）与宽限期满是否强杀
+    public int KillGraceMs { get; set; } = 2000;
+    public bool ForceKill { get; set; } = true;
     public bool AskUser { get; set; }
 }
 
@@ -617,6 +761,12 @@ public class Settings
     public bool FilterCastDevices { get; set; } = true;
     /// <summary>设备页「隐藏分类」：要隐藏的设备类型名集合（DeviceType 枚举名）。</summary>
     public List<string> HiddenDeviceTypes { get; set; } = new();
+    /// <summary>MCP 服务端（v1.7.0）：开放本机接口供外部 agent 创建/编辑/管理全部规则。</summary>
+    public bool McpEnabled { get; set; } = false;
+    /// <summary>MCP 服务端口（仅绑定 127.0.0.1）。</summary>
+    public int McpPort { get; set; } = 9377;
+    /// <summary>MCP Bearer Token；为空 = 不鉴权（仅本机回环可达）。</summary>
+    public string McpToken { get; set; } = "";
 }
 
 public class LogEntry

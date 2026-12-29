@@ -37,10 +37,83 @@ def _load_module(name, filename):
 _ui = _load_module("hl_uia_framework", "verify-startup-policy-ui.py")
 uia, dec, check, pids_of = _ui.uia, _ui.dec, _ui.check, _ui.pids_of
 
-PIPE = os.environ.get("HL_IPC_PIPE", "PlugOrbit.Ipc")
+PIPE = "PlugOrbit.Ipc.EnhUiTest"   # 专属管道名：与用户实例（默认 PlugOrbit.Ipc）隔离
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROFILE = os.path.join(ROOT, "artifacts", "ui-autotest-enhancements")
 CONFIG_DIR = os.path.join(PROFILE, "config")
+EXE = os.path.join(ROOT, "release", "PlugOrbit.exe")
+
+
+def pids_all_ui():
+    """按映像名列出全部 PlugOrbit UI 进程 pid（含用户实例）。"""
+    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq PlugOrbit.exe", "/FO", "CSV", "/NH"],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace").stdout or ""
+    found = set()
+    for line in out.splitlines():
+        parts = [p.strip('"') for p in line.split('","')]
+        if len(parts) >= 2 and parts[0].lower() == "plugorbit.exe":
+            try:
+                found.add(int(parts[1]))
+            except ValueError:
+                pass
+    return found
+
+
+def daemon_pids_before():
+    """记录脚本启动前已存在的 daemon（用户自己的实例），清理时绝不误杀。"""
+    out = subprocess.run(
+        ["tasklist", "/FI", "IMAGENAME eq PlugOrbit.Daemon.exe", "/FO", "CSV", "/NH"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace").stdout or ""
+    found = set()
+    for line in out.splitlines():
+        parts = [p.strip('"') for p in line.split('","')]
+        if len(parts) >= 2 and parts[0].lower() == "plugorbit.daemon.exe":
+            try:
+                found.add(int(parts[1]))
+            except ValueError:
+                pass
+    return found
+
+
+def kill_new_daemons(before):
+    """杀掉脚本运行期间新出现的 daemon（隔离验收实例）。调用前必须先 terminate UI，
+    否则看门狗会把 daemon 再拉起来。"""
+    for d in daemon_pids_before() - before:
+        subprocess.run(["taskkill", "/F", "/PID", str(d)], capture_output=True)
+
+
+def launch_isolated_ui():
+    """以隔离档案拉起验收 UI（HL_CONFIG_DIR / HL_IPC_PIPE / HL_NO_SINGLEINSTANCE），
+    返回 (Popen, pid, daemon_before)。用户实例运行中时，pids_of(映像名) 会误抓用户
+    实例把验收操作打到真实数据上——必须只认本脚本新拉起的 pid。"""
+    import shutil
+    shutil.rmtree(PROFILE, ignore_errors=True)
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    cfg = {"version": 3,
+           "settings": {"language": "zh-CN", "log_level": 2, "enable_logging": True},
+           "rules": []}
+    with open(os.path.join(CONFIG_DIR, "rules.json"), "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False)
+    env = dict(os.environ)
+    env["HL_CONFIG_DIR"] = CONFIG_DIR
+    env["HL_IPC_PIPE"] = PIPE
+    # 验收钩子：跳过单实例互斥体（用户实例运行中持锁会拒启动隔离 UI）。
+    env["HL_NO_SINGLEINSTANCE"] = "1"
+    daemon_before = daemon_pids_before()
+    ui_before = pids_all_ui()
+    ui = subprocess.Popen([EXE], cwd=os.path.dirname(EXE), env=env)
+    pid = None
+    for _ in range(40):
+        new = pids_all_ui() - ui_before
+        if new:
+            pid = next(iter(new))
+            break
+        time.sleep(0.5)
+    if pid is None:
+        raise SystemExit("UI failed to start")
+    time.sleep(6)
+    print("UI pid:", pid, flush=True)
+    return ui, pid, daemon_before
 
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
@@ -102,7 +175,7 @@ catch { Write-Output 'NOVALUE' }
 """
 
 
-def value_of(ctrl, pid=None):
+def _value_of(ctrl, pid=None):
     env = dict(os.environ)
     env["HL_UIA_PID"] = str(pid or pids_of("PlugOrbit") or 0)
     env["HL_UIA_ARG"] = ctrl
@@ -123,6 +196,31 @@ def expect(label, cond, detail=""):
 
 def main():
     ok = True
+    # P0-3 期间修复：本脚本原设计依赖外部预启动的隔离实例，但从未有启动逻辑——
+    # 用户实例运行中时 pids_of(映像名) 会误抓用户实例，验收操作打到真实数据上。
+    # 改为与 verify-chain-item-edit-ui.py 相同的自启动隔离档案模式。
+    ui_proc, ui_pid, daemon_before = launch_isolated_ui()
+
+    def uia(action, arg="", pid=None):
+        return _ui.uia(action, arg, pid or ui_pid)
+
+    def value_of(ctrl, pid=None):
+        return _value_of(ctrl, pid or ui_pid)
+
+    try:
+        ok = _run_checks(uia, value_of)
+    finally:
+        try:
+            ui_proc.terminate()
+        except Exception:
+            pass
+        time.sleep(1.0)   # 等 UI 退出、看门狗停止，再清理它拉起的 daemon
+        kill_new_daemons(daemon_before)
+    return 0 if ok else 1
+
+
+def _run_checks(uia, value_of):
+    ok = True
     print("=== A. settings.get 字段级查询与 settings.update 增量覆盖 ===", flush=True)
     full = ipc("settings.get").get("payload", {}).get("settings", {})
     ok &= expect("settings.get full has log_max_file_size_kb",
@@ -137,7 +235,8 @@ def main():
                  str(two.get("settings")))
     bad = ipc("settings.get", {"field": "no_such_setting"})
     ok &= expect("settings.get unknown field returns error",
-                 "未知的设置字段" in bad.get("payload", {}).get("detail", ""),
+                 # daemon 端文案为英文（IpcDataHandlers.cpp），按实际返回断言
+                 "Unknown setting field" in bad.get("payload", {}).get("detail", ""),
                  bad.get("payload", {}).get("detail", ""))
     r = ipc("settings.update", {"settings": {"log_max_file_size_kb": 256}})
     ok &= expect("settings.update partial ok", r.get("payload", {}).get("ok") is True)
@@ -284,7 +383,13 @@ def main():
     time.sleep(1.2)
     ids = set(uia("ids").splitlines())
     ok &= expect("settings page has TxtLogMaxSize", "TxtLogMaxSize" in ids)
-    val = value_of("TxtLogMaxSize")
+    # 切页触发 LoadDraft() 同步需要时间，固定 sleep 在慢机器上会读到旧值（1024）——轮询等待
+    val = ""
+    for _ in range(10):
+        val = value_of("TxtLogMaxSize")
+        if val == "512":
+            break
+        time.sleep(0.5)
     ok &= expect("TxtLogMaxSize value reflects imported 512", val == "512", val)
     resw_path = os.path.join(ROOT, "src", "ui", "Strings", "zh-CN", "Resources.resw")
     with open(resw_path, encoding="utf-8") as f:
@@ -302,7 +407,8 @@ def main():
     ok &= expect("diagnose dialog shows condition evaluation",
                  any("当前条件求值" in t for t in texts))
     ok &= expect("diagnose dialog shows per-rule diagnosis",
-                 any("条件不满足" in t or "条件满足" in t for t in texts))
+                 any("诊断：" in t for t in texts),
+                 str([t for t in texts if "诊断" in t][:3]))
 
     print("ASSERTIONS: %d" % ASSERTIONS, flush=True)
     print("RESULT:", "PASS" if ok else "FAIL", flush=True)

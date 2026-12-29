@@ -15,12 +15,11 @@ ExecutionHistory& ExecutionHistory::instance() {
 }
 
 // 按 Id 反查规则显示名；查不到（规则已删除/草稿）回退 Id 本身。
+// 第 6 轮 A：用窄快照按 Id 直查，不再为此深拷贝整份配置。
 static std::wstring RuleNameForId(const std::wstring& ruleId) {
     if (ruleId.empty()) return L"";
-    for (const auto& r : ConfigManager::instance().snapshot().rules) {
-        if (r.id == ruleId) return r.name;
-    }
-    return ruleId;
+    const std::wstring name = ConfigManager::instance().ruleNameById(ruleId);
+    return name.empty() ? ruleId : name;
 }
 
 std::wstring FormatExecutionRecord(const ExecutionRecord& r) {

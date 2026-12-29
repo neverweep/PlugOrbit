@@ -14,6 +14,74 @@ using WinRT.Interop;
 namespace PlugOrbit;
 
 /// <summary>
+/// 编辑器统一状态（重构任务书 P0-2）：Section（当前主导航页签）、Mode（当前内容视图）、
+/// ActionSource（动作表单写入哪条链）。三个枚举替代此前分散的 _currentTab(string) /
+/// _viewMode / _chainItemTypePickerOpen(bool) / _actionPhase / _pendingReturnTab 五个变量，
+/// 消除「同一事实多处表达」的双真相风险（RULE_EDITOR_REFACTOR_P0.md R2/R3）。
+/// 兼容策略：_currentTab 等 legacy 字段保留为 EditorState 的只读投影，既有读写点渐进迁移。
+/// </summary>
+public static class EditorState
+{
+    /// <summary>主导航页签（保留原五 Tag 字符串语义）。</summary>
+    public enum Section { Overview, Conditions, StartChain, StopChain, Execution }
+
+    /// <summary>内容区当前视图：列表 / 类型选择页 / 四类编辑页。</summary>
+    public enum Mode { List, ItemTypePicker, ConditionEdit, AppEdit, SvcEdit, ActionEdit }
+
+    /// <summary>动作表单来源链：Start=动作链/启动链条目，Stop=停止链自定义动作。</summary>
+    public enum ActionSource { Start, Stop }
+
+    /// <summary>当前页签（Section 的字符串投影，等值于原 _currentTab 的五个合法值）。</summary>
+    public static string CurrentTab { get; private set; } = "conditions";
+
+    /// <summary>当前内容视图。</summary>
+    public static Mode CurrentMode { get; private set; } = Mode.List;
+
+    /// <summary>动作表单写入哪条链。</summary>
+    public static ActionSource CurrentActionSource { get; private set; } = ActionSource.Start;
+
+    /// <summary>页签字符串 → Section（非法值回退 Conditions，对齐原默认 _currentTab="conditions"）。</summary>
+    public static Section ParseSection(string tag) => tag switch
+    {
+        "overview" => Section.Overview,
+        "conditions" => Section.Conditions,
+        "start" => Section.StartChain,
+        // 旧分类页签兼容映射：apps/services/actions → 启动执行链（保留原兼容逻辑）
+        "apps" or "services" or "actions" => Section.StartChain,
+        "stop" => Section.StopChain,
+        "execution" => Section.Execution,
+        _ => Section.Conditions,
+    };
+
+    /// <summary>Section → 页签字符串（旧分类 Tag 不再产出，一律解析为 start）。</summary>
+    public static string TabOf(Section s) => s switch
+    {
+        Section.Overview => "overview",
+        Section.Conditions => "conditions",
+        Section.StartChain => "start",
+        Section.StopChain => "stop",
+        _ => "execution",
+    };
+
+    /// <summary>切换页签（传入原始 Tag，内部完成兼容解析与记录）。</summary>
+    public static void SetSection(string tag)
+    {
+        var s = ParseSection(tag);
+        CurrentTab = TabOf(s);
+        SectionValue = s;
+    }
+
+    /// <summary>切换内容视图。</summary>
+    public static void SetMode(Mode m) => CurrentMode = m;
+
+    /// <summary>设置动作来源链。</summary>
+    public static void SetActionSource(ActionSource src) => CurrentActionSource = src;
+
+    /// <summary>Section 的枚举值（避免调用方再自己 Parse 一次）。</summary>
+    public static Section SectionValue { get; private set; } = Section.Conditions;
+}
+
+/// <summary>
 /// 规则编辑页（内嵌主界面，主题与布局天然继承主窗口）。功能对齐老 UI（RuleEditor.cpp）：
 /// 触发条件（AND/OR/NOT 嵌套树）/ 启动程序（多程序 + Windows 启动项导入）/ 断开策略。
 /// 通过 Frame.Navigate(typeof(RuleEditorPage), draft) 进入；保存即写回服务层并返回。
@@ -26,16 +94,40 @@ public sealed partial class RuleEditorPage : Page
     private readonly ILauncherService _service = LauncherServiceProvider.Shared;
 
     private bool _syncing;          // 抑制表单回填时的双向触发
+    private bool _initialized;      // XAML 加载完成后才允许事件处理器访问控件
     private ApplicationConfig? _selectedApp;
     private bool _appFormDirty;     // 程序详情表单是否有未保存的输入
     private int _appListIndex = -1; // 当前表单对应的列表行（用于校验失败时回退选中）
+    // v1.8.2：程序表单的链上下文——新建的程序项要写到哪条链（null = 启动链），
+    // 以及当前编辑的是哪个链项（用于写回 AppOp 与定位停止链项）。
+    private ChainItem? _appFormChainItem;
+    private bool _appFormToStopChain;
     private ServiceActionConfig? _selectedSvc;
     private bool _svcFormDirty;     // 服务动作表单是否有未保存的输入
     private int _svcListIndex = -1;
+    // v1.8.2：服务表单的链上下文（停止链新建 → 写 StopChain）
+    private ChainItem? _svcFormChainItem;
+    private bool _svcFormToStopChain;
     private ActionStep? _selectedAction;  // 动作链：当前编辑的步骤
     private int _actionListIndex = -1;
     private List<RuleConfig>? _allRulesForChain;  // 触发规则下拉：全部规则（后台加载）
-    private string _currentTab = "conditions";
+    private string _currentTab => EditorState.CurrentTab;   // P0-2：改为 EditorState 投影
+    private string _startGroup = "apps";          // 启动执行链页内当前展开的分类编辑区（残留，P2 清理）
+    private ChainPhase _actionPhase               // P0-2：改为 EditorState 投影（原：动作表单写入哪条链）
+    {
+        get => EditorState.CurrentActionSource == EditorState.ActionSource.Stop ? ChainPhase.Stop : ChainPhase.Start;
+        set => EditorState.SetActionSource(value == ChainPhase.Stop
+            ? EditorState.ActionSource.Stop : EditorState.ActionSource.Start);
+    }
+    private string? _pendingReturnTab             // P0-2：由 ActionSource 推导（stop 链进入动作表单时非 null）
+    {
+        get => EditorState.CurrentActionSource == EditorState.ActionSource.Stop ? "stop" : null;
+        set
+        {
+            if (value == "stop") EditorState.SetActionSource(EditorState.ActionSource.Stop);
+            else EditorState.SetActionSource(EditorState.ActionSource.Start);
+        }
+    }
     private DispatcherTimer? _toastTimer;
     private Storyboard? _toastAnimation;
 
@@ -45,7 +137,38 @@ public sealed partial class RuleEditorPage : Page
     private enum ViewMode { List, ConditionEdit, AppEdit, SvcEdit, ActionEdit }
     private enum ConditionEditKind { None, NewLeaf, NewGroup, EditLeaf, EditGroup }
 
-    private ViewMode _viewMode = ViewMode.List;
+    /// <summary>P0-2：视图模式改为 EditorState.Mode 投影（读写均映射到统一枚举）。</summary>
+    private ViewMode _viewMode
+    {
+        get => EditorState.CurrentMode switch
+        {
+            EditorState.Mode.ConditionEdit => ViewMode.ConditionEdit,
+            EditorState.Mode.AppEdit => ViewMode.AppEdit,
+            EditorState.Mode.SvcEdit => ViewMode.SvcEdit,
+            EditorState.Mode.ActionEdit => ViewMode.ActionEdit,
+            _ => ViewMode.List,
+        };
+        set => EditorState.SetMode(value switch
+        {
+            ViewMode.ConditionEdit => EditorState.Mode.ConditionEdit,
+            ViewMode.AppEdit => EditorState.Mode.AppEdit,
+            ViewMode.SvcEdit => EditorState.Mode.SvcEdit,
+            ViewMode.ActionEdit => EditorState.Mode.ActionEdit,
+            _ => EditorState.Mode.List,
+        });
+    }
+
+    /// <summary>P0-2：类型选择页状态并入 EditorState.Mode.ItemTypePicker（消除平行 bool 双真相）。</summary>
+    private bool _chainItemTypePickerOpen
+    {
+        get => EditorState.CurrentMode == EditorState.Mode.ItemTypePicker;
+        set
+        {
+            if (value) EditorState.SetMode(EditorState.Mode.ItemTypePicker);
+            else if (EditorState.CurrentMode == EditorState.Mode.ItemTypePicker)
+                EditorState.SetMode(EditorState.Mode.List);
+        }
+    }
     private ConditionEditKind _condEditKind = ConditionEditKind.None;
     private ConditionNode? _condEditTarget;     // 编辑已有条件/条件组时的原节点
     private ConditionGroup? _condEditGroup;     // 保存条件时要写入的目标组
@@ -78,6 +201,7 @@ public sealed partial class RuleEditorPage : Page
         LoadAppList(selectFirst: true);
         LoadSvcList(selectFirst: true);
         LoadActionList();
+        RefreshChainViews();
         // 选中「设备」页签（触发 SelectionChanged → SelectTab，同时高亮导航项）。
         EditorNav.SelectedItem = FindNavTag("conditions");
         // 测试钩子：HL_UI_TAB=apps|services|execution 让截图验收可直接定位到指定选项卡。
@@ -103,6 +227,14 @@ public sealed partial class RuleEditorPage : Page
             EnterConditionEdit(ConditionEditKind.NewLeaf);
             CmbMatchKind.SelectedIndex = 1;
         }
+        // 测试钩子（v1.8.2）：HL_UI_CHAINNEW=1 直接打开「新建 ▾」下拉菜单，
+        // 便于截图/UIA 验收菜单项（程序/服务/动作/流程/从启动项导入）（生产不设变量，行为不变）。
+        if (Environment.GetEnvironmentVariable("HL_UI_CHAINNEW") == "1")
+        {
+            SelectTab("start");
+            _chainMenuForStop = false;
+            try { ChainAddFlyout.ShowAt(BtnChainAdd); } catch { }
+        }
         // 测试钩子：HL_UI_TOAST=文案 让截图验收可直接查看底部 Toast 外观（生产不设变量，行为不变）。
         var toast = Environment.GetEnvironmentVariable("HL_UI_TOAST");
         if (!string.IsNullOrWhiteSpace(toast))
@@ -110,7 +242,66 @@ public sealed partial class RuleEditorPage : Page
             ShowToast(toast, ToastKind.Error);
             if (_toastTimer is not null) _toastTimer.Interval = TimeSpan.FromSeconds(60);
         }
+        WireEditorToolbar();
+        _initialized = true;
     }
+
+    /// <summary>接上 EditorToolbar 的事件（任务书 Phase 2）：保持原保存/撤销/重做/试运行/取消逻辑不变。</summary>
+    private void WireEditorToolbar()
+    {
+        if (EditorToolbar is null) return;
+        EditorToolbar.UndoClicked += (_, _) => DoUndo();
+        EditorToolbar.RedoClicked += (_, _) => DoRedo();
+        EditorToolbar.DryRunClicked += BtnDryRunDraft_Click;
+        EditorToolbar.CancelClicked += BtnCancel_Click;
+        EditorToolbar.SaveClicked += BtnSave_Click;
+        EditorToolbar.UndoAccelerated += (_, _) => DoUndo();
+        EditorToolbar.RedoAccelerated += (_, _) => DoRedo();
+        // P0-3：动作/服务编辑页已迁入 HlEditorFormShell，保存/取消事件接线到原处理函数（逻辑不变）。
+        ActionFormShell.SaveClicked += BtnActionSave_Click;
+        ActionFormShell.CancelClicked += BtnActionCancel_Click;
+        SvcFormShell.SaveClicked += BtnSvcSave_Click;
+        SvcFormShell.CancelClicked += BtnSvcCancel_Click;
+        AppFormShell.SaveClicked += BtnAppSave_Click;
+        AppFormShell.CancelClicked += BtnAppCancel_Click;
+        if (EditorDrawer is not null)
+        {
+            EditorDrawer.CloseRequested += (_, _) => OnDrawerCloseRequested();
+            EditorDrawer.IsTabStop = true;
+            EditorDrawer.KeyDown += Drawer_KeyDown;
+        }
+        KeyDown += Page_KeyDown;
+        UpdateUndoButtons();
+        UpdateDirtyBadge();
+    }
+
+    /// <summary>关闭右侧编辑区（点 ✕ / Esc）：丢弃未保存表单并回到列表。</summary>
+    private void OnDrawerCloseRequested()
+    {
+        if (_viewMode == ViewMode.List) return;
+        ExitEditView();
+        ShowToast(L10n.Translate("已关闭编辑。"), ToastKind.Info);
+    }
+
+    private void Drawer_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (EditorDrawer is not null && EditorDrawer.HandleEscape()) e.Handled = true;
+    }
+
+    private void Page_KeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Escape && EditorDrawer is not null && EditorDrawer.HandleEscape())
+            e.Handled = true;
+    }
+
+    /// <summary>未保存标记（任务书 Phase 2）：有可撤销的修改时显示「有未保存更改」并启用保存。</summary>
+    private void UpdateDirtyBadge()
+    {
+        if (EditorToolbar is null) return;
+        bool dirty = _undoStack.Count > 0;
+        EditorToolbar.SetDirty(dirty);
+    }
+
 
     // ================================================================ 底部 Toast
 
@@ -193,34 +384,207 @@ public sealed partial class RuleEditorPage : Page
             ExitEditView();
             ShowToast("已退出编辑并放弃未保存的更改。", ToastKind.Info);
         }
-        _currentTab = tag;
-        PanelConditions.Visibility = tag == "conditions" ? Visibility.Visible : Visibility.Collapsed;
-        PanelApps.Visibility = tag == "apps" ? Visibility.Visible : Visibility.Collapsed;
-        PanelServices.Visibility = tag == "services" ? Visibility.Visible : Visibility.Collapsed;
-        PanelExecution.Visibility = tag == "execution" ? Visibility.Visible : Visibility.Collapsed;
-        PanelActions.Visibility = tag == "actions" ? Visibility.Visible : Visibility.Collapsed;
-        if (tag == "actions")
+        // v1.8.0：类型选择页打开时切走也要复位（v1.8.2：类型选择页已取消，保留状态复位以防遗留）
+        // 旧分类页签统一映射到「启动执行链」（统一链后无独立分类面板）。
+        if (tag is "apps" or "services" or "actions") _startGroup = tag;
+        // P0-2：页签写入 EditorState.SetSection（内部完成旧 Tag 兼容解析与投影同步）。
+        EditorState.SetSection(tag);
+        var resolved = EditorState.CurrentTab;
+        PanelOverview.Visibility = resolved == "overview" ? Visibility.Visible : Visibility.Collapsed;
+        PanelConditions.Visibility = resolved == "conditions" ? Visibility.Visible : Visibility.Collapsed;
+        PanelStart.Visibility = resolved == "start" ? Visibility.Visible : Visibility.Collapsed;
+        PanelStopChain.Visibility = resolved == "stop" ? Visibility.Visible : Visibility.Collapsed;
+        PanelExecution.Visibility = resolved == "execution" ? Visibility.Visible : Visibility.Collapsed;
+        if (resolved == "start")
         {
+            // 统一链：切页总是收起编辑表单（三个分类面板仅作编辑容器，由「编辑所选」按类型展开）。
+            ExitEditView();
             EnsureRuleListForChainAsync();
             EnsureServiceCatalogAsync();
         }
-        // 停止策略已并入「程序控制」分页（PanelApps 内的卡片），不再有独立 disconnect 分页
-        // 首次进入服务分页时加载系统服务目录（后台线程，不阻塞界面）
-        if (tag == "services") EnsureServiceCatalogAsync();
+        if (resolved == "stop") EnsureServiceCatalogAsync();
+        if (resolved is "overview" or "start" or "stop") RefreshChainViews();
         // 切换选项卡时回到内容顶部，避免沿用上一个选项卡的滚动偏移
         EditorScroll?.ChangeView(null, 0, null, disableAnimation: true);
     }
 
+    /// <summary>统一链后无分类按钮，此方法保留为空实现以兼容既有调用点。</summary>
+    private void RefreshStartGroupButtons()
+    {
+    }
+
     // ================================================================ 列表视图 ↔ 编辑视图
 
-    /// <summary>进入指定分页的编辑视图：隐藏列表视图，显示编辑视图并回到顶部。</summary>
-    private void EnterView(Grid listView, Grid editView, ViewMode mode)
+    /// <summary>
+    /// 进入编辑页（v1.8.0）：隐藏列表面板，只显示对应的全宽编辑页——
+    /// 条目编辑是独立一页，不再与列表同屏并列。
+    /// P0-3：两参均改 FrameworkElement（动作编辑页已迁入 HlEditorFormShell UserControl，
+    /// 不再有独立的 Grid 编辑视图）。
+    /// </summary>
+    private void EnterView(FrameworkElement listView, FrameworkElement editView, ViewMode mode)
     {
-        listView.Visibility = Visibility.Collapsed;
+        // 1) 隐藏「当前页签的列表面板」：编辑页独占内容区（真正的换页体验）。
+        //    listView 即列表面板（PanelConditions 内的 CondListView / PanelStart / ...），
+        //    这里按 viewMode 映射到各自的列表面板收起。
+        HideListPanelFor(mode);
+        // 2) 显示编辑视图（Shell 自带 Card 框架，无需 ShowEditHost 三层包装）。
         editView.Visibility = Visibility.Visible;
+        if (editView is Grid grid)
+            ShowEditHost(grid, true);
+        else
+            ShowShellWrappers(editView);
         _viewMode = mode;
+        // 编辑页从内容区顶部开始阅读
         EditorScroll?.ChangeView(null, 0, null, disableAnimation: true);
     }
+
+    /// <summary>按编辑模式隐藏对应列表面板（列表 ↔ 编辑页互斥显示）。</summary>
+    private void HideListPanelFor(ViewMode mode)
+    {
+        switch (mode)
+        {
+        case ViewMode.AppEdit:
+        case ViewMode.SvcEdit:
+            // v1.8.2：程序/服务项也可从停止链新建/编辑 —— 两个列表面板一并收起（与 ActionEdit 一致）
+            PanelStart.Visibility = Visibility.Collapsed;
+            PanelStopChain.Visibility = Visibility.Collapsed;
+            break;
+        case ViewMode.ActionEdit:
+            // 动作编辑可能从启动链或停止链进入；两个列表面板一并收起，返回时按 _pendingReturnTab 恢复
+            PanelStart.Visibility = Visibility.Collapsed;
+            PanelStopChain.Visibility = Visibility.Collapsed;
+            break;
+        case ViewMode.ConditionEdit:
+            // 条件编辑：收起列表区，编辑页独占条件面板
+            CondListView.Visibility = Visibility.Collapsed;
+            break;
+        }
+        // 动作编辑从停止链进入时不切页签（v1.8.0）：仍停留在 stop 页签，
+        // 只把停止链面板换成动作编辑页。
+    }
+
+    /// <summary>编辑页保存/取消后恢复对应列表面板。</summary>
+    private void RestoreListPanelFor(ViewMode mode)
+    {
+        switch (mode)
+        {
+        case ViewMode.AppEdit:
+        case ViewMode.SvcEdit:
+            // v1.8.2：停止链新建/编辑程序或服务后，回到停止链面板（按当前页签判定）
+            if (_currentTab == "stop") PanelStopChain.Visibility = Visibility.Visible;
+            else if (_currentTab == "start") PanelStart.Visibility = Visibility.Visible;
+            break;
+        case ViewMode.ActionEdit:
+            if (_pendingReturnTab == "stop")
+            {
+                if (_currentTab == "stop") PanelStopChain.Visibility = Visibility.Visible;
+            }
+            else if (_currentTab == "start") PanelStart.Visibility = Visibility.Visible;
+            break;
+        case ViewMode.ConditionEdit:
+            CondListView.Visibility = Visibility.Visible;
+            break;
+        }
+    }
+
+    /// <summary>收起所有面板的右侧编辑区。</summary>
+    private void CollapseEditHosts()
+    {
+        // P0-3：程序/动作/服务三个编辑页已迁入 HlEditorFormShell（无 Border Host 包装）。
+        foreach (var host in new FrameworkElement?[] { CondEditViewHost })
+            if (host is not null) host.Visibility = Visibility.Collapsed;
+        AppFormShell.Visibility = Visibility.Collapsed;
+        ActionFormShell.Visibility = Visibility.Collapsed;
+        SvcFormShell.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>展开/收起对应编辑视图右侧的编辑区（抽屉宿主 Border）。</summary>
+    private void ShowEditHost(Grid editView, bool show)
+    {
+        // 结构：Border(x:Name=XxxEditViewHost) > Grid(x:Name=XxxEditView)；EditView 的 Parent 就是 Border。
+        DependencyObject? node = editView.Parent;
+        while (node is not null && node is not Border) node = (node as FrameworkElement)?.Parent;
+        if (node is Border host)
+        {
+            host.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            // 统一链（v1.6.0）：三个编辑表单容器默认 Collapsed，展开 Host 时同时显示其容器面板，
+            // 否则 Host 被折叠的父级吞掉、表单永远不可见。
+            if (host.Parent is FrameworkElement panel)
+            {
+                panel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                // v1.8.0：表单容器外面还有一层「编辑页包装」（PanelAppsPage/PanelServicesPage/
+                // PanelActionsPage），也必须一并显隐，否则 Host 被折叠包装层吞掉。
+                // P0-2（R1 修复）：包装层改为显式引用匹配（不再按 Name 字符串比对——重命名即静默失效）。
+                if (panel.Parent is FrameworkElement wrapper &&
+                    (ReferenceEquals(wrapper, PanelAppsPage) || ReferenceEquals(wrapper, PanelServicesPage) ||
+                     ReferenceEquals(wrapper, PanelActionsPage)))
+                    wrapper.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+    }
+
+    /// <summary>
+    /// P0-3：点亮 Shell 编辑页父链上的折叠包装层（PanelAppsPage > PanelApps > Shell）。
+    /// Shell 是 UserControl，不走 ShowEditHost 的 Border 宿主路径；其 XAML 包装层默认
+    /// Collapsed，若不逐层展开，Shell 即使 Visible 也会被折叠父级吞掉（按钮全部 NOTFOUND）。
+    /// 记录本次点亮的层，退出编辑时统一收回。
+    /// </summary>
+    private readonly List<FrameworkElement> _shellWrappersShown = new();
+
+    private void ShowShellWrappers(FrameworkElement shell)
+    {
+        _shellWrappersShown.Clear();
+        DependencyObject? node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(shell);
+        while (node is FrameworkElement fe)
+        {
+            // 只记录并点亮「因折叠而挡住 Shell」的层；已经 Visible 的层（如内容区根）停止向上。
+            if (fe.Visibility == Visibility.Collapsed)
+            {
+                fe.Visibility = Visibility.Visible;
+                _shellWrappersShown.Add(fe);
+            }
+            else if (_shellWrappersShown.Count > 0)
+            {
+                break;
+            }
+            node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(fe);
+        }
+    }
+
+    private void HideShellWrappers()
+    {
+        foreach (var fe in _shellWrappersShown) fe.Visibility = Visibility.Collapsed;
+        _shellWrappersShown.Clear();
+    }
+
+    /// <summary>编辑视图原先所在的宿主面板（抽屉关闭时把表单放回，保持 XAML 归属稳定）。</summary>
+    private readonly Dictionary<Grid, Panel> _editHosts = new();
+    private void RememberEditHost(Grid editView)
+    {
+        if (_editHosts.ContainsKey(editView)) return;
+        if (editView.Parent is Panel owner) _editHosts[editView] = owner;
+    }
+
+    /// <summary>（保留占位）右侧编辑区已改为面板内右列，不再移动编辑视图。</summary>
+    private void RestoreEditHost() { }
+
+    private string EditDrawerTitle(ViewMode mode) => mode switch
+    {
+        ViewMode.ConditionEdit => L10n.Translate("条件"),
+        ViewMode.AppEdit => L10n.Translate("程序"),
+        ViewMode.SvcEdit => L10n.Translate("服务"),
+        ViewMode.ActionEdit => L10n.Translate("动作步骤"),
+        _ => L10n.Translate("编辑"),
+    };
+
+    private string EditDrawerHint(ViewMode mode) => mode switch
+    {
+        ViewMode.ConditionEdit => L10n.Translate("编辑条件后点保存，列表保持可见"),
+        ViewMode.AppEdit => L10n.Translate("编辑程序后点保存，列表保持可见"),
+        ViewMode.SvcEdit => L10n.Translate("编辑服务后点保存，列表保持可见"),
+        ViewMode.ActionEdit => L10n.Translate("编辑动作步骤后点保存，列表保持可见"),
+        _ => "",
+    };
 
     /// <summary>返回当前分页的列表视图，并复位编辑态。</summary>
     private void ExitEditView()
@@ -231,12 +595,14 @@ public sealed partial class RuleEditorPage : Page
         _condEditInExclusion = false;
         CondListView.Visibility = Visibility.Visible;
         CondEditView.Visibility = Visibility.Collapsed;
-        AppListView.Visibility = Visibility.Visible;
-        AppEditView.Visibility = Visibility.Collapsed;
-        SvcListView.Visibility = Visibility.Visible;
-        SvcEditView.Visibility = Visibility.Collapsed;
-        ActionListView.Visibility = Visibility.Visible;
-        ActionEditView.Visibility = Visibility.Collapsed;
+        AppFormShell.Visibility = Visibility.Collapsed;    // P0-3：程序编辑页已迁入 Shell
+        SvcFormShell.Visibility = Visibility.Collapsed;   // P0-3：服务编辑页已迁入 Shell
+        ActionFormShell.Visibility = Visibility.Collapsed; // P0-3：动作编辑页已迁入 Shell
+        // 收起右侧编辑区（各面板的 EditViewHost Border）。
+        CollapseEditHosts();
+        HideShellWrappers();   // P0-3：收回 Shell 编辑页父链上被点亮的包装层
+        // v1.8.0：恢复被编辑页取代的列表面板（换页体验的另一半）。
+        RestoreListPanelFor(_viewMode);
         _viewMode = ViewMode.List;
         EditorScroll?.ChangeView(null, 0, null, disableAnimation: true);
     }
@@ -287,12 +653,9 @@ public sealed partial class RuleEditorPage : Page
         ChkExecTimeWindow.IsChecked = ex.TimeWindowEnabled;
         TxtExecTimeStart.Text = string.IsNullOrWhiteSpace(ex.TimeWindowStart) ? "09:00" : ex.TimeWindowStart;
         TxtExecTimeEnd.Text = string.IsNullOrWhiteSpace(ex.TimeWindowEnd) ? "18:00" : ex.TimeWindowEnd;
-        CmbExecDays.SelectedIndex = ex.DaysMask switch
-        {
-            0x1F => 1,   // 工作日
-            0x60 => 2,   // 周末
-            _ => 0,      // 每天
-        };
+        // 统一星期选择控件（任务书 Phase 5）：按 DaysMask 逐位回填 周一~周日
+        var execDayChecks = new[] { ChkExecDayMon, ChkExecDayTue, ChkExecDayWed, ChkExecDayThu, ChkExecDayFri, ChkExecDaySat, ChkExecDaySun };
+        for (int i = 0; i < 7; i++) execDayChecks[i].IsChecked = (ex.DaysMask & (1 << i)) != 0;
         UpdateExecEnabled();
     }
 
@@ -301,7 +664,16 @@ public sealed partial class RuleEditorPage : Page
         bool on = ChkExecTimeWindow.IsChecked == true;
         TxtExecTimeStart.IsEnabled = on;
         TxtExecTimeEnd.IsEnabled = on;
-        CmbExecDays.IsEnabled = on;
+        ChkExecDayMon.IsEnabled = on;
+        ChkExecDayTue.IsEnabled = on;
+        ChkExecDayWed.IsEnabled = on;
+        ChkExecDayThu.IsEnabled = on;
+        ChkExecDayFri.IsEnabled = on;
+        ChkExecDaySat.IsEnabled = on;
+        ChkExecDaySun.IsEnabled = on;
+        // 关闭时折叠隐藏时间窗详细设置（任务书 Phase 5）
+        if (ExecTimeWindowPanel is not null)
+            ExecTimeWindowPanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ChkExecTimeWindow_Changed(object sender, RoutedEventArgs e) => UpdateExecEnabled();
@@ -1066,8 +1438,11 @@ public sealed partial class RuleEditorPage : Page
             if (idx < 0) return;
             _selectedApp = app;
             _appListIndex = idx;
+            // 普通列表条目不属于任何链项：清掉链上下文（残留的停止链标记会把停止策略整块错误隐藏）
+            _appFormChainItem = null;
+            _appFormToStopChain = false;
             FillAppForm(_selectedApp);
-            EnterView(AppListView, AppEditView, ViewMode.AppEdit);
+            EnterView(AppFormShell, AppFormShell, ViewMode.AppEdit);
             TxtAppName.Focus(FocusState.Programmatic);
             break;
         }
@@ -1077,14 +1452,21 @@ public sealed partial class RuleEditorPage : Page
             if (idx < 0) return;
             _selectedSvc = svc;
             _svcListIndex = idx;
+            // 普通列表条目不属于任何链项：清掉链上下文（残留的停止链标记会把「设备拔出时」整列错误隐藏）
+            _svcFormChainItem = null;
+            _svcFormToStopChain = false;
             FillSvcForm(_selectedSvc);
-            EnterView(SvcListView, SvcEditView, ViewMode.SvcEdit);
+            EnterView(SvcFormShell, SvcFormShell, ViewMode.SvcEdit);
             EnsureServiceCatalogAsync();
             TxtSvcName.Focus(FocusState.Programmatic);
             break;
         }
         case ActionStep step:
             EnterActionEdit(step);
+            break;
+        case ChainItem it:
+            // v1.8.2：链行（链列表「⋯ 更多 → 编辑」）按类型打开对应编辑表单
+            OpenChainItemForEdit(it);
             break;
         }
     }
@@ -1612,16 +1994,36 @@ public sealed partial class RuleEditorPage : Page
         case "exclude":
             _draft.Exclusions.Children = ordered.Select(r => (ConditionNode)r.Model).ToList();
             break;
+        case "chain":
+            // v1.8.2：启动链列表拖动重排——按列表里 ChainItem 的新顺序重写 StartChain.Items
+            ReorderChainItems(_draft.StartChain, ordered);
+            RefreshChainViews();
+            break;
+        case "stop":
+            // v1.8.2：拔出链列表（附加项目）拖动重排
+            ReorderChainItems(_draft.StopChain, ordered);
+            RefreshChainViews();
+            break;
         case "app":
-            _draft.Applications = ordered.Select(r => (ApplicationConfig)r.Model).ToList();
+            ReplaceChainKind(_draft.StartChain, ChainItemKind.Application, ordered.Select(r => (ApplicationConfig)r.Model));
             break;
         case "svc":
-            _draft.Services = ordered.Select(r => (ServiceActionConfig)r.Model).ToList();
+            ReplaceChainKind(_draft.StartChain, ChainItemKind.Service, ordered.Select(r => (ServiceActionConfig)r.Model));
             break;
         }
         _dragRows = null;
         _preDragOrder = null;
         RefreshKind(kind);
+    }
+
+    /// <summary>链列表拖动重排（v1.8.2）：按列表中 ChainItem 行的新顺序重排链内 Items。
+    /// 列表可能含阶段标题行（Model 为 null），只按 ChainItem 行取顺序。</summary>
+    private static void ReorderChainItems(ChainConfig chain, List<EditorRow> ordered)
+    {
+        var newOrder = ordered.Where(r => r.Model is ChainItem).Select(r => (ChainItem)r.Model).ToList();
+        if (newOrder.Count != chain.Items.Count) return;   // 不一致则不重排，避免丢项
+        chain.Items.Clear();
+        chain.Items.AddRange(newOrder);
     }
 
     /// <summary>
@@ -1671,9 +2073,8 @@ public sealed partial class RuleEditorPage : Page
     {
         _ when list == ConditionTree => "condition",
         _ when list == ExclusionList => "exclude",
-        _ when list == AppList => "app",
-        _ when list == SvcList => "svc",
-        _ when list == ActionList => "action",
+        _ when list == StartChainList => "chain",
+        _ when list == StopChainList => "stop",
         _ => "",
     };
 
@@ -1681,20 +2082,25 @@ public sealed partial class RuleEditorPage : Page
     {
         "condition" => ConditionTree,
         "exclude" => ExclusionList,
-        "app" => AppList,
-        "svc" => SvcList,
-        "action" => ActionList,
-        _ => AppList,
+        "chain" => StartChainList,
+        "app" => StartChainList,
+        "svc" => StartChainList,
+        "action" => StartChainList,
+        "stop" => StopChainList,
+        _ => StartChainList,
     };
 
     private (Grid Bar, TextBlock Count) BarOf(string kind) => kind switch
     {
         "condition" => (CondSelectionBar, TxtCondSelCount),
         "exclude" => (ExclSelectionBar, TxtExclSelCount),
-        "app" => (AppSelectionBar, TxtAppSelCount),
-        "svc" => (SvcSelectionBar, TxtSvcSelCount),
-        "action" => (ActionSelectionBar, TxtActionSelCount),
-        _ => (AppSelectionBar, TxtAppSelCount),
+        "chain" => (ChainSelectionBar, TxtChainSelCount),
+        "app" => (ChainSelectionBar, TxtChainSelCount),
+        "svc" => (ChainSelectionBar, TxtChainSelCount),
+        // v1.8.2.2：拔出链批量工具条（Tag=stop）
+        "stop" => (StopSelectionBar, TxtStopSelCount),
+        "action" => (ChainSelectionBar, TxtChainSelCount),
+        _ => (ChainSelectionBar, TxtChainSelCount),
     };
 
     private void RefreshKind(string kind)
@@ -1703,9 +2109,13 @@ public sealed partial class RuleEditorPage : Page
         {
         case "condition": LoadConditionRows(); break;
         case "exclude": LoadExclusions(); break;
-        case "app": LoadAppList(selectFirst: false); break;
-        case "svc": LoadSvcList(selectFirst: false); break;
-        case "action": LoadActionList(); break;
+        case "chain":
+        case "app":
+        case "svc":
+        case "action":
+            LoadAppList(selectFirst: false); break;
+        // v1.8.2.2：拔出链批量操作后刷新链视图（行对象重建，保持勾选态清零）
+        case "stop": RefreshChainViews(); break;
         }
     }
 
@@ -1730,7 +2140,8 @@ public sealed partial class RuleEditorPage : Page
 
     private void UpdateSelectionBars()
     {
-        foreach (var kind in new[] { "condition", "exclude", "app", "svc", "action" })
+        // v1.8.2.2：纳入拔出链（stop）——工具条随行内复选框勾选出现/消失
+        foreach (var kind in new[] { "condition", "exclude", "app", "svc", "action", "stop" })
         {
             var (bar, count) = BarOf(kind);
             if (bar is null || count is null) continue;
@@ -1778,6 +2189,13 @@ public sealed partial class RuleEditorPage : Page
             flyout.Items.Add(addChild);
         }
         flyout.Items.Add(MakeRowMenuItem("编辑", "edit", "Tip.Editor.RowEdit", "编辑这一条", RowMenu_Edit_Click));
+        // v1.8.2：从启动项导入的程序项 → 「恢复自启动」并入行「更多」菜单（原工具栏按钮已移除）
+        if (row.Model is ChainItem ci && ci.Kind == ChainItemKind.Application &&
+            !string.IsNullOrEmpty(ci.App.SourceStartupName))
+        {
+            flyout.Items.Add(MakeRowMenuItem("恢复自启动", "restorestartup", "Tip.Editor.RestoreStartup",
+                "把被本规则接管/禁用的自启动项恢复为系统默认", RowMenu_RestoreStartup_Click));
+        }
         flyout.Items.Add(MakeRowMenuItem("删除", "delete", "Tip.Editor.RowDelete", "删除这一条", RowMenu_Delete_Click));
         if (row.Enabled)
             flyout.Items.Add(MakeRowMenuItem("禁用", "disable", "Tip.Editor.RowDisable",
@@ -1978,9 +2396,19 @@ public sealed partial class RuleEditorPage : Page
         return _menuRow;
     }
 
-    private void RowMenu_Delete_Click(object sender, RoutedEventArgs e)
+    private async void RowMenu_Delete_Click(object sender, RoutedEventArgs e)
     {
         if (RowFromMenuSender(sender) is not { } row) return;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = L10n.Translate("确认删除"),
+            Content = L10n.Translate("确定删除该条目？此操作可通过「撤销」还原。"),
+            PrimaryButtonText = L10n.Translate("删除"),
+            CloseButtonText = L10n.Translate("取消"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await Helpers.DialogHost.ShowAsync(dialog) != ContentDialogResult.Primary) return;
         DeleteRows(row.Kind, [row]);
         ShowToast("已删除该条目。", ToastKind.Info);
     }
@@ -1997,6 +2425,105 @@ public sealed partial class RuleEditorPage : Page
         SetRowsEnabled(row.Kind, [row], true);
     }
 
+    /// <summary>任务书 Phase 3：列表行双击直接进入编辑（与「编辑所选」一致）。</summary>
+    private void EditorRow_DoubleTapped(object sender, Microsoft.UI.Xaml.Input.DoubleTappedRoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement fe || fe.Tag is not EditorRow row) return;
+        e.Handled = true;
+        switch (row.Kind)
+        {
+        case "chain":
+            // 统一链行：按 ChainItem 类型展开对应编辑表单
+            if (row.Model is ChainItem it) OpenChainItemForEdit(it);
+            break;
+        case "app": OpenAppForEdit(row.Model as ApplicationConfig); break;
+        case "svc": OpenSvcForEdit(row.Model as ServiceActionConfig); break;
+        case "action": OpenActionForEdit(row.Model as ActionStep); break;
+        case "condition":
+        case "exclude":
+            if (row.Model is ConditionNode n) OpenConditionForEdit(row, n);
+            break;
+        }
+    }
+
+    /// <summary>统一链行双击/「编辑所选」入口：按类型打开程序 / 服务 / 动作表单。</summary>
+    private void OpenChainItemForEdit(ChainItem it)
+    {
+        // v1.8.2：记录正在编辑的链项（程序表单的 AppOp 写回 / 停止链定位都用它）
+        _appFormChainItem = it;
+        switch (it.Kind)
+        {
+        case ChainItemKind.Application:
+            _selectedApp = it.App;
+            _appListIndex = -1;
+            _appFormToStopChain = _draft.StopChain.Items.Contains(it);
+            FillAppForm(it.App);
+            EnterView(AppFormShell, AppFormShell, ViewMode.AppEdit);
+            TxtAppName.Focus(FocusState.Programmatic);
+            break;
+        case ChainItemKind.Service:
+            _selectedSvc = it.Service;
+            _svcListIndex = -1;
+            _svcFormChainItem = it;
+            _svcFormToStopChain = _draft.StopChain.Items.Contains(it);
+            FillSvcForm(it.Service);
+            EnsureServiceCatalogAsync();
+            EnterView(SvcFormShell, SvcFormShell, ViewMode.SvcEdit);
+            TxtSvcName.Focus(FocusState.Programmatic);
+            break;
+        default:
+            _selectedAction = it.Action;
+            EnterActionEdit(it.Action);
+            break;
+        }
+    }
+
+    private void OpenAppForEdit(ApplicationConfig? app)
+    {
+        if (app is null) return;
+        int idx = _draft.Applications.IndexOf(app);
+        if (idx < 0) return;
+        _selectedApp = app;
+        _appListIndex = idx;
+        // 普通列表条目不属于任何链项：清掉链上下文（残留的停止链标记会把停止策略整块错误隐藏）
+        _appFormChainItem = null;
+        _appFormToStopChain = false;
+        FillAppForm(app);
+        EnterView(AppFormShell, AppFormShell, ViewMode.AppEdit);
+        TxtAppName.Focus(FocusState.Programmatic);
+    }
+
+    private void OpenSvcForEdit(ServiceActionConfig? svc)
+    {
+        if (svc is null) return;
+        int idx = _draft.Services.IndexOf(svc);
+        if (idx < 0) return;
+        _selectedSvc = svc;
+        _svcListIndex = idx;
+        // 普通列表条目不属于任何链项：清掉链上下文（残留的停止链标记会把「设备拔出时」整列错误隐藏）
+        _svcFormChainItem = null;
+        _svcFormToStopChain = false;
+        FillSvcForm(svc);
+        EnterView(SvcFormShell, SvcFormShell, ViewMode.SvcEdit);
+        TxtSvcName.Focus(FocusState.Programmatic);
+    }
+
+    private void OpenActionForEdit(ActionStep? step)
+    {
+        if (step is null) return;
+        _selectedAction = step;
+        EnterActionEdit(step);
+    }
+
+    private void OpenConditionForEdit(EditorRow row, ConditionNode node)
+    {
+        var kind = node.IsGroup ? ConditionEditKind.EditGroup : ConditionEditKind.EditLeaf;
+        EnterConditionEdit(kind, target: node, inExclusion: row.Kind == "exclude",
+                           editGroup: row.ParentGroup);
+        EnterView(CondListView, CondEditView, ViewMode.ConditionEdit);
+        TxtCondFormTitle.Focus(FocusState.Programmatic);
+    }
+
     private static void SetEnabled(EditorRow row, bool enabled)
     {
         switch (row.Model)
@@ -2005,6 +2532,13 @@ public sealed partial class RuleEditorPage : Page
         case ApplicationConfig a: a.Enabled = enabled; break;
         case ServiceActionConfig s: s.Enabled = enabled; break;
         case ActionStep st: st.Enabled = enabled; break;
+        // 统一链项：启停直接作用在链项本身（保留底层对象的 Enabled 供投影展示）
+        case ChainItem it:
+            it.Enabled = enabled;
+            if (it.Kind == ChainItemKind.Application) it.App.Enabled = enabled;
+            else if (it.Kind == ChainItemKind.Service) it.Service.Enabled = enabled;
+            else it.Action.Enabled = enabled;
+            break;
         }
     }
 
@@ -2017,6 +2551,11 @@ public sealed partial class RuleEditorPage : Page
         foreach (var r in list) SetEnabled(r, enabled);
         if (kind == "app") RefreshDiscCustomApp();
         RefreshKind(kind);
+        RefreshChainViews();
+        // v1.8.2.2 修复：批量启停后勾选态已清空，必须刷新批量工具条可见性。
+        // 此前只依赖 RefreshKind 内部分支调用（chain→LoadAppList 有、stop→RefreshChainViews 无），
+        // 导致停止链批量操作后工具条残留显示（勾选数 0 却仍在）。
+        UpdateSelectionBars();
         ShowToast($"已{(enabled ? "启用" : "禁用")} {list.Count} 项。", ToastKind.Info);
     }
 
@@ -2043,29 +2582,55 @@ public sealed partial class RuleEditorPage : Page
             case ("exclude", ConditionNode n):
                 _draft.Exclusions.Children.Remove(n);
                 break;
+            // 统一链（含历史 app/svc/action tag，均落在 StartChainList）：
+            // 直接按 ChainItem 删除，不再区分类型。
+            case ("chain", ChainItem it):
+                _draft.StartChain.Items.Remove(it);
+                break;
+            case ("stop", ChainItem it):
+                _draft.StopChain.Items.Remove(it);
+                break;
             case ("app", ApplicationConfig a):
-                _draft.Applications.Remove(a);
+                RemoveChainItemOf(_draft.StartChain, ChainItemKind.Application, a);
                 break;
             case ("svc", ServiceActionConfig s):
-                _draft.Services.Remove(s);
+                RemoveChainItemOf(_draft.StartChain, ChainItemKind.Service, s);
                 break;
             case ("action", ActionStep st):
-                _draft.ActionSteps.Remove(st);
+                RemoveChainItemOf(_draft.StartChain, ChainItemKind.Action, st);
                 break;
             }
         }
         // 只在删掉的是「当前正在编辑的条目」或表单本来就是空的时候清空表单；
         // 否则删除另一条不应抹掉用户正在填写的新程序/服务草稿。
-        if (kind == "app")
+        if (kind is "app" or "chain")
         {
-            if (_selectedApp is null || list.Any(r => ReferenceEquals(r.Model, _selectedApp)) || IsAppFormEmpty())
+            if (_selectedApp is null || list.Any(r => ReferenceEquals(r.Model, _selectedApp))
+                || list.Any(r => r.Model is ChainItem ci && ci.Kind == ChainItemKind.Application && ReferenceEquals(ci.App, _selectedApp))
+                || IsAppFormEmpty())
                 ClearAppForm();
             RefreshDiscCustomApp();
         }
-        if (kind == "svc" &&
-            (_selectedSvc is null || list.Any(r => ReferenceEquals(r.Model, _selectedSvc)) || IsSvcFormEmpty()))
+        if (kind is "svc" or "chain" &&
+            (_selectedSvc is null || list.Any(r => ReferenceEquals(r.Model, _selectedSvc))
+                || list.Any(r => r.Model is ChainItem ci && ci.Kind == ChainItemKind.Service && ReferenceEquals(ci.Service, _selectedSvc))
+                || IsSvcFormEmpty()))
             ClearSvcForm();
         RefreshKind(kind);
+        RefreshChainViews();
+        // v1.8.2.2 修复：与 SetRowsEnabled 同理——批量删除后勾选态已清，
+        // stop 等不经过 LoadAppList 的 kind 需显式刷新批量工具条可见性。
+        UpdateSelectionBars();
+    }
+
+    /// <summary>按底层对象从链中移除对应 ChainItem（历史 app/svc/action kind 的删除路径）。</summary>
+    private static void RemoveChainItemOf<T>(ChainConfig chain, ChainItemKind kind, T obj)
+    {
+        var toRemove = chain.Items.FirstOrDefault(i => i.Kind == kind &&
+            (kind == ChainItemKind.Application && ReferenceEquals(i.App, obj)
+             || kind == ChainItemKind.Service && ReferenceEquals(i.Service, obj)
+             || kind == ChainItemKind.Action && ReferenceEquals(i.Action, obj)));
+        if (toRemove is not null) chain.Items.Remove(toRemove);
     }
 
     /// <summary>工具条 Tag 历史上有 "cond" 与 "condition" 两种写法，统一归一化，
@@ -2099,11 +2664,22 @@ public sealed partial class RuleEditorPage : Page
     private List<EditorRow> AllRows(string kind) =>
         (ListOf(kind).ItemsSource as IEnumerable<EditorRow> ?? Enumerable.Empty<EditorRow>()).ToList();
 
-    private void BtnBatchDelete_Click(object sender, RoutedEventArgs e)
+    private async void BtnBatchDelete_Click(object sender, RoutedEventArgs e)
     {
         string kind = NormalizeKind((sender as FrameworkElement)?.Tag?.ToString() ?? "");
         var rows = SelectedRows(kind);
         if (rows.Count == 0) return;
+        // 任务书 Phase 3/5：删除前确认
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = L10n.Translate("确认删除"),
+            Content = L10n.Translate($"确定删除选中的 {rows.Count} 项？此操作可通过「撤销」还原。"),
+            PrimaryButtonText = L10n.Translate("删除"),
+            CloseButtonText = L10n.Translate("取消"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await Helpers.DialogHost.ShowAsync(dialog) != ContentDialogResult.Primary) return;
         DeleteRows(kind, rows);
         ShowToast($"已删除 {rows.Count} 项。", ToastKind.Info);
     }
@@ -2162,7 +2738,7 @@ public sealed partial class RuleEditorPage : Page
         CmbAppPolicy.ItemsSource = EnumText.InstanceValues.Select(EnumText.Instance).ToList();
         // 停止策略（v4 起归属到每个程序，属于程序表单的一部分）
         CmbDiscAction.ItemsSource = EnumText.DisconnectValues.Select(EnumText.Disconnect).ToList();
-        // 「断开时启动的程序」下拉按 Id 绑定（按名称匹配会撞重名程序）
+        // 「拔出时启动的程序」下拉按 Id 绑定（按名称匹配会撞重名程序）
         CmbDiscCustomApp.DisplayMemberPath = "Name";
         CmbDiscCustomApp.SelectedValuePath = "Id";
         RefreshDiscCustomApp();
@@ -2197,21 +2773,41 @@ public sealed partial class RuleEditorPage : Page
             ? "（未设置路径）"
             : string.IsNullOrWhiteSpace(a.Name) ? a.Path : a.Name;
 
+    // ================================================================ 统一执行链（v1.6.0）
+    // 启动执行链只有一条链列表：程序 / 服务 / 动作 / 流程控制全部作为 ChainItem 出现在
+    // StartChainList 中。三个编辑表单（App/Svc/ActionEditView）仅作为编辑容器按类型展开。
+
+    /// <summary>链项显示文本：程序=名称/路径，服务=显示名（服务名），动作/流程=类型+摘要。</summary>
+    private string ChainItemText(ChainItem it) => it.Kind switch
+    {
+        ChainItemKind.Application => AppLabel(it.App),
+        ChainItemKind.Service => SvcLabel(it.Service),
+        _ => ActionLabel(it.Action),
+    };
+
+    /// <summary>链项描述：按类型给出二级说明（路径 / 动作摘要 / 服务动作）。</summary>
+    private string ChainItemDesc(ChainItem it) => it.Kind switch
+    {
+        ChainItemKind.Application => it.App.Path,
+        ChainItemKind.Service => L10n.Translate(ServiceKindLabel(
+            it.Service.DisconnectAction != ServiceActionKind.None
+                ? it.Service.DisconnectAction : it.Service.ConnectAction)),
+        _ => RuleDisplay.ActionStepText(it.Action, _draft),
+    };
+
+    /// <summary>把启动链重建为可交互的统一链列表。</summary>
     private void LoadAppList(bool selectFirst)
     {
+        // 统一链：列表即 StartChainList（程序/服务/动作/流程同列），分类列表已合并
+        // v1.8.2：UI 不再显示阶段头行（无阶段编辑入口，所有项同在 Stage 0）；链项行统一带拖动把手
+        var rows = ChainOverviewRows(_draft.StartChain, "chain", showStageHeaders: false, draggable: true)
+            .Where(r => r.Model is ChainItem).ToList();
         _syncing = true;
-        AppList.ItemsSource = _draft.Applications.Select(a => new EditorRow
-        {
-            Kind = "app",
-            Model = a,
-            Text = AppLabel(a),
-            Enabled = a.Enabled,
-        }).ToList();
+        StartChainList.ItemsSource = rows;
         _syncing = false;
-        // 空态引导：无程序时显示提示，与触发条件页一致；选择由行内复选框承载，
-        // SelectionMode=None 下 SelectedIndex 恒为 -1，不再做首行回填
-        TxtNoApp.Visibility = _draft.Applications.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (_draft.Applications.Count == 0)
+        TxtNoStartChain.Visibility = _draft.StartChain.Items.Count == 0
+            ? Visibility.Visible : Visibility.Collapsed;
+        if (_draft.StartChain.Items.Count == 0)
         {
             ClearAppForm();
         }
@@ -2228,16 +2824,15 @@ public sealed partial class RuleEditorPage : Page
     private void UpdateAppFormHeader()
     {
         bool creating = _selectedApp is null;
-        TxtAppFormTitle.Text = L10n.Translate(creating ? "新建程序" : "编辑程序");
-        BtnAppSave.Content = L10n.Translate("保存");
-        TxtAppFormHint.Text = L10n.Translate(
+        AppFormShell.FormTitle = L10n.Translate(creating ? "新建程序" : "编辑程序");
+        // P0-3：提示文案与警示色统一走 Shell（与 UpdateSvcFormHeader 同一模式）。
+        AppFormShell.FormHint = L10n.Translate(
             _appFormDirty
             ? "有未保存的更改，点右上角保存"
             : creating ? "填写名称与程序路径后点右上角保存"
             : "修改后点右上角保存，或点「取消编辑」放弃本次改动")
 ;
-        TxtAppFormHint.Foreground = Helpers.HlBrush.Get(
-            _appFormDirty ? "HlWarningBrush" : "HlSecondaryTextBrush", this);
+        AppFormShell.FormDirty = _appFormDirty;
     }
 
     private void FillAppForm(ApplicationConfig a)
@@ -2260,6 +2855,8 @@ public sealed partial class RuleEditorPage : Page
         CmbDiscCustomApp.SelectedValue = string.IsNullOrEmpty(a.Disconnect.CustomApplicationId)
             ? null : a.Disconnect.CustomApplicationId;
         TxtDiscCustomDelay.Text = a.Disconnect.CustomDelayMs.ToString();
+        // v1.8.2：回填链项操作（启动/终止）
+        CmbAppOp.SelectedIndex = _appFormChainItem?.AppOp == AppOperation.Terminate ? 1 : 0;
         UpdateAppDiscEnabled();
         _lastAutoName = "";
         _appFormDirty = false;
@@ -2280,8 +2877,11 @@ public sealed partial class RuleEditorPage : Page
         ChkDiscForce.IsChecked = false;
         CmbDiscCustomApp.SelectedValue = null;
         TxtDiscCustomDelay.Text = "0";
+        // v1.8.2：新建程序默认操作按入口链决定（停止链新建默认「终止程序」）
+        CmbAppOp.SelectedIndex = _appFormToStopChain ? 1 : 0;
         UpdateAppDiscEnabled();
         _selectedApp = null;
+        _appFormChainItem = null;
         _lastAutoName = "";
         _appFormDirty = false;
         _appListIndex = -1;
@@ -2296,6 +2896,9 @@ public sealed partial class RuleEditorPage : Page
         // 选择 exe 后名称为空时自动用文件名命名（用户手动输入名称则不覆盖）
         if (ReferenceEquals(sender, TxtAppPath))
             AutoNameFromPath();
+        // v1.8.2：切换「启动程序 / 终止程序」时立即刷新停止策略整块的显隐
+        if (ReferenceEquals(sender, CmbAppOp))
+            UpdateAppDiscEnabled();
         _appFormDirty = true;
         UpdateAppFormHeader();
     }
@@ -2390,7 +2993,7 @@ public sealed partial class RuleEditorPage : Page
             return true;
         }
         // 空表单说明当前没有待提交的程序编辑，直接放行。
-        // 不能只凭 _appFormDirty 判定：删除列表行会重建表单与「断开时启动的程序」下拉，
+        // 不能只凭 _appFormDirty 判定：删除列表行会重建表单与「拔出时启动的程序」下拉，
         // WinUI 的延迟 TextChanged/SelectionChanged 可能把已清空的空表单重新标脏，
         // 导致保存规则时误报「请填写程序名称（选择 exe 后会自动填充）」。
         if (_selectedApp is null && IsAppFormEmpty())
@@ -2405,8 +3008,39 @@ public sealed partial class RuleEditorPage : Page
         bool creating = _selectedApp is null;
         int idx = creating || _selectedApp is null ? -1 : _draft.Applications.IndexOf(_selectedApp);
         RecordUndoPoint();
-        if (idx >= 0) _draft.Applications[idx] = app;
-        else _draft.Applications.Add(app);
+        if (idx >= 0)
+        {
+            _draft.Applications[idx] = app;
+        }
+        else if (_appFormChainItem is not null)
+        {
+            // v1.8.2.1：编辑停止链已有链项 → 原位更新该链项。Applications 只投影启动链，
+            // IndexOf 必为 -1，走追加分支会把同一条目重复加进 StopChain。
+            _appFormChainItem.App = app;
+            _appFormChainItem.Enabled = app.Enabled;
+            _appFormChainItem.AskUser = app.AskUser;
+        }
+        else if (_appFormToStopChain)
+        {
+            // v1.8.2：从停止链新建的程序项 → 写入 StopChain（不进 StartChain 投影）
+            _draft.StopChain.Items.Add(new ChainItem
+            {
+                Kind = ChainItemKind.Application,
+                Enabled = app.Enabled,
+                AskUser = app.AskUser,
+                App = app,
+            });
+        }
+        else
+        {
+            _draft.Applications.Add(app);
+        }
+        // v1.8.2：写回链项操作（启动/终止）
+        AppOperation op = CmbAppOp.SelectedIndex == 1 ? AppOperation.Terminate : AppOperation.Launch;
+        var editedItem = _appFormChainItem
+            ?? _draft.StartChain.Items.FirstOrDefault(i => i.Kind == ChainItemKind.Application && ReferenceEquals(i.App, app))
+            ?? _draft.StopChain.Items.FirstOrDefault(i => i.Kind == ChainItemKind.Application && ReferenceEquals(i.App, app));
+        if (editedItem is not null) editedItem.AppOp = op;
         _selectedApp = app;
         _appFormDirty = false;
         _appListIndex = idx >= 0 ? idx : _draft.Applications.Count - 1;
@@ -2414,6 +3048,7 @@ public sealed partial class RuleEditorPage : Page
         UpdateSelectionBars();
         UpdateAppFormHeader();
         RefreshDiscCustomApp();
+        RefreshChainViews();
         if (!silent) ShowAppResult($"已{(creating ? "创建" : "保存更改")}：{app.Name}", isError: false);
         return true;
     }
@@ -2422,12 +3057,19 @@ public sealed partial class RuleEditorPage : Page
         ShowToast(msg, isError ? ToastKind.Error : ToastKind.Info);
 
     /// <summary>列表页「新建程序」：清空表单并转入程序编辑视图，绝不自动往列表添加空白行。</summary>
-    private void BtnAppAdd_Click(object sender, RoutedEventArgs e)
+    private void BtnAppAdd_Click(object sender, RoutedEventArgs e) => EnterAppEditNew(stopChain: _currentTab == "stop");
+
+    /// <summary>
+    /// v1.8.2：进入「新建程序」编辑页。stopChain=true 时保存后写入 StopChain（从停止执行链新建）。
+    /// 下拉菜单新建（启动链/停止链）与旧入口共用此路径。
+    /// </summary>
+    private void EnterAppEditNew(bool stopChain)
     {
         ClearRowSelection("app");
         UpdateSelectionBars();
+        _appFormToStopChain = stopChain;
         ClearAppForm();
-        EnterView(AppListView, AppEditView, ViewMode.AppEdit);
+        EnterView(AppFormShell, AppFormShell, ViewMode.AppEdit);
         TxtAppName.Focus(FocusState.Programmatic);
     }
 
@@ -2447,8 +3089,11 @@ public sealed partial class RuleEditorPage : Page
         }
         _selectedApp = app;
         _appListIndex = idx;
+        // 普通列表条目不属于任何链项：清掉链上下文（残留的停止链标记会把停止策略整块错误隐藏）
+        _appFormChainItem = null;
+        _appFormToStopChain = false;
         FillAppForm(_selectedApp);
-        EnterView(AppListView, AppEditView, ViewMode.AppEdit);
+        EnterView(AppFormShell, AppFormShell, ViewMode.AppEdit);
         TxtAppName.Focus(FocusState.Programmatic);
     }
 
@@ -2467,6 +3112,8 @@ public sealed partial class RuleEditorPage : Page
     private void BtnAppCancel_Click(object sender, RoutedEventArgs e)
     {
         ClearAppForm();
+        // v1.8.2.1：与服务表单同理，取消后丢弃链上下文（残留标记影响后续显隐/落链判断）
+        _appFormToStopChain = false;
         ExitEditView();
         ShowAppResult("已取消编辑。", isError: false);
     }
@@ -2647,8 +3294,12 @@ public sealed partial class RuleEditorPage : Page
             }
             return (apps, ok, skipped, manual, fails);
         });
-        foreach (var app in importResult.apps) _draft.Applications.Add(app);
         int imported = importResult.apps.Count;
+        // v1.8.3 修复：导入成功但未压撤销栈 → _undoStack 空 → SetDirty(false) →
+        // 保存按钮禁用，必须再随便编辑一次才能保存。与「新建程序」等路径对齐：
+        // 修改草稿前 RecordUndoPoint()（内部联动脏标记与撤销按钮）。
+        if (imported > 0) RecordUndoPoint();
+        foreach (var app in importResult.apps) _draft.Applications.Add(app);
         int disabled = importResult.ok;
         var disableErrors = importResult.fails;
         LoadAppList(selectFirst: false);
@@ -2668,6 +3319,13 @@ public sealed partial class RuleEditorPage : Page
         ShowAppResult(summary, isError: disableErrors.Count > 0);
     }
 
+    private async void RowMenu_RestoreStartup_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowFromMenuSender(sender)?.Model is not ChainItem ci || ci.Kind != ChainItemKind.Application)
+            return;
+        await RestoreStartupItemAsync(ci.App);
+    }
+
     private async void BtnAppRestore_Click(object sender, RoutedEventArgs e)
     {
         if (SelectedRows("app").FirstOrDefault()?.Model is not ApplicationConfig app)
@@ -2675,6 +3333,12 @@ public sealed partial class RuleEditorPage : Page
             ShowAppResult("请先在列表选中一个程序。", isError: true);
             return;
         }
+        await RestoreStartupItemAsync(app);
+    }
+
+    /// <summary>v1.8.2：恢复自启动的共用工（行「更多」菜单与旧按钮入口共用）。</summary>
+    private async Task RestoreStartupItemAsync(ApplicationConfig app)
+    {
         // 恢复启动项要重命名/写回注册表：放后台线程避免卡住 UI。
         var err = await Task.Run(() => _service.RestoreStartupItem(app));
         ShowAppResult(err == ""
@@ -2700,23 +3364,10 @@ public sealed partial class RuleEditorPage : Page
         _ => "保持",
     };
 
+    /// <summary>服务列表加载：统一链后服务与程序/动作同列，仅刷新 StartChainList。</summary>
     private void LoadSvcList(bool selectFirst)
     {
-        _syncing = true;
-        SvcList.ItemsSource = _draft.Services.Select(s => new EditorRow
-        {
-            Kind = "svc",
-            Model = s,
-            Text = SvcLabel(s),
-            Enabled = s.Enabled,
-        }).ToList();
-        _syncing = false;
-        TxtNoSvc.Visibility = _draft.Services.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (_draft.Services.Count == 0)
-        {
-            ClearSvcForm();
-        }
-        UpdateSelectionBars();
+        LoadAppList(selectFirst: false);
     }
 
     /// <summary>首次进入服务分页时在后台线程拉取系统服务目录（IPC 枚举 + 每服务 QueryConfig）。</summary>
@@ -2806,7 +3457,7 @@ public sealed partial class RuleEditorPage : Page
     /// </summary>
     private void SvcList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        _svcListIndex = SvcList.SelectedIndex;
+        // 统一链后服务不再有独立列表；选择由 StartChainList 承载，此处理器保留兼容旧 XAML 引用
         if (!_syncing) UpdateSelectionBars();
     }
 
@@ -2814,16 +3465,16 @@ public sealed partial class RuleEditorPage : Page
     private void UpdateSvcFormHeader()
     {
         bool creating = _selectedSvc is null;
-        TxtSvcFormTitle.Text = L10n.Translate(creating ? "新建服务动作" : "编辑服务动作");
-        BtnSvcSave.Content = L10n.Translate("保存");
-        TxtSvcFormHint.Text = L10n.Translate(
+        SvcFormShell.FormTitle = L10n.Translate(creating ? "新建服务动作" : "编辑服务动作");
+        // P0-3：提示文案与警示色统一走 Shell（FormHint 仍走 L10n.Translate，脏标记变色由
+        // FormHintColor 承担——Shell 内部按钮/文字不再被页面代码直接触碰）。
+        SvcFormShell.FormHint = L10n.Translate(
             _svcFormDirty
             ? "有未保存的更改，点右上角保存"
             : creating ? "选择服务与动作后点右上角保存"
             : "修改后点右上角保存，或点「取消编辑」放弃本次改动")
 ;
-        TxtSvcFormHint.Foreground = Helpers.HlBrush.Get(
-            _svcFormDirty ? "HlWarningBrush" : "HlSecondaryTextBrush", this);
+        SvcFormShell.FormDirty = _svcFormDirty;
     }
 
     private void FillSvcForm(ServiceActionConfig s)
@@ -2832,6 +3483,7 @@ public sealed partial class RuleEditorPage : Page
         TxtSvcName.Text = s.Name;
         CmbSvcConnect.SelectedIndex = (int)s.ConnectAction;
         CmbSvcDisconnect.SelectedIndex = (int)s.DisconnectAction;
+        UpdateSvcActionVisibility();
         ChkSvcAskUser.IsChecked = s.AskUser;
         _svcFormDirty = false;
         _syncing = false;
@@ -2842,10 +3494,13 @@ public sealed partial class RuleEditorPage : Page
     private void ClearSvcForm()
     {
         _selectedSvc = null;
+        _svcFormChainItem = null;
         _syncing = true;
         TxtSvcName.Text = "";
         CmbSvcConnect.SelectedIndex = 0;
-        CmbSvcDisconnect.SelectedIndex = 0;
+        // v1.8.2：从停止链新建服务时默认「设备拔出时: 停止服务」（停止服务是停止链的默认语义）
+        CmbSvcDisconnect.SelectedIndex = _svcFormToStopChain ? 1 : 0;
+        UpdateSvcActionVisibility();
         ChkSvcAskUser.IsChecked = false;
         _svcFormDirty = false;
         _svcListIndex = -1;
@@ -2862,7 +3517,12 @@ public sealed partial class RuleEditorPage : Page
     }
 
     /// <summary>下拉动作变化（XAML 绑定 SelectionChanged）。</summary>
-    private void SvcForm_Changed(object sender, SelectionChangedEventArgs e) => MarkSvcDirty();
+    private void SvcForm_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        // 插入时动作决定「设备拔出时」整列的显隐（拔出链 / 插入时=停止服务 → 整列隐藏）
+        if (ReferenceEquals(sender, CmbSvcConnect)) UpdateSvcActionVisibility();
+        MarkSvcDirty();
+    }
 
     /// <summary>「执行前向用户询问」复选框：与 ComboBox 的 SelectionChanged 委托签名不同，走此转发。</summary>
     private void SvcForm_ChangedRouted(object sender, RoutedEventArgs e) => MarkSvcDirty();
@@ -2930,25 +3590,55 @@ public sealed partial class RuleEditorPage : Page
         bool creating = _selectedSvc is null;
         int idx = creating || _selectedSvc is null ? -1 : _draft.Services.IndexOf(_selectedSvc);
         RecordUndoPoint();
-        if (idx >= 0) _draft.Services[idx] = svc;
-        else _draft.Services.Add(svc);
+        if (idx >= 0)
+        {
+            _draft.Services[idx] = svc;
+        }
+        else if (_svcFormChainItem is not null)
+        {
+            // v1.8.2.1：编辑停止链已有链项 → 原位更新该链项（Services 只投影启动链，
+            // IndexOf 必为 -1，走追加分支会把同一条目重复加进 StopChain）。
+            _svcFormChainItem.Service = svc;
+            _svcFormChainItem.Enabled = svc.Enabled;
+            _svcFormChainItem.AskUser = svc.AskUser;
+        }
+        else if (_svcFormToStopChain)
+        {
+            // v1.8.2：从停止链新建的服务项 → 写入 StopChain
+            _draft.StopChain.Items.Add(new ChainItem
+            {
+                Kind = ChainItemKind.Service,
+                Enabled = svc.Enabled,
+                AskUser = svc.AskUser,
+                Service = svc,
+            });
+        }
+        else
+        {
+            _draft.Services.Add(svc);
+        }
         _selectedSvc = svc;
         _svcFormDirty = false;
         _svcListIndex = idx >= 0 ? idx : _draft.Services.Count - 1;
         LoadSvcList(selectFirst: false);
         UpdateSelectionBars();
         UpdateSvcFormHeader();
+        RefreshChainViews();
         if (!silent) ShowToast($"已{(creating ? "创建" : "保存更改")}服务动作：{svc.Name}", ToastKind.Success);
         return true;
     }
 
     /// <summary>列表页「新建服务」：清空表单并转入服务编辑视图，绝不自动添加空白条目。</summary>
-    private void BtnSvcAdd_Click(object sender, RoutedEventArgs e)
+    private void BtnSvcAdd_Click(object sender, RoutedEventArgs e) => EnterSvcEditNew(stopChain: _currentTab == "stop");
+
+    /// <summary>v1.8.2：进入「新建服务」编辑页。stopChain=true 时保存后写入 StopChain。</summary>
+    private void EnterSvcEditNew(bool stopChain)
     {
         ClearRowSelection("svc");
         UpdateSelectionBars();
+        _svcFormToStopChain = stopChain;
         ClearSvcForm();
-        EnterView(SvcListView, SvcEditView, ViewMode.SvcEdit);
+        EnterView(SvcFormShell, SvcFormShell, ViewMode.SvcEdit);
         EnsureServiceCatalogAsync();
         TxtSvcName.Focus(FocusState.Programmatic);
     }
@@ -2969,8 +3659,11 @@ public sealed partial class RuleEditorPage : Page
         }
         _selectedSvc = svc;
         _svcListIndex = idx;
+        // 普通列表条目不属于任何链项：清掉链上下文（残留的停止链标记会把「设备拔出时」整列错误隐藏）
+        _svcFormChainItem = null;
+        _svcFormToStopChain = false;
         FillSvcForm(_selectedSvc);
-        EnterView(SvcListView, SvcEditView, ViewMode.SvcEdit);
+        EnterView(SvcFormShell, SvcFormShell, ViewMode.SvcEdit);
         EnsureServiceCatalogAsync();
         TxtSvcName.Focus(FocusState.Programmatic);
     }
@@ -2990,6 +3683,13 @@ public sealed partial class RuleEditorPage : Page
     private void BtnSvcCancel_Click(object sender, RoutedEventArgs e)
     {
         ClearSvcForm();
+        // v1.8.2.1：取消新建后同时丢弃链上下文与停止链默认动作——否则 CmbSvcDisconnect
+        // 残留「停止服务」会让 IsSvcFormEmpty 判非空，之后点「保存规则」被
+        // 「请选择或输入服务名」误拦（整条规则保存失败）。
+        _svcFormToStopChain = false;
+        _syncing = true;
+        CmbSvcDisconnect.SelectedIndex = 0;
+        _syncing = false;
         ExitEditView();
         ShowToast("已取消编辑。", ToastKind.Info);
     }
@@ -3014,6 +3714,13 @@ public sealed partial class RuleEditorPage : Page
     /// <summary>停止策略字段随当前选中的断开动作启用/禁用（表单即时反馈）。</summary>
     private void UpdateAppDiscEnabled()
     {
+        // v1.8.2 UI 逻辑：停止策略整块仅「插入执行链 + 执行动作=启动程序」时显示。
+        // 拔出执行链（链项本身就是拔出动作）或执行动作=终止程序时整块隐藏——
+        // 终止项断开时本来就会结束进程，拔出链的启动项引擎直接忽略，再配「断开时怎么处理」没有意义。
+        bool showPolicy = !_appFormToStopChain && CmbAppOp.SelectedIndex == 0;
+        PanelAppDiscPolicy.Visibility = showPolicy ? Visibility.Visible : Visibility.Collapsed;
+        if (!showPolicy) return;   // 整块隐藏时内部字段不再参与启停状态（重新显示时下一次调用会刷新）
+
         var action = EnumText.ParseDisconnect(CmbDiscAction.SelectedItem?.ToString() ?? "");
         bool isClose = action == DisconnectAction.CloseApplication;
         TxtDiscGrace.IsEnabled = isClose;
@@ -3023,7 +3730,27 @@ public sealed partial class RuleEditorPage : Page
         TxtDiscCustomDelay.IsEnabled = isCustom;
     }
 
-    /// <summary>程序列表变化后同步「断开时启动的程序」下拉的数据源，并尽量保持当前选中。</summary>
+    /// <summary>
+    /// v1.8.2 UI 逻辑：服务两个时机列的显隐。引擎按所在链取动作——启动链项取 connectAction、
+    /// 停止链项取 disconnectAction，因此：
+    /// · 拔出执行链（新建/编辑停止链服务项）：只显示「设备拔出时」（被引擎执行的那个），隐藏「设备插入时」；
+    /// · 插入链：显示「设备插入时」；「设备拔出时」（拔出时处理，即停止策略的类比）仅当插入时动作
+    ///   不是「停止服务」时显示——服务已停止则拔出无需再配；「不动作」仍显示（拔出时专用动作的合法组合）。
+    /// </summary>
+    private void UpdateSvcActionVisibility()
+    {
+        if (_svcFormToStopChain)
+        {
+            ColSvcConnect.Visibility = Visibility.Collapsed;
+            ColSvcDisconnect.Visibility = Visibility.Visible;
+            return;
+        }
+        ColSvcConnect.Visibility = Visibility.Visible;
+        bool showDisc = CmbSvcConnect.SelectedIndex != 2;   // 2 = 停止服务
+        ColSvcDisconnect.Visibility = showDisc ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>程序列表变化后同步「拔出时启动的程序」下拉的数据源，并尽量保持当前选中。</summary>
     private void RefreshDiscCustomApp()
     {
         // 重建 ItemsSource 可能触发 SelectionChanged，屏蔽期间的事件以免把空表单标脏
@@ -3072,12 +3799,11 @@ public sealed partial class RuleEditorPage : Page
         ex.TimeWindowEnabled = ChkExecTimeWindow.IsChecked == true;
         ex.TimeWindowStart = HHMM(TxtExecTimeStart.Text, "09:00");
         ex.TimeWindowEnd = HHMM(TxtExecTimeEnd.Text, "18:00");
-        ex.DaysMask = CmbExecDays.SelectedIndex switch
-        {
-            1 => 0x1F,   // 工作日
-            2 => 0x60,   // 周末
-            _ => 0x7F,   // 每天
-        };
+        // 统一星期选择控件（任务书 Phase 5）：按复选框组收集 DaysMask
+        var execDays = new[] { ChkExecDayMon, ChkExecDayTue, ChkExecDayWed, ChkExecDayThu, ChkExecDayFri, ChkExecDaySat, ChkExecDaySun };
+        int mask = 0;
+        for (int i = 0; i < 7; i++) if (execDays[i].IsChecked == true) mask |= 1 << i;
+        ex.DaysMask = mask != 0 ? mask : 0x7F;   // 无勾选时回退「每天」
     }
 
     /// <summary>试运行未保存的草稿：条件与程序/服务表单已是实时写回，这里只补头部字段。</summary>
@@ -3099,7 +3825,7 @@ public sealed partial class RuleEditorPage : Page
             return;
         }
         SyncHeader();
-        BtnDryRunDraft.IsEnabled = false;
+        EditorToolbar.DryRunButton.IsEnabled = false;
         try
         {
             // rule.dry_run 是同步 IPC：放后台线程，避免 daemon 忙时卡住 UI。
@@ -3119,7 +3845,7 @@ public sealed partial class RuleEditorPage : Page
         }
         finally
         {
-            BtnDryRunDraft.IsEnabled = true;
+            EditorToolbar.DryRunButton.IsEnabled = true;
         }
     }
 
@@ -3143,7 +3869,7 @@ public sealed partial class RuleEditorPage : Page
         SyncHeader();
         // rule.create/update 是同步 IPC：放后台线程执行，成功后才返回上一页；
         // 失败时留在编辑页并提示，避免用户以为已保存而丢失草稿。
-        BtnSave.IsEnabled = false;
+        EditorToolbar?.SetSaving(true);
         try
         {
             await Task.Run(() => _service.SaveRule(_draft));
@@ -3155,7 +3881,7 @@ public sealed partial class RuleEditorPage : Page
         }
         finally
         {
-            BtnSave.IsEnabled = true;
+            EditorToolbar?.SetSaving(false);
         }
     }
 
@@ -3246,16 +3972,67 @@ public sealed partial class RuleEditorPage : Page
                         return false;
                     }
                     break;
+                case ActionStepKind.SetServiceStartType:
+                    if (string.IsNullOrWhiteSpace(step.TargetServiceName))
+                    {
+                        msg = "动作链：存在未选择服务的「修改服务启动类型」步骤，请补全或删除。";
+                        return false;
+                    }
+                    break;
+                case ActionStepKind.FileOperation:
+                    if (step.FileOp != 3 &&
+                        (string.IsNullOrWhiteSpace(step.FileSource) || string.IsNullOrWhiteSpace(step.FileDestination)))
+                    {
+                        msg = "动作链：存在源或目标为空的「文件操作」步骤，请补全或删除。";
+                        return false;
+                    }
+                    if (step.FileOp == 3 && string.IsNullOrWhiteSpace(step.FileDestination))
+                    {
+                        msg = "动作链：存在目标为空的「创建目录」步骤，请补全或删除。";
+                        return false;
+                    }
+                    break;
+                case ActionStepKind.KillApplication:
+                    // 终止程序（v1.8.1）：目标必须是本规则已绑定的程序（引擎按 Id 反查路径）
+                    if (string.IsNullOrEmpty(step.TargetApplicationId) ||
+                        _draft.Applications.All(a => a.Id != step.TargetApplicationId))
+                    {
+                        msg = "动作链：存在未选择程序的「终止程序」步骤，请补全或删除。";
+                        return false;
+                    }
+                    if (step.KillGraceMs < 0 || step.KillGraceMs > 600000)
+                    {
+                        msg = $"动作链：终止程序步骤的宽限期必须在 0~600000 毫秒之间（当前 {step.KillGraceMs}）。";
+                        return false;
+                    }
+                    break;
             }
         }
         // 规则可以只控制服务/动作链而不启动程序：程序、服务动作、启用动作步骤至少有一个有效条目即可。
+        // v1.8.2：停止执行链的独立项（程序/服务/动作/流程）也算有效内容——只配置「条件失效时终止程序」也是合法规则。
         var activeApps = _draft.Applications.Where(a => a.Enabled).ToList();
         var activeSvcs = _draft.Services.Where(s => s.Enabled &&
             (s.ConnectAction != ServiceActionKind.None || s.DisconnectAction != ServiceActionKind.None)).ToList();
         var activeSteps = _draft.ActionSteps.Where(s => s.Enabled).ToList();
-        if (activeApps.Count == 0 && activeSvcs.Count == 0 && activeSteps.Count == 0)
+        var activeStopItems = _draft.StopChain.Items.Where(i => i.Enabled).ToList();
+        if (activeApps.Count == 0 && activeSvcs.Count == 0 && activeSteps.Count == 0 && activeStopItems.Count == 0)
         {
             msg = "请至少关联一个启用的程序、有效的服务动作或动作链步骤。";
+            return false;
+        }
+        // 停止链里的程序项同样要求路径/名称完整
+        var stopAppNoPath = activeStopItems.Where(i => i.Kind == ChainItemKind.Application)
+            .Select(i => i.App).FirstOrDefault(a => string.IsNullOrWhiteSpace(a.Path));
+        if (stopAppNoPath is not null)
+        {
+            msg = $"停止链程序「{(string.IsNullOrWhiteSpace(stopAppNoPath.Name) ? "未命名" : stopAppNoPath.Name)}」未设置程序路径。";
+            return false;
+        }
+        var stopAppNoName = activeStopItems.Where(i => i.Kind == ChainItemKind.Application)
+            .Select(i => i.App).FirstOrDefault(a => string.IsNullOrWhiteSpace(a.Name));
+        if (stopAppNoName is not null)
+        {
+            msg = "停止链程序未填写名称。";
             return false;
         }
         var noPath = activeApps.FirstOrDefault(a => string.IsNullOrWhiteSpace(a.Path));
@@ -3350,19 +4127,12 @@ public sealed partial class RuleEditorPage : Page
     }
 
     /// <summary>动作链列表加载（列表页/刷新）。</summary>
+    /// <summary>动作链列表加载：统一链后动作与程序/服务同列，仅刷新 StartChainList（保留 stop 相位时的停止链刷新）。</summary>
     private void LoadActionList()
     {
-        _syncing = true;
-        ActionList.ItemsSource = _draft.ActionSteps.Select(s => new EditorRow
-        {
-            Kind = "action",
-            Model = s,
-            Text = ActionLabel(s),
-            Enabled = s.Enabled,
-        }).ToList();
-        _syncing = false;
-        TxtNoAction.Visibility = _draft.ActionSteps.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        UpdateSelectionBars();
+        LoadAppList(selectFirst: false);
+        if (_actionPhase == ChainPhase.Stop) RefreshChainViews();
+        else RefreshChainViews();
     }
 
     private void ActionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -3374,20 +4144,107 @@ public sealed partial class RuleEditorPage : Page
     {
         if (_syncing || PanelActionWait is null) return;
         RefreshActionPanels();
-        if (CmbActionKind.SelectedIndex == 3) EnsureRuleListForChainAsync();
-        if (CmbActionKind.SelectedIndex == 2) EnsureServiceCatalogAsync();
+        var k = SelectedActionKind();
+        if (k == ActionStepKind.TriggerRule) EnsureRuleListForChainAsync();
+        if (k == ActionStepKind.RunService || k == ActionStepKind.SetServiceStartType) EnsureServiceCatalogAsync();
+    }
+
+    /// <summary>
+    /// v1.8.2：从 CmbActionKind.SelectedItem.Tag 解析当前动作类型。
+    /// 不再用 SelectedIndex == (int)ActionStepKind（下拉项已按「流程/动作」拆分并动态重建）。
+    /// </summary>
+    private ActionStepKind SelectedActionKind()
+    {
+        if (CmbActionKind.SelectedItem is ComboBoxItem item && item.Tag is string tag)
+        {
+            return tag switch
+            {
+                "wait" => ActionStepKind.Wait,
+                "run_app" => ActionStepKind.RunApplication,
+                "run_service" => ActionStepKind.RunService,
+                "trigger_rule" => ActionStepKind.TriggerRule,
+                "run_command" => ActionStepKind.RunCommand,
+                "set_default_audio" => ActionStepKind.SetDefaultAudio,
+                "set_audio_volume" => ActionStepKind.SetAudioVolume,
+                "set_service_start_type" => ActionStepKind.SetServiceStartType,
+                "file_operation" => ActionStepKind.FileOperation,
+                "kill_application" => ActionStepKind.KillApplication,
+                _ => ActionStepKind.Wait,
+            };
+        }
+        return ActionStepKind.Wait;
+    }
+
+    /// <summary>v1.8.2：按入口重建 CmbActionKind 下拉项——「流程」只有等待；「动作」不含 启动程序/终止程序/服务控制。</summary>
+    private void RebuildActionKindItems(bool flowOnly)
+    {
+        var wasSyncing = _syncing;
+        _syncing = true;
+        CmbActionKind.Items.Clear();
+        if (flowOnly)
+        {
+            CmbActionKind.Items.Add(new ComboBoxItem { Content = L10n.Translate("等待（延时）"), Tag = "wait" });
+        }
+        else
+        {
+            CmbActionKind.Items.Add(new ComboBoxItem { Content = L10n.Translate("触发规则"), Tag = "trigger_rule" });
+            CmbActionKind.Items.Add(new ComboBoxItem { Content = L10n.Translate("执行命令"), Tag = "run_command" });
+            CmbActionKind.Items.Add(new ComboBoxItem { Content = L10n.Translate("切换默认音频设备"), Tag = "set_default_audio" });
+            CmbActionKind.Items.Add(new ComboBoxItem { Content = L10n.Translate("设置音量/静音"), Tag = "set_audio_volume" });
+            CmbActionKind.Items.Add(new ComboBoxItem { Content = L10n.Translate("修改服务启动类型"), Tag = "set_service_start_type" });
+            CmbActionKind.Items.Add(new ComboBoxItem { Content = L10n.Translate("文件操作"), Tag = "file_operation" });
+        }
+        CmbActionKind.SelectedIndex = 0;
+        _syncing = wasSyncing;
+    }
+
+    private static string ActionKindTag(ActionStepKind k) => k switch
+    {
+        ActionStepKind.Wait => "wait",
+        ActionStepKind.RunApplication => "run_app",
+        ActionStepKind.RunService => "run_service",
+        ActionStepKind.TriggerRule => "trigger_rule",
+        ActionStepKind.RunCommand => "run_command",
+        ActionStepKind.SetDefaultAudio => "set_default_audio",
+        ActionStepKind.SetAudioVolume => "set_audio_volume",
+        ActionStepKind.SetServiceStartType => "set_service_start_type",
+        ActionStepKind.FileOperation => "file_operation",
+        ActionStepKind.KillApplication => "kill_application",
+        _ => "wait",
+    };
+
+    /// <summary>在 CmbActionKind 中选中指定动作类型（必要时补一个旧版条目，兼容历史规则）。</summary>
+    private void SelectActionKind(ActionStepKind k)
+    {
+        var tag = ActionKindTag(k);
+        for (int i = 0; i < CmbActionKind.Items.Count; ++i)
+        {
+            if (CmbActionKind.Items[i] is ComboBoxItem ci && ci.Tag as string == tag)
+            {
+                CmbActionKind.SelectedIndex = i;
+                return;
+            }
+        }
+        // 旧版步骤类型（启动程序/终止程序/服务控制）已不在新下拉选项中：补一个「（旧版）」项供编辑与兼容
+        var legacy = new ComboBoxItem { Content = L10n.Translate("（旧版）") + L10n.Translate(ActionKindLabel(k)), Tag = tag };
+        CmbActionKind.Items.Add(legacy);
+        CmbActionKind.SelectedIndex = CmbActionKind.Items.Count - 1;
     }
 
     private void RefreshActionPanels()
     {
         if (PanelActionWait is null) return;
-        int idx = Math.Clamp(CmbActionKind.SelectedIndex, 0, 6);
-        PanelActionWait.Visibility = idx == 0 ? Visibility.Visible : Visibility.Collapsed;
-        PanelActionApp.Visibility = idx == 1 ? Visibility.Visible : Visibility.Collapsed;
-        PanelActionSvc.Visibility = idx == 2 ? Visibility.Visible : Visibility.Collapsed;
-        PanelActionRule.Visibility = idx == 3 ? Visibility.Visible : Visibility.Collapsed;
-        PanelActionCmd.Visibility = idx == 4 ? Visibility.Visible : Visibility.Collapsed;
-        PanelActionAudio.Visibility = (idx == 5 || idx == 6) ? Visibility.Visible : Visibility.Collapsed;
+        var k = SelectedActionKind();
+        PanelActionWait.Visibility = k == ActionStepKind.Wait ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionApp.Visibility = k == ActionStepKind.RunApplication ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionSvc.Visibility = k == ActionStepKind.RunService ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionRule.Visibility = k == ActionStepKind.TriggerRule ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionCmd.Visibility = k == ActionStepKind.RunCommand ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionAudio.Visibility = (k == ActionStepKind.SetDefaultAudio || k == ActionStepKind.SetAudioVolume)
+            ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionSvcStartType.Visibility = k == ActionStepKind.SetServiceStartType ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionFile.Visibility = k == ActionStepKind.FileOperation ? Visibility.Visible : Visibility.Collapsed;
+        PanelActionKill.Visibility = k == ActionStepKind.KillApplication ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>后台加载规则列表供「触发规则」下拉选择（排除当前规则自身，避免自触发循环）。</summary>
@@ -3425,21 +4282,37 @@ public sealed partial class RuleEditorPage : Page
         if (args.ChosenSuggestion is WinServiceInfo s) sender.Text = s.Name;
     }
 
-    private void EnterActionEdit(ActionStep? step)
+    private void EnterActionEdit(ActionStep? step, bool flowOnly = false)
     {
         _selectedAction = step;
         _actionListIndex = step is null ? -1 : _draft.ActionSteps.IndexOf(step);
+        // v1.8.2：新建/编辑按「流程（仅延时）/ 动作」拆分 CmbActionKind 选项；
+        // 编辑旧步骤（启动程序/终止程序/服务控制）时自动归入「动作」类以便兼容。
+        bool useFlowOnly = step is null ? flowOnly : step.Kind == ActionStepKind.Wait;
+        RebuildActionKindItems(useFlowOnly);
         _syncing = true;
         if (step is null)
         {
-            TxtActionFormTitle.Text = L10n.Translate("新建步骤");
+            ActionFormShell.FormTitle = L10n.Translate(useFlowOnly ? "新建流程步骤" : "新建动作步骤");
             CmbActionKind.SelectedIndex = 0;
             ChkActionEnabled.IsChecked = true;
             TxtActionDelayMs.Text = "1000";
             // CmbActionApp 的数据源与默认选中（第一项）统一在方法末尾由 RefreshActionAppCombo 处理
             CmbActionSvc.Text = "";
             CmbActionSvcOp.SelectedIndex = 0;
+            ChkActionSvcWait.IsChecked = false;
+            CmbActionSvcTargetState.SelectedIndex = 0;
+            TxtActionSvcWaitTimeout.Text = "30000";
             ChkActionSvcAsk.IsChecked = false;
+            CmbActionSvcStartType.Text = "";
+            CmbActionSvcStartTypeValue.SelectedIndex = 1;
+            ChkActionSvcStartTypeAsk.IsChecked = false;
+            CmbActionFileOp.SelectedIndex = 0;
+            TxtActionFileSource.Text = "";
+            TxtActionFileDestination.Text = "";
+            ChkActionFileOverwrite.IsChecked = false;
+            ChkActionFileCreateDirs.IsChecked = true;
+            ChkActionFileAsk.IsChecked = false;
             CmbActionRule.SelectedIndex = -1;
             ChkActionRuleAsk.IsChecked = false;
             TxtActionCommandLine.Text = "";
@@ -3454,17 +4327,34 @@ public sealed partial class RuleEditorPage : Page
             TxtActionAudioVolume.Text = "-1";
             ChkActionAudioMute.IsChecked = false;
             ChkActionAudioAsk.IsChecked = false;
+            TxtActionKillGrace.Text = "2000";
+            ChkActionKillForce.IsChecked = true;
+            ChkActionKillAsk.IsChecked = false;
         }
         else
         {
-            TxtActionFormTitle.Text = L10n.Translate("编辑步骤");
-            CmbActionKind.SelectedIndex = (int)step.Kind;   // 枚举顺序与下拉项一致：Wait/RunApplication/RunService/TriggerRule/RunCommand
+            ActionFormShell.FormTitle = L10n.Translate("编辑步骤");
+            SelectActionKind(step.Kind);   // v1.8.2：按 Tag 选中（兼容旧版步骤类型）
+            // v1.8.2.2：启用状态改由列表管理（表单复选框已隐藏）——回填原值仅供
+            // 隐藏复选框作为持久化往返的暂存位，用户在表单里看不到也改不了它。
             ChkActionEnabled.IsChecked = step.Enabled;
             TxtActionDelayMs.Text = step.DelayMs.ToString();
             // CmbActionApp 的数据源与默认选中（按 TargetApplicationId 回填）统一在方法末尾处理
             CmbActionSvc.Text = step.TargetServiceName;
             CmbActionSvcOp.SelectedIndex = step.ServiceStart ? 0 : 1;
+            ChkActionSvcWait.IsChecked = step.ServiceWaitForState;
+            CmbActionSvcTargetState.SelectedIndex = step.ServiceTargetState == 1 ? 1 : 0;
+            TxtActionSvcWaitTimeout.Text = step.ServiceWaitTimeoutMs.ToString();
             ChkActionSvcAsk.IsChecked = step.AskUser;
+            CmbActionSvcStartType.Text = step.TargetServiceName;
+            CmbActionSvcStartTypeValue.SelectedIndex = step.ServiceStartType == 2 ? 0 : step.ServiceStartType == 4 ? 2 : 1;
+            ChkActionSvcStartTypeAsk.IsChecked = step.AskUser;
+            CmbActionFileOp.SelectedIndex = Math.Clamp(step.FileOp, 0, 3);
+            TxtActionFileSource.Text = step.FileSource;
+            TxtActionFileDestination.Text = step.FileDestination;
+            ChkActionFileOverwrite.IsChecked = step.FileOverwrite;
+            ChkActionFileCreateDirs.IsChecked = step.FileCreateDirs;
+            ChkActionFileAsk.IsChecked = step.AskUser;
             CmbActionRule.SelectedIndex = -1;
             foreach (var r in _allRulesForChain ?? new())
                 if (r.Id == step.TargetRuleId) { CmbActionRule.SelectedItem = r; break; }
@@ -3481,6 +4371,9 @@ public sealed partial class RuleEditorPage : Page
             TxtActionAudioVolume.Text = step.AudioVolumePercent.ToString();
             ChkActionAudioMute.IsChecked = step.AudioMute;
             ChkActionAudioAsk.IsChecked = step.AskUser;
+            TxtActionKillGrace.Text = step.KillGraceMs.ToString();
+            ChkActionKillForce.IsChecked = step.ForceKill;
+            ChkActionKillAsk.IsChecked = step.AskUser;
         }
         RefreshActionPanels();
         // 程序下拉必须在所有字段就绪后统一刷新并回填选中项：
@@ -3488,13 +4381,28 @@ public sealed partial class RuleEditorPage : Page
         // 设完 ItemsSource 之后再设（否则新建步骤默认无选中，保存时报「请选择要启动的程序。」）。
         var appIdx = step is null
             ? 0
-            : _draft.Applications.FindIndex(a => a.Id == step.TargetApplicationId);
+            : _draft.Applications.ToList().FindIndex(a => a.Id == step.TargetApplicationId);
         RefreshActionAppCombo(appIdx >= 0 ? appIdx : 0);
+        // 终止程序下拉同源同规则：回填逻辑与启动程序一致
+        RefreshActionKillAppCombo(appIdx >= 0 ? appIdx : 0);
         _syncing = false;
-        TxtActionFormHint.Text = L10n.Translate(step is null ? "填写步骤参数后点右上角保存" : "修改后点右上角保存，或点「取消编辑」放弃本次改动");
-        EnterView(ActionListView, ActionEditView, ViewMode.ActionEdit);
-        if (CmbActionKind.SelectedIndex == 3) EnsureRuleListForChainAsync();
-        if (CmbActionKind.SelectedIndex == 2) EnsureServiceCatalogAsync();
+        ActionFormShell.FormHint = L10n.Translate(step is null ? "填写步骤参数后点右上角保存" : "修改后点右上角保存，或点「取消编辑」放弃本次改动");
+        ActionFormShell.FormError = "";   // 进入编辑页清空上一次校验错误
+        // P0-3：动作编辑页迁入 Shell 后无独立列表面板参数位；listView 形参在该分支不被使用
+        // （HideListPanelFor(ActionEdit) 已显式收起 PanelStart/PanelStopChain）。
+        EnterView(ActionFormShell, ActionFormShell, ViewMode.ActionEdit);
+        var selKind = SelectedActionKind();
+        if (selKind == ActionStepKind.TriggerRule) EnsureRuleListForChainAsync();
+        if (selKind == ActionStepKind.RunService || selKind == ActionStepKind.SetServiceStartType) EnsureServiceCatalogAsync();
+    }
+
+    /// <summary>v1.8.2：「新建 ▾ → 动作 / 流程」进入新建编辑页（flowOnly=true 时仅延时）。</summary>
+    private void EnterActionEditNewForKind(bool flowOnly, bool stopChain)
+    {
+        _actionPhase = stopChain ? ChainPhase.Stop : ChainPhase.Start;
+        _pendingReturnTab = stopChain ? "stop" : null;
+        _syncing = false;
+        EnterActionEdit(null, flowOnly);
     }
 
     /// <summary>刷新「启动程序」步骤的程序下拉（数据源=本规则已绑定的程序），
@@ -3512,11 +4420,27 @@ public sealed partial class RuleEditorPage : Page
         _syncing = wasSyncing;
     }
 
+    /// <summary>刷新「终止程序」步骤的程序下拉（与启动程序下拉同源：本规则已绑定的程序）。</summary>
+    private void RefreshActionKillAppCombo(int preferredIndex = 0)
+    {
+        var wasSyncing = _syncing;
+        _syncing = true;
+        CmbActionKillApp.DisplayMemberPath = "Name";
+        CmbActionKillApp.SelectedValuePath = "Id";
+        var apps = _draft.Applications.ToList();
+        CmbActionKillApp.ItemsSource = apps;
+        CmbActionKillApp.SelectedIndex = apps.Count == 0 ? -1 : Math.Clamp(preferredIndex, 0, apps.Count - 1);
+        _syncing = wasSyncing;
+    }
+
     private bool TryCommitActionForm(bool silent, out string error)
     {
         error = "";
         if (_selectedAction is null) { /* 新建 */ }
-        var kind = (ActionStepKind)Math.Clamp(CmbActionKind.SelectedIndex, 0, 4);
+        var kind = SelectedActionKind();   // v1.8.2：按 Tag 解析（下拉项已按流程/动作拆分）
+        // v1.8.2.2：启用状态改由列表管理（表单复选框已隐藏）。隐藏复选框在此作为
+        // 原值暂存位：进入编辑时回填原 Enabled、用户不可触碰，保存时原样读回；
+        // 新建步骤默认启用（EnterActionEdit/FillActionPanel 已设 IsChecked=true）。
         var step = new ActionStep
         {
             Kind = kind,
@@ -3554,6 +4478,15 @@ public sealed partial class RuleEditorPage : Page
                     return false;
                 }
                 step.ServiceStart = CmbActionSvcOp.SelectedIndex != 1;
+                step.ServiceWaitForState = ChkActionSvcWait.IsChecked == true;
+                step.ServiceTargetState = CmbActionSvcTargetState.SelectedIndex == 1 ? 1 : 4;
+                if (!int.TryParse(TxtActionSvcWaitTimeout.Text.Trim(), out var svcTimeoutMs)
+                    || svcTimeoutMs < 0 || svcTimeoutMs > 600000)
+                {
+                    error = L10n.Translate("服务等待超时请输入 0~600000 的整数毫秒。");
+                    return false;
+                }
+                step.ServiceWaitTimeoutMs = svcTimeoutMs;
                 step.AskUser = ChkActionSvcAsk.IsChecked == true;
                 break;
             case ActionStepKind.TriggerRule:
@@ -3582,17 +4515,83 @@ public sealed partial class RuleEditorPage : Page
                 step.WaitCompletion = ChkActionCmdWait.IsChecked == true;
                 step.UsePowerShell = ChkActionCmdPowerShell.IsChecked == true;
                 step.CaptureOutput = ChkActionCmdCapture.IsChecked == true;
+                step.TimeoutMs = cmdTimeoutMs;
+                step.AskUser = ChkActionCmdAsk.IsChecked == true;
+                break;
+            case ActionStepKind.SetDefaultAudio:
+            case ActionStepKind.SetAudioVolume:
                 step.AudioEndpointId = TxtActionAudioEndpoint.Text.Trim();
                 step.AudioRender = ChkActionAudioRender.IsChecked == true;
                 step.AudioMute = ChkActionAudioMute.IsChecked == true;
                 step.AudioVolumePercent = int.TryParse(TxtActionAudioVolume.Text.Trim(), out var avp)
                     ? Math.Max(-1, Math.Min(100, avp)) : -1;
-                step.TimeoutMs = cmdTimeoutMs;
-                step.AskUser = ChkActionCmdAsk.IsChecked == true;
+                step.AskUser = ChkActionAudioAsk.IsChecked == true;
+                break;
+            case ActionStepKind.SetServiceStartType:
+                step.TargetServiceName = CmbActionSvcStartType.Text.Trim();
+                if (step.TargetServiceName.Length == 0)
+                {
+                    error = "请填写或选择服务名。";
+                    return false;
+                }
+                step.ServiceStartType = CmbActionSvcStartTypeValue.SelectedIndex == 0 ? 2
+                                      : CmbActionSvcStartTypeValue.SelectedIndex == 2 ? 4 : 3;
+                step.AskUser = ChkActionSvcStartTypeAsk.IsChecked == true;
+                break;
+            case ActionStepKind.FileOperation:
+                step.FileOp = Math.Clamp(CmbActionFileOp.SelectedIndex, 0, 3);
+                step.FileSource = TxtActionFileSource.Text.Trim();
+                step.FileDestination = TxtActionFileDestination.Text.Trim();
+                step.FileOverwrite = ChkActionFileOverwrite.IsChecked == true;
+                step.FileCreateDirs = ChkActionFileCreateDirs.IsChecked == true;
+                step.AskUser = ChkActionFileAsk.IsChecked == true;
+                if (step.FileOp != 3 && (step.FileSource.Length == 0 || step.FileDestination.Length == 0))
+                {
+                    error = L10n.Translate("文件操作：请填写源路径和目标路径。");
+                    return false;
+                }
+                if (step.FileOp == 3 && step.FileDestination.Length == 0)
+                {
+                    error = L10n.Translate("文件操作：请填写源路径和目标路径。");
+                    return false;
+                }
+                break;
+            case ActionStepKind.KillApplication:
+                if (_draft.Applications.Count == 0)
+                {
+                    error = "本规则尚未绑定任何程序，请先在「程序控制」页添加程序。";
+                    return false;
+                }
+                step.TargetApplicationId = (CmbActionKillApp.SelectedItem as ApplicationConfig)?.Id
+                    ?? CmbActionKillApp.SelectedValue as string ?? "";
+                if (string.IsNullOrEmpty(step.TargetApplicationId))
+                {
+                    error = "请选择要终止的程序。";
+                    return false;
+                }
+                if (!int.TryParse(TxtActionKillGrace.Text.Trim(), out var killGraceMs)
+                    || killGraceMs < 0 || killGraceMs > 600000)
+                {
+                    error = "优雅关闭宽限期请输入 0~600000 的整数毫秒。";
+                    return false;
+                }
+                step.KillGraceMs = killGraceMs;
+                step.ForceKill = ChkActionKillForce.IsChecked == true;
+                step.AskUser = ChkActionKillAsk.IsChecked == true;
                 break;
         }
         RecordUndoPoint();
-        if (_selectedAction is not null && _draft.ActionSteps.Contains(_selectedAction))
+        if (_actionPhase == ChainPhase.Stop)
+        {
+            var existing = _selectedAction is null ? null : _draft.StopChain.Items
+                .FirstOrDefault(i => i.Kind == ChainItemKind.Action && ReferenceEquals(i.Action, _selectedAction));
+            if (existing is not null)
+            {
+                existing.Action = step; existing.Enabled = step.Enabled; existing.AskUser = step.AskUser;
+            }
+            else _draft.StopChain.AddAction(step, 0);
+        }
+        else if (_selectedAction is not null && _draft.ActionSteps.Contains(_selectedAction))
         {
             var idx = _draft.ActionSteps.IndexOf(_selectedAction);
             _draft.ActionSteps[idx] = step;
@@ -3604,6 +4603,7 @@ public sealed partial class RuleEditorPage : Page
         _selectedAction = null;
         _actionListIndex = -1;
         LoadActionList();
+        RefreshChainViews();
         RefreshDiscCustomApp();
         if (!silent) ShowToast(L10n.Translate("已保存动作链步骤。"), ToastKind.Success);
         return true;
@@ -3633,12 +4633,25 @@ public sealed partial class RuleEditorPage : Page
             return;
         }
         ExitEditView();
+        if (_pendingReturnTab is not null)
+        {
+            // v1.8.0：停止链动作编辑保存后页签不变（仍是 stop），ExitEditView 已恢复列表面板；
+            // 仅复位阶段标记。
+            _pendingReturnTab = null;
+            _actionPhase = ChainPhase.Start;
+        }
     }
 
     private void BtnActionCancel_Click(object sender, RoutedEventArgs e)
     {
         _selectedAction = null;
         ExitEditView();
+        if (_pendingReturnTab is not null)
+        {
+            // v1.8.0：停止链动作编辑取消后页签不变，ExitEditView 已恢复列表面板。
+            _pendingReturnTab = null;
+            _actionPhase = ChainPhase.Start;
+        }
         ShowToast(L10n.Translate("已取消编辑。"), ToastKind.Info);
     }
 
@@ -3661,13 +4674,11 @@ public sealed partial class RuleEditorPage : Page
         _draft.ActionSteps.RemoveAt(idx);
         _draft.ActionSteps.Insert(to, step);
         LoadActionList();
-        // 保持勾选便于连续移动
-        var rows = ActionList.ItemsSource as IEnumerable<EditorRow>;
-        var target = rows?.FirstOrDefault(r => ReferenceEquals(r.Model, step));
-        if (target is not null)
+        // 保持选中便于连续移动
+        if (StartChainList.ItemsSource is IEnumerable<EditorRow> rows)
         {
-            target.IsSelected = true;
-            UpdateSelectionBars();
+            var target = rows.FirstOrDefault(r => ReferenceEquals(r.Model, step));
+            if (target is not null) StartChainList.SelectedItem = target;
         }
     }
 
@@ -3709,9 +4720,13 @@ public sealed partial class RuleEditorPage : Page
 
     private void UpdateUndoButtons()
     {
-        if (BtnUndo is null || BtnRedo is null) return;
-        BtnUndo.IsEnabled = _undoStack.Count > 0;
-        BtnRedo.IsEnabled = _redoStack.Count > 0;
+        // 控件在 HlEditorToolbar 内部（通过 EditorToolbar 代理访问）；仍在 XAML 树中，UIA 可查到
+        if (EditorToolbar is not null)
+        {
+            EditorToolbar.UndoButton.IsEnabled = _undoStack.Count > 0;
+            EditorToolbar.RedoButton.IsEnabled = _redoStack.Count > 0;
+        }
+        UpdateDirtyBadge();
     }
 
     private void Undo_Accel_Invoked(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender,
@@ -3728,9 +4743,7 @@ public sealed partial class RuleEditorPage : Page
         DoRedo();
     }
 
-    private void BtnUndo_Click(object sender, RoutedEventArgs e) => DoUndo();
 
-    private void BtnRedo_Click(object sender, RoutedEventArgs e) => DoRedo();
 
     private void DoUndo()
     {
@@ -3766,9 +4779,8 @@ public sealed partial class RuleEditorPage : Page
         _draft.Execution ??= new ExecutionPolicy();
         _draft.Conditions ??= new ConditionGroup();
         _draft.Exclusions ??= new ConditionGroup();
-        _draft.Applications ??= new List<ApplicationConfig>();
-        _draft.Services ??= new List<ServiceActionConfig>();
-        _draft.ActionSteps ??= new List<ActionStep>();
+        _draft.StartChain ??= new ChainConfig();
+        _draft.StopChain ??= new ChainConfig();
         _selectedApp = null;
         _selectedSvc = null;
         _selectedAction = null;
@@ -3787,4 +4799,471 @@ public sealed partial class RuleEditorPage : Page
         LoadSvcList(selectFirst: false);
         LoadActionList();
     }
+
+    /// <summary>拖拽重排后，按新顺序就地更新指定类型的链项，保持其它类型项的位置与 stage 不变。</summary>
+    private static void ReplaceChainKind<T>(ChainConfig chain, ChainItemKind kind, IEnumerable<T> items)
+    {
+        var indices = chain.Items.Select((it, i) => (it, i))
+            .Where(x => x.it.Kind == kind).Select(x => x.i).ToList();
+        var list = items.ToList();
+        for (int n = 0; n < Math.Min(indices.Count, list.Count); ++n)
+        {
+            var slot = chain.Items[indices[n]];
+            if (kind == ChainItemKind.Application && list[n] is ApplicationConfig a)
+            {
+                slot.App = a; slot.Enabled = a.Enabled; slot.AskUser = a.AskUser;
+            }
+            else if (kind == ChainItemKind.Service && list[n] is ServiceActionConfig s)
+            {
+                slot.Service = s; slot.Enabled = s.Enabled; slot.AskUser = s.AskUser;
+            }
+            else if (kind == ChainItemKind.Action && list[n] is ActionStep st)
+            {
+                slot.Action = st; slot.Enabled = st.Enabled; slot.AskUser = st.AskUser;
+            }
+        }
+    }
+
+    // ================================================================ 层级总览与双执行链视图
+
+    /// <summary>总览树折叠状态（node key 集合）。启动链折叠时隐藏其下子项，停止链同理。</summary>
+    private readonly HashSet<string> _overviewCollapsed = new();
+
+    /// <summary>按折叠状态过滤总览行：折叠「启动执行链」→ 隐藏其下 Depth≥2 项，直到下一个 Depth≤1 节点。</summary>
+    private List<EditorRow> ApplyOverviewCollapse(List<EditorRow> rows)
+    {
+        if (_overviewCollapsed.Count == 0) return rows;
+        var result = new List<EditorRow>();
+        string? collapseSection = null;
+        foreach (var r in rows)
+        {
+            // 遇新的 depth<=1 节点时结束上一个折叠区
+            if (r.Depth <= 1)
+            {
+                collapseSection = null;
+                if (r.IsExpandable && _overviewCollapsed.Contains(r.NodeKey)) collapseSection = r.NodeKey;
+            }
+            if (collapseSection is not null && r.Depth > 1) continue;
+            result.Add(r);
+        }
+        return result;
+    }
+
+    /// <summary>树形总览展开/折叠按钮点击：切换节点折叠状态并刷新。</summary>
+    private void OverviewExpand_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement fe || fe.Tag is not EditorRow row) return;
+        if (!row.IsExpandable) return;
+        if (!_overviewCollapsed.Remove(row.NodeKey)) _overviewCollapsed.Add(row.NodeKey);
+        // v1.8.2.1：只重建总览树——RefreshChainViews 会连链列表/复选框一起重刷，
+        // 点箭头时链数据根本没变，全量刷新导致整个列表闪烁（视觉上像全局刷新）。
+        RefreshOverviewOnly();
+    }
+
+    private static string ActionKindLabel(ActionStepKind kind) => kind switch
+    {
+        ActionStepKind.Wait => "等待",
+        ActionStepKind.RunApplication => "启动程序",
+        ActionStepKind.RunService => "服务控制",
+        ActionStepKind.TriggerRule => "触发规则",
+        ActionStepKind.RunCommand => "执行命令",
+        ActionStepKind.SetDefaultAudio => "切换默认音频设备",
+        ActionStepKind.SetAudioVolume => "设置音量/静音",
+        ActionStepKind.SetServiceStartType => "修改服务启动类型",
+        ActionStepKind.FileOperation => "文件操作",
+        _ => "动作",
+    };
+
+    private static string ServiceKindLabel(ServiceActionKind kind) => kind switch
+    {
+        ServiceActionKind.Start => "启动",
+        ServiceActionKind.Stop => "停止",
+        _ => "保持",
+    };
+
+    /// <summary>把一条链按 Stage 展开为层级行：阶段标题 + 各链项，供总览与链视图共用。</summary>
+    private List<EditorRow> ChainOverviewRows(ChainConfig chain, string tag, bool showStageHeaders, bool draggable = false)
+    {
+        var rows = new List<EditorRow>();
+        var stages = chain.Items.GroupBy(i => Math.Max(0, i.Stage)).OrderBy(g => g.Key);
+        foreach (var group in stages)
+        {
+            if (showStageHeaders)
+            {
+                rows.Add(new EditorRow
+                {
+                    Category = L10n.Translate("阶段"),
+                    Text = L10n.Translate($"阶段 {group.Key}"),
+                    Description = L10n.Translate(chain.Parallel ? "同时执行" : "依次执行"),
+                    Depth = 2, Enabled = true, NavigateTag = tag,
+                });
+            }
+            foreach (var it in group)
+            {
+                string category, text, desc;
+                if (it.Kind == ChainItemKind.Application)
+                {
+                    var a = it.App;
+                    category = L10n.Translate("程序控制");
+                    // v1.8.2：程序项操作（启动/终止）直接体现在行文案上
+                    text = (it.AppOp == AppOperation.Terminate
+                        ? L10n.Translate("终止程序 ")
+                        : L10n.Translate("启动程序 ")) +
+                        (string.IsNullOrEmpty(a.Name) ? a.Path : a.Name);
+                    desc = string.IsNullOrEmpty(a.Path) ? "" : a.Path;
+                }
+                else if (it.Kind == ChainItemKind.Service)
+                {
+                    var svc = it.Service;
+                    category = L10n.Translate("服务控制");
+                    text = string.IsNullOrEmpty(svc.DisplayName) ? svc.Name : svc.DisplayName;
+                    desc = L10n.Translate(tag == "stop" ? ServiceKindLabel(svc.DisconnectAction)
+                                                        : ServiceKindLabel(svc.ConnectAction));
+                }
+                else
+                {
+                    var st = it.Action;
+                    category = st.Kind == ActionStepKind.Wait ? L10n.Translate("流程控制") : L10n.Translate("动作控制");
+                    text = L10n.Translate(ActionKindLabel(st.Kind));
+                    desc = RuleDisplay.ActionStepText(st, _draft);
+                }
+                rows.Add(new EditorRow
+                {
+                    Category = category, Text = text, Description = desc,
+                    Kind = tag == "stop" ? "stop" : "chain",
+                    Depth = showStageHeaders ? 3 : 2,
+                    Enabled = it.Enabled, NavigateTag = tag,
+                    Model = it,
+                    ShowDragHandle = draggable,
+                    // v1.8.2.2：链管理列表行带多选复选框（批量启停/删除的载体）；
+                    // 总览/投影行（draggable=false）不带。
+                    ShowSelectCheckBox = draggable,
+                });
+            }
+        }
+        return rows;
+    }
+
+    /// <summary>刷新规则总览、启动链投影与停止链投影；任一分类增删改后调用即自动出现。</summary>
+    private void RefreshChainViews()
+    {
+        if (_syncing) return;
+        _syncing = true;
+        try
+        {
+            RefreshOverviewOnly();
+            // v1.8.2：链列表的 ItemsSource 必须与总览分开建（列表行带拖动把手，总览行不带）；
+            // 否则切页签经 RefreshChainViews 覆盖后拖动把手/更多按钮就消失了。
+            var startListRows = ChainOverviewRows(_draft.StartChain, "chain", showStageHeaders: false, draggable: true)
+                .Where(r => r.Model is ChainItem).ToList();
+            var customStopRows = ChainOverviewRows(_draft.StopChain, "stop", showStageHeaders: false, draggable: true);
+            StartChainList.ItemsSource = startListRows;
+            StopChainList.ItemsSource = customStopRows;
+            TxtNoStartChain.Visibility = startListRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            TxtNoStopChain.Visibility = customStopRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ChkStartParallel.IsChecked = _draft.StartChain.Parallel;
+            ChkStopParallel.IsChecked = _draft.StopChain.Parallel;
+        }
+        finally { _syncing = false; }
+    }
+
+    /// <summary>v1.8.2.1：只重建总览树（OverviewList + 投影列表），不动链列表/复选框。
+    /// 展开箭头点击走这里：链数据没变时全量刷新会让整个列表重新容器化而闪烁。</summary>
+    private void RefreshOverviewOnly()
+    {
+        var overview = new List<EditorRow>
+        {
+            new() { Category = L10n.Translate("规则"), Text = _draft.Name,
+                    Description = _draft.Enabled ? "" : L10n.Translate("已禁用"),
+                    Depth = 0, Enabled = _draft.Enabled, NavigateTag = "overview",
+                    IsExpandable = true, IsExpanded = !_overviewCollapsed.Contains("rule"), NodeKey = "rule" },
+            new() { Category = L10n.Translate("触发条件"),
+                    Text = L10n.Translate("根组") + " " + _draft.Conditions.Logic,
+                    Description = RuleDisplay.ConditionSummary(_draft.Conditions),
+                    Depth = 1, NavigateTag = "conditions" },
+        };
+        if (_draft.Exclusions.Children.Count > 0)
+        {
+            overview.Add(new EditorRow
+            {
+                Category = L10n.Translate("触发条件"),
+                Text = L10n.Translate("排除条件"),
+                Description = RuleDisplay.ConditionSummary(_draft.Exclusions),
+                Depth = 1, NavigateTag = "conditions",
+            });
+        }
+        overview.Add(new EditorRow
+        {
+            Category = L10n.Translate("插入执行链"),
+            Text = L10n.Translate(_draft.StartChain.Parallel ? "同时执行" : "依次执行"),
+            Description = $"{_draft.StartChain.Items.Count}{L10n.Translate(" 项")}",
+            Depth = 1, NavigateTag = "start",
+            IsExpandable = true, IsExpanded = !_overviewCollapsed.Contains("start"), NodeKey = "start",
+        });
+        var startRows = ChainOverviewRows(_draft.StartChain, "start", showStageHeaders: false);
+        overview.AddRange(startRows.Select(r => new EditorRow
+        {
+            Category = r.Category, Text = r.Text, Description = r.Description,
+            Depth = r.Depth + 1, Enabled = r.Enabled, NavigateTag = r.NavigateTag,
+            Model = r.Model,
+        }));
+        overview.Add(new EditorRow
+        {
+            Category = L10n.Translate("拔出执行链"),
+            Text = L10n.Translate(_draft.StopChain.Parallel ? "同时执行" : "依次执行"),
+            Description = $"{_draft.StopChain.Items.Count}{L10n.Translate(" 项")}",
+            Depth = 1, NavigateTag = "stop",
+            IsExpandable = true, IsExpanded = !_overviewCollapsed.Contains("stop"), NodeKey = "stop",
+        });
+        var stopRows = StopInheritedRows();
+        overview.AddRange(stopRows.Select(r => new EditorRow
+        {
+            Category = r.Category, Text = r.Text, Description = r.Description,
+            Depth = r.Depth + 1, Enabled = r.Enabled, NavigateTag = "stop",
+            Model = r.Model,
+        }));
+        var customStopRows = ChainOverviewRows(_draft.StopChain, "stop", showStageHeaders: false, draggable: true);
+        overview.AddRange(customStopRows.Select(r => new EditorRow
+        {
+            Category = r.Category, Text = r.Text, Description = r.Description,
+            Depth = r.Depth + 1, Enabled = r.Enabled, NavigateTag = "stop",
+            Model = r.Model,
+        }));
+        overview.Add(new EditorRow
+        {
+            Category = L10n.Translate("执行策略"),
+            Text = L10n.Translate("触发延迟") + $" {_draft.Execution.TriggerDelayMs} ms",
+            Description = L10n.Translate("冷却") + $" {_draft.Execution.CooldownMs} ms",
+            Depth = 1, NavigateTag = "execution",
+        });
+        // 树形折叠：若「启动执行链」节点折叠，隐藏其下 Depth>=2 的项；停止链同理。
+        overview = ApplyOverviewCollapse(overview);
+        OverviewList.ItemsSource = overview;
+        // 投影列表与总览共用构建结果，随总览一起刷新（数据同源：启动链的停止策略投影）
+        StopInheritedList.ItemsSource = stopRows;
+        TxtNoStopInherited.Visibility = stopRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>停止执行链的自动投影：启动链中程序各自的停止策略 + 服务断开动作。</summary>
+    private List<EditorRow> StopInheritedRows()
+    {
+        var rows = new List<EditorRow>();
+        foreach (var it in _draft.StartChain.Items)
+        {
+            if (!it.Enabled) continue;
+            if (it.Kind == ChainItemKind.Application)
+            {
+                var a = it.App;
+                rows.Add(new EditorRow
+                {
+                    // v1.8.2：停止链投影行是「拔出硬件时的停止策略」，分类列写「拔出硬件」而非「程序停止」
+                    Category = L10n.Translate("拔出硬件"),
+                    Text = string.IsNullOrEmpty(a.Name) ? a.Path : a.Name,
+                    Description = RuleDisplay.DisconnectSummary(a.Disconnect),
+                    Depth = 2, Enabled = true, NavigateTag = "start", Model = it,
+                });
+            }
+            else if (it.Kind == ChainItemKind.Service && it.Service.DisconnectAction != ServiceActionKind.None)
+            {
+                var svc = it.Service;
+                rows.Add(new EditorRow
+                {
+                    Category = L10n.Translate("拔出硬件"),
+                    Text = string.IsNullOrEmpty(svc.DisplayName) ? svc.Name : svc.DisplayName,
+                    Description = L10n.Translate(ServiceKindLabel(svc.DisconnectAction)),
+                    Depth = 2, Enabled = true, NavigateTag = "start", Model = it,
+                });
+            }
+        }
+        return rows;
+    }
+
+    private void OverviewList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not EditorRow row) return;
+        var cat = row.Category;
+        if (cat == L10n.Translate("程序控制")) _startGroup = "apps";
+        else if (cat == L10n.Translate("服务控制")) _startGroup = "services";
+        else if (cat == L10n.Translate("流程控制") || cat == L10n.Translate("动作控制")) _startGroup = "actions";
+        SelectTab(row.NavigateTag);
+    }
+
+    private void BtnStartGroup_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string tag) _startGroup = tag;
+        SelectTab("start");
+    }
+
+    private void ChkStartParallel_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized || _syncing) return;
+        _draft.StartChain.Parallel = ChkStartParallel.IsChecked == true;
+        RefreshChainViews();
+    }
+
+    private void ChkStopParallel_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized || _syncing) return;
+        _draft.StopChain.Parallel = ChkStopParallel.IsChecked == true;
+        RefreshChainViews();
+    }
+
+    private void BtnStopStepEdit_Click(object sender, RoutedEventArgs e)
+    {
+        if (StopChainList.SelectedItem is not EditorRow row || row.Model is not ChainItem it)
+        {
+            ShowToast(L10n.Translate("请先选中要编辑的拔出项。"), ToastKind.Error);
+            return;
+        }
+        // v1.8.2：停止链项也可能是程序/服务/动作/流程——按类型打开对应编辑表单
+        _chainMenuForStop = true;
+        OpenChainItemForEdit(it);
+    }
+
+    private void BtnStopStepUp_Click(object sender, RoutedEventArgs e) => MoveStopChainRow(-1);
+    private void BtnStopStepDown_Click(object sender, RoutedEventArgs e) => MoveStopChainRow(+1);
+
+    private void MoveStopChainRow(int delta)
+    {
+        if (StopChainList.SelectedItem is not EditorRow row || row.Model is not ChainItem it)
+        {
+            ShowToast(L10n.Translate("请先在拔出链上选中要移动的项目。"), ToastKind.Error);
+            return;
+        }
+        var idx = _draft.StopChain.Items.IndexOf(it);
+        var to = idx + delta;
+        if (idx < 0 || to < 0 || to >= _draft.StopChain.Items.Count) return;
+        RecordUndoPoint();
+        _draft.StopChain.Items.RemoveAt(idx);
+        _draft.StopChain.Items.Insert(to, it);
+        RefreshChainViews();
+        if (StopChainList.ItemsSource is IEnumerable<EditorRow> rows)
+        {
+            var target = rows.FirstOrDefault(r => ReferenceEquals(r.Model, it));
+            if (target is not null) StopChainList.SelectedItem = target;
+        }
+    }
+
+    private void BtnStopStepDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (StopChainList.SelectedItem is not EditorRow row || row.Model is not ChainItem it)
+        {
+            ShowToast(L10n.Translate("请先选中要删除的拔出项。"), ToastKind.Error);
+            return;
+        }
+        RecordUndoPoint();
+        _draft.StopChain.Items.Remove(it);
+        RefreshChainViews();
+        ShowToast(L10n.Translate("已删除拔出项。"), ToastKind.Success);
+    }
+
+    private void StopChainList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncing) UpdateSelectionBars();
+    }
+
+    private void StopChainList_DoubleTapped(object sender, Microsoft.UI.Xaml.Input.DoubleTappedRoutedEventArgs e)
+    {
+        if (StopChainList.SelectedItem is EditorRow row && row.Model is ChainItem it)
+        {
+            e.Handled = true;
+            _chainMenuForStop = true;
+            OpenChainItemForEdit(it);
+        }
+    }
+
+    // ================================================================ 统一执行链（新建下拉菜单 / 编辑 / 移动）
+
+    /// <summary>v1.8.2：新建菜单的上下文——true = 从「停止执行链」的新建菜单打开。</summary>
+    private bool _chainMenuForStop;
+
+    /// <summary>启动链「新建 ▾」：记录上下文后弹出下拉菜单（菜单由 XAML Flyout 声明）。</summary>
+    private void BtnChainAdd_Click(object sender, RoutedEventArgs e) => _chainMenuForStop = false;
+
+    /// <summary>新建菜单项点击：程序 / 服务 / 动作 / 流程 / 从启动项导入（v1.8.2）。</summary>
+    private void ChainAddMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement fe || fe.Tag is not string kind) return;
+        switch (kind)
+        {
+        case "app":
+            EnterAppEditNew(stopChain: _chainMenuForStop);
+            break;
+        case "svc":
+            EnterSvcEditNew(stopChain: _chainMenuForStop);
+            break;
+        case "action":
+            EnterActionEditNewForKind(flowOnly: false, stopChain: _chainMenuForStop);
+            break;
+        case "flow":
+            EnterActionEditNewForKind(flowOnly: true, stopChain: _chainMenuForStop);
+            break;
+        case "import":
+            BtnAppImport_Click(sender, e);
+            break;
+        }
+    }
+
+    /// <summary>停止链「新建 ▾」：记录上下文（保存后落到 StopChain）。</summary>
+    private void BtnStopStepAdd_Click(object sender, RoutedEventArgs e) => _chainMenuForStop = true;
+
+    /// <summary>统一链「编辑所选」：按选中行类型打开对应表单。</summary>
+    private void BtnChainEdit_Click(object sender, RoutedEventArgs e)
+    {
+        if (StartChainList.SelectedItem is not EditorRow row || row.Model is not ChainItem it)
+        {
+            ShowToast(L10n.Translate("请先在链上选中要编辑的项目。"), ToastKind.Error);
+            return;
+        }
+        OpenChainItemForEdit(it);
+    }
+
+    /// <summary>统一链「上移/下移」：交换链项顺序（跨阶段边界同样允许，阶段号不变）。</summary>
+    private void BtnChainMoveUp_Click(object sender, RoutedEventArgs e) => MoveChainRow(-1);
+
+    private void BtnChainMoveDown_Click(object sender, RoutedEventArgs e) => MoveChainRow(+1);
+
+    private void MoveChainRow(int delta)
+    {
+        if (StartChainList.SelectedItem is not EditorRow row || row.Model is not ChainItem it)
+        {
+            ShowToast(L10n.Translate("请先在链上选中要移动的项目。"), ToastKind.Error);
+            return;
+        }
+        var idx = _draft.StartChain.Items.IndexOf(it);
+        var to = idx + delta;
+        if (idx < 0 || to < 0 || to >= _draft.StartChain.Items.Count) return;
+        RecordUndoPoint();
+        _draft.StartChain.Items.RemoveAt(idx);
+        _draft.StartChain.Items.Insert(to, it);
+        LoadAppList(selectFirst: false);
+        RefreshChainViews();
+        // 保持选中便于连续移动
+        if (StartChainList.ItemsSource is IEnumerable<EditorRow> rows)
+        {
+            var target = rows.FirstOrDefault(r => ReferenceEquals(r.Model, it));
+            if (target is not null) StartChainList.SelectedItem = target;
+        }
+    }
+
+    /// <summary>统一链选中变化：刷新批量工具条（链行用复选框多选）。</summary>
+    private void StartChainList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncing) UpdateSelectionBars();
+    }
+
+    /// <summary>统一链双击行：按类型打开对应编辑表单（与总览树一致）。</summary>
+    private void StartChainList_DoubleTapped(object sender, Microsoft.UI.Xaml.Input.DoubleTappedRoutedEventArgs e)
+    {
+        if (StartChainList.SelectedItem is EditorRow row && row.Model is ChainItem it)
+        {
+            e.Handled = true;
+            OpenChainItemForEdit(it);
+        }
+    }
+
+    // ================================================================ 空态新建入口（任务书 Phase 5：空状态提供直接新建入口）
+    // v1.8.0：链空态不再内置新建按钮，仅保留条件空态入口。
+
+    private void EmptyNewCond_Click(object sender, RoutedEventArgs e) => BtnAddLeaf_Click(sender, e);
 }

@@ -43,6 +43,14 @@ public:
     // 全量快照（低频，仅在必要时调用）
     static std::vector<ProcessSnapshot> snapshot();
 
+    // 轻量快照（第 6 轮 A：daemon CPU 优化）：只走 Toolhelp32 遍历，
+    // 逐进程 OpenProcess + QueryFullProcessImageNameW 取可执行路径是
+    // 全量快照里最贵的一步（实测约占 40%），而事件源进程条件绝大多数
+    // 只按进程名匹配，根本不需要路径。
+    //   withPaths=false → executablePath 留空，creationTime 不取；
+    //   withPaths=true  → 仍取路径（条件里出现路径形态的 pattern 时需要）。
+    static std::vector<ProcessSnapshot> snapshotLight(bool withPaths);
+
     // 按完整路径查找（大小写不敏感，兼顾同名不同路径）
     static std::vector<ProcessSnapshot> findByPath(const std::wstring& exePath);
 

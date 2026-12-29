@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 统一编辑页外壳（重构任务书 P0-3 HlEditorFormShell）：
+     Header（标题 + 提示）| Content（宿主填充的表单内容）| Footer（取消编辑 + 保存）。
+     四个编辑页（条件/程序/服务/动作）共用此框架，统一标题位置、返回操作、保存取消位置。 -->
+<UserControl
+    x:Class="PlugOrbit.Controls.HlEditorFormShell"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border Style="{StaticResource HlCard}" Padding="16">
+        <Grid RowSpacing="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 1. 标题行：左标题+提示，右上「取消编辑」「保存」 -->
+            <Grid Grid.Row="0" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" Text="编辑" Style="{StaticResource HlCardTitle}" />
+                    <TextBlock x:Name="HintText" Text=""
+                               Style="{StaticResource HlCaption}"
+                               Foreground="{ThemeResource HlSecondaryTextBrush}" />
+                </StackPanel>
+                <Button Grid.Column="1" x:Name="CancelButton" Content="取消编辑"
+                        Click="CancelButton_Click"
+                        Style="{StaticResource HlButton}"
+                        MinHeight="36" VerticalAlignment="Center" />
+                <Button Grid.Column="2" x:Name="SaveButton" Content="保存"
+                        Click="SaveButton_Click"
+                        Style="{StaticResource HlPrimaryButton}"
+                        MinHeight="36" VerticalAlignment="Center" />
+            </Grid>
+
+            <!-- 2. 表单内容：宿主通过 Content 属性填充（保持滚动/宽度由外层统一管理） -->
+            <ContentPresenter Grid.Row="1" x:Name="ContentHost"
+                              HorizontalContentAlignment="Stretch" />
+
+            <!-- 3. 提示行：校验错误等即时反馈（替代各表单散落的错误提示，不弹 Toast 打断） -->
+            <TextBlock Grid.Row="2" x:Name="ErrorText" Text=""
+                       Visibility="Collapsed" TextWrapping="Wrap"
+                       Style="{StaticResource HlCaption}"
+                       Foreground="{ThemeResource HlErrorBrush}" />
+        </Grid>
+    </Border>
+</UserControl>

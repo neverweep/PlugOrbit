@@ -78,7 +78,7 @@
 | 启动/停止服务（单服务 + 批量合并一次 UAC） | 完整 | `ServiceManager.cpp:329,347`；规则级 services + 动作链 RunService 双入口 |
 | 服务名注入防护（提权命令行） | 完整 | `ServiceManager.cpp:44`（拒绝 cmd 元字符/引号/控制字符） |
 | 服务状态变化事件（事件源条件） | **已实现（第 5 轮续：事件源条件，非等待/启动类型修改）** | `EventSourceType::Service=6` + `ServiceConditionType{Running,Stopped}` + `SourceContext.services`；`ConditionEval` Service 分支（大小写不敏感、未采集不误触发）；daemon `collectSourceContext` 只查被引用服务名的 `ServiceManager::QueryState`（无服务规则零系统调用）；`RuleEngine::updateSourceContext` `sameSvc` 差分 → 启停触发重求值；UI 事件源下拉「服务」+ 服务名/状态下拉；ModelJson/C#/IPC 全链路；2 项单测 |
-| 等待达到状态 / 启动类型修改 | 未实现 | 无 ChangeServiceConfig/等待逻辑 |
+| 等待达到状态 / 启动类型修改 | **完整（第 6 轮 B，审计 1.6）** | `ServiceManager::SetStartType`（`ChangeServiceConfigW` + UAC `sc.exe` 兜底 + `QueryServiceConfigW` 读回复核）、`WaitForTargetState`（目标状态 1/4 + 超时 0..600000ms）；`ActionStepKind::SetServiceStartType=7` + `service_wait_for_state`/`service_target_state`/`service_wait_timeout_ms`/`service_start_type` 全链路（C++ JSON ↔ C# IPC ↔ 规则编辑器动作链表单 ↔ 试运行摘要）；`ServiceStepTests.cpp` 实机读回校验 + 单测 |
 | 计划任务（枚举/启停） | **部分（第 4 轮续：枚举已实现，启停未做）** | 枚举：daemon `StartupManager::enumerateScheduledTasks`（ITaskService COM）+ UI `LocalCapabilities.ScanScheduledTasks`（动态 COM Schedule.Service，Category=5，递归子文件夹）——只读，启停待做 |
 
 ### 1.7 电源 / 会话（5.7）—— `完整`（第 4 轮续：电源/会话事件源条件）
@@ -103,7 +103,7 @@
 | --- | --- | --- |
 | 卷挂载/卸载事件、卷标/盘符/容量条件 | 完整 | `StorageMonitor.cpp:350-365,464-481` |
 | 剩余空间阈值 | **完整（第 4 轮续）** | `StorageMonitor` 两处 `GetDiskFreeSpaceExW` 已读 freeBytes → 新增属性 `free_bytes`/`free_text`；`ConditionEval` 属性匹配新增 `free_capacity`（复用 `MatchCapacity`，支持 >=/<=/</>/= 与 GB/MB 单位）；UI 属性下拉加「剩余容量」选项（L10n 1268 对称）；2 项条件单测（阈值语义 + 与 capacity 不串用）通过；**实机限制**：存储监控只收可移动盘（USB/SD），本机无可移动盘无法实机验证卷属性 |
-| 文件复制/移动/备份动作 | 未实现 | 无 CopyFileW/SHFileOperation/IFileOperation 引用（grep 证实，合规默认不做删除类） |
+| 文件复制/移动/备份动作 | **完整（第 7 轮，审计 1.10）** | `src/process/FileAction.{h,cpp}`（复制文件 / 递归复制目录 / 移动文件 / 创建目录；支持 `%USERPROFILE%` 等环境变量、默认不覆盖、自动建目标父目录；拒绝盘根/通配符/目标位于源内，支持取消；**不做任何删除**）；`ActionStepKind::FileOperation=8` + `file_op`/`file_source`/`file_destination`/`file_overwrite`/`file_create_dirs` 全链路（C++ JSON ↔ C# IPC ↔ 规则编辑器动作链表单 ↔ 试运行摘要 ↔ 规则执行日志）；`tests/FileActionTests.cpp` 8 项单测；实机探针 `scripts/probe-file-action.py` 与 UIA 表单探针 `scripts/probe-file-action-ui.py` 均 PASS |
 
 ### 1.11 通知 / 交互（5.11）—— `部分`
 
@@ -200,8 +200,13 @@
 
 ## 4. 测试基线
 
-- C++ 单元测试 192 项（187 基线 + 第 5 轮新增 5：3 PowerShell 命令执行器 + 2 服务状态事件源；本机现役 `build-vs\Release\PlugOrbitTests.exe` 为旧二进制，新 5 项待在带 VS2026 的机器上 `build.bat` 确认）。
-- `check_l10n.py`：1328 键对称、en-US 无 CJK、源码字符串全覆盖。
+- C++ 单元测试 **231 项**（192 基线 + 第 6 轮 A 新增 20 项 `SourceNeeds` + 第 5/6 轮 11 项服务状态/步骤 + 第 7 轮 8 项文件操作）。
+  本机 MSVC（VS2026）实测：`build-vs\Release\PlugOrbitTests.exe` → **231 passed / 0 failed**；
+  MinGW 基线对照见 `docs/PERF_REPORT.md`。
+- `check_l10n.py`：1360 键对称、en-US 无 CJK、源码字符串全覆盖。
+- daemon 资源实测：`scripts/probe-daemon-idle.py`（空闲 CPU / WS / Private / 句柄 / 线程，
+  `--config-dir` 可切换配置场景）+ `tests/BenchCollection.cpp`（采集层 micro-benchmark）。
+  第 6 轮 A 的优化前后对照见 `docs/PERF_REPORT.md`（空配置 CPU **1.43% → 0.47% 单核，−67%**）。
 - `Smoke-Build.ps1`：release 产物 + IPC 管道 9 项冒烟。
 - 真机验收：`scripts/acceptance/Acceptance-WinUI.ps1`（硬件相关项需实机，标记见 TEST_REPORT）。
 - 实机 IPC 探针：`scripts/probe-waitforprocess.py`（双程序顺序执行，PASS×2）、`scripts/probe-priority.py`（同轮双规则优先级次序，PASS×2）、`scripts/probe-state-persist.py`（重启后触发计数连续，PASS×2）、`scripts/probe-rearm.py`（持续满足周期重执行，PASS×2）。

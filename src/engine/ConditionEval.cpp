@@ -449,7 +449,7 @@ bool EvaluateSourceLeaf(const ConditionNode& node, const SourceContext& src,
         // Running = 有匹配进程在跑；NotRunning = 系统里没有匹配进程。
         bool found = false;
         std::wstring hitName;
-        for (const auto& p : src.processes) {
+        for (const auto& p : src.Processes()) {
             const bool nameHit = s.process.pattern.empty() ||
                                  matcher::MatchText(p.name, s.process) ||
                                  matcher::MatchText(p.path, s.process);
@@ -472,7 +472,7 @@ bool EvaluateSourceLeaf(const ConditionNode& node, const SourceContext& src,
             if (detail) *detail = L"Window (no title/class pattern): not met";
             return false;
         }
-        for (const auto& w : src.windows) {
+        for (const auto& w : src.Windows()) {
             if (w.title.empty() && w.className.empty()) continue;
             if (hasTitle && !matcher::MatchText(w.title, s.windowTitle)) continue;
             if (hasClass && !matcher::MatchText(w.className, s.windowClass)) continue;
@@ -570,7 +570,7 @@ bool EvaluateSourceLeaf(const ConditionNode& node, const SourceContext& src,
         const std::wstring want = utils::ToLower(s.serviceName);
         bool found = false;
         bool running = false;
-        for (const auto& kv : src.services.running) {
+        for (const auto& kv : src.Services().running) {
             if (kv.first == want) {
                 found = true;
                 running = kv.second;

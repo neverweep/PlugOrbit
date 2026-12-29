@@ -20,7 +20,8 @@ void EventDispatcher::dispatch(const DeviceEvent& e) {
 
     // 快照读取：本函数在硬件监视线程上执行，config_ 会被 IPC 线程原地修改，
     // 直接引用不加锁的 config() 会与之竞争（读到 realloc 中途的 vector/wstring）。
-    const Settings s = ConfigManager::instance().snapshot().settings;
+    // 第 6 轮 A：只取 settings（结构体拷贝），不再深拷贝整份配置。
+    const Settings s = ConfigManager::instance().settingsSnapshot();
     int debounceMs = 0;
     switch (e.deviceType) {
     case DeviceType::USB: debounceMs = s.usbDebounceMs; break;

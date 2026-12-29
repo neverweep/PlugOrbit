@@ -91,7 +91,7 @@ bool handleDevice(const Message& req, Message& resp) {
     using namespace hl::ipc;
     if (req.type == msg::kDeviceList) {
         auto devices = DeviceRegistry::instance().list();
-        const auto metas = ConfigManager::instance().snapshot().deviceMetas;
+        const auto metas = ConfigManager::instance().deviceMetasSnapshot();
         // 可选筛选（不传时全量返回，向后兼容）：
         //   state: connected | disconnected | ignored | all
         //   ignored: true/false（显式按忽略标记过滤）
@@ -252,7 +252,7 @@ bool handleRule(const Message& req, Message& resp, std::wstring& err) {
         ctx.source = RuleEngine::instance().sourceContext();
         std::vector<std::wstring> paths;
         for (const auto& r : rules)
-            for (const auto& a : r.applications) if (!a.path.empty()) paths.push_back(a.path);
+            for (const auto& a : r.applicationsOf(ChainPhase::Start)) if (!a.path.empty()) paths.push_back(a.path);
         std::sort(paths.begin(), paths.end());
         paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
         if (!paths.empty()) {
@@ -281,7 +281,7 @@ bool handleRule(const Message& req, Message& resp, std::wstring& err) {
         if (!modeljson::ruleFromJson(rj, r, err)) return true;
         if (r.id.empty()) r.id = newRuleId();
         if (r.name.empty()) r.name = r.id;
-        for (auto& a : r.applications) if (a.id.empty()) a.id = newAppId(r.id);
+        for (auto& it : r.startChain.items) if (it.kind == ChainItemKind::Application && it.app.id.empty()) it.app.id = newAppId(r.id);
         const bool created = req.type == msg::kRuleCreate;
         err.clear();
         bool ok = cm.mutateRules([&](std::vector<RuleConfig>& rules) {
@@ -510,7 +510,7 @@ bool handleRuleImport(const Message& req, Message& resp, std::wstring& err) {
             if (dupName) r.name = baseName + L" (" + std::to_wstring(++suffix) + L")";
         }
     }
-    for (auto& a : r.applications) if (a.id.empty()) a.id = newAppId(r.id);
+    for (auto& it : r.startChain.items) if (it.kind == ChainItemKind::Application && it.app.id.empty()) it.app.id = newAppId(r.id);
     const bool ok = cm.mutateRules([&](std::vector<RuleConfig>& rules) {
         rules.push_back(r);
         return true;
@@ -647,7 +647,7 @@ bool handleApplication(const Message& req, Message& resp, std::wstring& err) {
         ProcessIndex procIdx;
         bool procIdxBuilt = false;
         for (const auto& r : cfg.rules) {
-            for (const auto& a : r.applications) {
+            for (const auto& a : r.applicationsOf(ChainPhase::Start)) {
                 Json j = Json::object();
                 j["id"] = utils::WideToUtf8(a.id);
                 j["enabled"] = a.enabled;
@@ -702,26 +702,32 @@ bool handleApplication(const Message& req, Message& resp, std::wstring& err) {
             condGroup["logic"] = "AND";
             condGroup["conditions"] = Json::array();
             wrapper["conditions"] = condGroup;
-            Json apps = Json::array();
-            apps.push_back(aj);
-            wrapper["applications"] = apps;
+            Json chain = Json::object();
+            Json items = Json::array();
+            Json item = Json::object();
+            item["kind"] = "application";
+            item["app"] = aj;
+            items.push_back(item);
+            chain["items"] = items;
+            wrapper["start_chain"] = chain;
             RuleConfig tmp;
             std::wstring perr;
-            if (!modeljson::ruleFromJson(wrapper, tmp, perr) || tmp.applications.empty()) {
+            if (!modeljson::ruleFromJson(wrapper, tmp, perr) || tmp.applicationsOf(ChainPhase::Start).empty()) {
                 err = L"Failed to parse application: " + perr;
                 return true;
             }
-            a = tmp.applications.front();
+            a = tmp.applicationsOf(ChainPhase::Start).front();
             if (a.id.empty()) a.id = appId.empty() ? newAppId(ruleId) : appId;
         }
 
         bool ok = cm.mutateRules([&](std::vector<RuleConfig>& rules) {
             for (auto& r : rules) {
                 if (r.id != ruleId) continue;
+                auto& items = r.startChain.items;
                 if (req.type == msg::kAppDelete) {
-                    for (size_t i = 0; i < r.applications.size(); ++i) {
-                        if (r.applications[i].id == appId) {
-                            r.applications.erase(r.applications.begin() + i);
+                    for (size_t i = 0; i < items.size(); ++i) {
+                        if (items[i].kind == ChainItemKind::Application && items[i].app.id == appId) {
+                            items.erase(items.begin() + i);
                             return true;
                         }
                     }
@@ -729,14 +735,20 @@ bool handleApplication(const Message& req, Message& resp, std::wstring& err) {
                     return false;
                 }
                 bool replaced = false;
-                for (auto& existing : r.applications) {
-                    if (existing.id == a.id) { existing = a; replaced = true; break; }
+                for (auto& existing : items) {
+                    if (existing.kind == ChainItemKind::Application && existing.app.id == a.id) {
+                        existing.app = a; replaced = true; break;
+                    }
                 }
                 if (req.type == msg::kAppUpdate && !replaced) {
                     err = L"Application not found: " + a.id;
                     return false;
                 }
-                if (!replaced) r.applications.push_back(a);
+                if (!replaced) {
+                    ChainItem it; it.kind = ChainItemKind::Application; it.app = a;
+                    it.enabled = a.enabled; it.askUser = a.askUser;
+                    items.push_back(std::move(it));
+                }
                 return true;
             }
             err = L"Rule not found: " + ruleId;

@@ -41,6 +41,38 @@ std::vector<ProcessSnapshot> ProcessDetector::snapshot() {
     return out;
 }
 
+std::vector<ProcessSnapshot> ProcessDetector::snapshotLight(bool withPaths) {
+    std::vector<ProcessSnapshot> out;
+    HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (hSnap == INVALID_HANDLE_VALUE) return out;
+    out.reserve(128);
+    PROCESSENTRY32W pe{};
+    pe.dwSize = sizeof(pe);
+    if (Process32FirstW(hSnap, &pe)) {
+        do {
+            ProcessSnapshot s;
+            s.pid = pe.th32ProcessID;
+            s.parentPid = pe.th32ParentProcessID;
+            // Toolhelp32 的 szExeFile 已经是进程名，无需任何额外系统调用。
+            s.processName = pe.szExeFile;
+            if (withPaths && pe.th32ProcessID != 0 && pe.th32ProcessID != 4) {
+                // 只有「条件里出现路径形态的 pattern」时才取路径。
+                HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pe.th32ProcessID);
+                if (hProc) {
+                    DWORD len = MAX_PATH;
+                    wchar_t path[MAX_PATH]{};
+                    if (QueryFullProcessImageNameW(hProc, 0, path, &len))
+                        s.executablePath = path;
+                    CloseHandle(hProc);
+                }
+            }
+            out.push_back(std::move(s));
+        } while (Process32NextW(hSnap, &pe));
+    }
+    CloseHandle(hSnap);
+    return out;
+}
+
 ProcessIndex ProcessIndex::build() {
     ProcessIndex idx;
     for (auto& s : ProcessDetector::snapshot()) {

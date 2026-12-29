@@ -616,3 +616,350 @@
 - UI（WinUI）完整构建待 VS2026 环境确认。
 - daemon 的 MinGW 构建仅作本地验证用；正式发布仍走 VS2026 MSVC 构建（winrt 探测保留）。
 - 能力矩阵剩余：1.4 显示写入、1.9 蓝牙动作、1.10 文件复制、1.11 Windows 通知、1.12 外部事件 API、1.6 等待达到状态/启动类型修改、完整 R5 恢复层。
+
+
+## 第 6 轮收尾：MSVC 验证、UI 构建修复与第 6 轮 B 表单补齐（2026-12-29）
+
+### 背景
+
+第 6 轮 A（daemon CPU/内存优化）与 B（服务等待达到状态 / 启动类型修改）的 C++ 改动在无 MSVC 的机器上用 MinGW 验证（212 passed），留下三项待办：MSVC 正式构建、UI 常规构建 PRI 生成异常、第 6 轮 B 的 UI 表单入口。
+
+### 构建阻塞修复（均为真实缺陷）
+
+1. **WMC9999（XamlCompiler）**：`OverviewPage.xaml` 的 `DataTemplate` 内 `x:Bind StatusDot` 与页面级 `x:Name="StatusDot"` 重名，绑定路径解析失败；WinAppSDK 1.8.260803003 的 XamlCompiler 缺少 `ErrorMessages.resources`，把原始错误掩盖为 WMC9999。把 `RuleActivityRowViewModel.StatusDot` 改名为 `StatusDotBrush` 并同步 XAML，页面级控件名保持不变（UIA 依赖不受影响）。
+2. **PRI175/222（makepri）**：历史遗留的 `build-ui\`、`artifacts\`、`release\` 目录被 MSBuild 默认 `**\*.xaml` 与布局通配扫进 `Page`/`Resource`，`filtered.layout.resfiles` 含 240 条重复名 PNG/旧资源，导致 PRI 索引参数错误。在 `PlugOrbit.UI.csproj` 增加 `DefaultItemExcludes` 排除这些目录，常规构建（含 PRI 生成）恢复 0 错误。
+3. **MSVC 严格编译/链接**：`DryRun.cpp` 匿名 namespace 内重复定义 `ActionStepLine` 与头文件声明触发 ADL 歧义（移出匿名 namespace）；`ServiceManager.cpp` 三处 Win32 API 参数严格类型（`SERVICE_NO_CHANGE` 误作 `LPCWSTR`、`DWORD&` 传 0、`BYTE[4096]` 未转 `LPQUERY_SERVICE_CONFIGW`）；`NetworkMonitor.cpp` `WlanSessionImpl` 定义为 `class` 而头文件声明为 `struct`，MSVC name mangling 不一致导致 LNK2001（统一为 `struct`）。
+
+### 第 6 轮 B UI 补齐
+
+C++ 引擎已支持「RunService 等待达到目标状态」与 `SetServiceStartType=7`，UI 侧补齐全链路：`Models.cs` 枚举/4 字段、`IpcLauncherService.cs` 解析与序列化、`RulePage.xaml.cs` 克隆、`RuleDisplay.cs` 中英摘要（顺带补齐音频动作摘要）；`RuleEditorPage.xaml/.cs` 新增步骤类型「修改服务启动类型」、服务等待勾选/目标状态/超时表单、启动类型表单与读写校验。同时修复 `TryCommitActionForm` 将步骤类型 clamp 到 4 导致音频动作（5/6）被保存成 RunCommand 的旧 bug，音频字段改由独立 case 提交。中英资源键补齐至 **1343 对称**。
+
+### 验证
+
+- VS2026 MSVC Release 全量构建 0 错误；`build-vs\Release\PlugOrbitTests.exe` **223 passed / 0 failed**。
+- `dotnet build PlugOrbit.UI.csproj -c Release`（含 PRI）0 错误，`PlugOrbit.pri` 1,459,696 字节；`check_l10n.py` 1343 键对称、en-US 零 CJK、源码全覆盖。
+- `Smoke-Build.ps1` 9/9 PASS；release 与 `D://Program Files\PlugOrbit` 关键产物同步，用户 `config/rules.json` 保留。
+
+
+## 第 7 轮：文件操作动作（v1.3.0，审计 1.10；未 commit）
+
+- **范围**：动作链新增 `FileOperation=8`（复制文件 / 递归复制目录 / 移动文件 / 创建目录），只做复制与移动、不做删除；默认不覆盖、自动建目标父目录、支持 `%USERPROFILE%` 等环境变量、拒绝盘根/通配符/目标位于源内、支持取消中断。
+- **实现**：`src/process/FileAction.{h,cpp}` 纯 Win32 内核；`Types.h` / `ModelJson.cpp` / `DryRun.cpp`（顺带补 SetDefaultAudio/SetAudioVolume 摘要）/ `RuleEngine.cpp` 执行与日志；`CMakeLists.txt` 接入 daemon 与测试目标。
+- **UI 全链路**：`Models.cs`、`IpcLauncherService.cs`、`RulePage.xaml.cs` 克隆、`RuleDisplay.cs` 中英摘要、`RuleEditorPage.xaml/.cs` 新下拉项「文件操作」与表单（`CmbActionFileOp`、`TxtActionFileSource/Destination`、`ChkActionFileOverwrite/CreateDirs/Ask`）及读写校验；中英语言包 1360 键对称。
+- **验证**：MSVC Release 0 错误；`PlugOrbitTests.exe` **231 passed / 0 failed**（新增 8 项 `FileActionTests.cpp`）；`dotnet build -c Release` 含 PRI 0 错误；`check_l10n.py` 1360 键对称；实机 IPC 探针 `scripts/probe-file-action.py` PASS（4 步执行 + 4 条 File action 日志）；UIA 表单探针 `scripts/probe-file-action-ui.py` PASS（19 项断言，含落盘 JSON 校验）。
+- **版本号**：6 个同步点 1.2.0 → 1.3.0（app.manifest、resources/app.manifest、resources/app.rc.in、CMakeLists.txt、PlugOrbit.UI.csproj、AboutPage.xaml.cs）。
+- **清理**：删除 `artifacts/toolchain/`（1.63 GB）、`build-ui/`（235 MB）、v1.0.1/1.0.2/1.0.3 历史 zip（253 MB）及一次性探针/日志/截图目录，共释放约 2.13 GB；保留 `artifacts/screenshots/`、v1.2.0 zip、`artifacts/test-uninstall.py` 与 `verify-stability.ps1`。
+
+
+## 第 8 轮：规则层级总览 + 双执行链 UI 布局修复（v1.4.0；未 commit）
+
+- **背景**：第 7 轮后的 v1.4.0 双链改造在实机截图中发现布局问题，本轮定位并修复。
+- **根因**：`RuleEditorPage.xaml` 编辑器内容容器 `<Grid VerticalAlignment="Top">` 没有 `RowDefinitions`，8 个面板（Overview / StartHeader / StopChain / Conditions / Apps / Services / Actions / Execution）全部叠在同一 Grid 单元格，靠 `Visibility` 互斥。当 `PanelStartHeader` 与 `PanelApps` 同时显示（启动链页要同时展示页头与分类编辑区）时发生重叠。
+- **修复**：
+  - 内容 Grid 增加 9 个 `RowDefinition Height="Auto"`，8 个面板分别指定 `Grid.Row="0..7"`，互不重叠。
+  - `PanelStartHeader` / `PanelStopChain` / `PanelApps` / `PanelServices` / `PanelActions` 容器由 `Grid` 改为 `StackPanel`，消除隐式叠放。
+  - 启动链页头重排：标题 → 说明 → 三个分类按钮（程序控制/服务控制/动作与流程控制）→ 链执行顺序卡片；`StartChainList` 高度 216→120。新增 `TxtNoStartChain` / `TxtNoStopInherited` / `TxtNoStopChain` 三个空态。
+  - `SelectTab` 在 `resolved == "start"` 分支补 `ExitEditView()`、按 `_startGroup` 同步三个列表视图 `Visibility`、并调用 `RefreshStartGroupButtons()` 刷新按钮主/普通样式高亮。
+  - 程序控制/服务控制/动作与流程控制区加分类标题（`HlCardTitle`）与 `Margin="0,12,0,0"`，与页头区分。
+  - 动作链页头说明更新为新语义（自动进入启动/停止链，同阶段并行），取代旧的「启动程序/服务之后依次执行」。
+- **验证**：`dotnet build -c Release` 0 错误；`check_l10n.py` **1392 键**对称；`PlugOrbitTests.exe` **232 passed / 0 failed**；`Smoke-Build.ps1` **9/9 PASS**；实机逐页截图核对启动执行链（程序控制/服务控制/动作与流程控制三分类切换 + 高亮）、停止执行链排版正常。
+
+
+## 第 9 轮：规则编辑器 UI/UX 系统性改造（v1.5.0，任务书 Phase 2–6；未 commit）
+
+- **架构**：新建 `src/ui/Controls/` 组件目录，新增 `HlEmptyState`（统一空态 + 可新建入口）、`HlEditorToolbar`（顶部操作栏：保存唯一主按钮、撤销/重做轻量图标、保存 loading、未保存提示）、`HlBatchToolbar`（统一批量工具条）、`HlEditorDrawer`。
+- **页头**：`EditorToolbar`（保留 BtnUndo/BtnRedo/BtnDryRunDraft/BtnCancel/BtnSave 代理）+ `RuleInfoHeader`（规则名称/启用/优先级一行 + 描述折叠）。
+- **PanelStart（Phase 4）**：`PanelStartHeader` + `PanelApps/PanelServices/PanelActions` 合并为统一 `PanelStart`（ChainOverview + CategoryTabs 带数量 + ConfigList），数据投影自 StartChain，操作后实时刷新。
+- **编辑抽屉（Phase 3）**：`EnterView` 改为在面板内展开右侧编辑区（460px 的 `XxxEditViewHost`），列表保持可见；`ExitEditView` 收起所有编辑区；行双击直接编辑。
+- **PanelOverview（Phase 5）**：总览升级为可折叠树形（展开箭头、IsExpandable/NodeKey、折叠过滤）。
+- **PanelStop**：自动投影区加「自动生成·只读」徽章与说明；自定义停止步骤支持拖拽排序 + 说明。
+- **PanelExecution**：5 字段改 `WrapPanel` 自适应折行；时间窗关闭时折叠隐藏详情；「适用日」改为周一至周日复选框组（统一星期选择控件）。
+- **删除前确认**：批量删除与行菜单删除经 `DialogHost` 确认后执行（可撤销）。
+- **语言包**：`check_l10n.py` 1416 键对称；版本号 6 处同步 1.4.0 → 1.5.0。
+- **验证**：UI 构建 0 错误；`PlugOrbitTests.exe` 232 passed；`Smoke-Build.ps1` 9/9；实机截图：规则总览树、启动执行链分类标签带数量、右侧编辑区（程序/条件）展开、执行策略 WrapPanel 与时间窗折叠、星期复选框组。
+
+
+## 第 10 轮：统一执行链简化（v1.6.0；未 commit）
+
+- **需求**：用户反馈「编辑界面太复杂了，没有单独的程序控制、服务控制，只有一个链条，链上可以新建和编辑所有程序、服务、动作和流程」。
+- **XAML（RuleEditorPage.xaml）**：
+  - `PanelStart` 移除三个分类 Tab，改为**统一链工具栏**（`BtnChainAdd` 新建 / `BtnChainEdit` 编辑所选 / `BtnChainUp` 上移 / `BtnChainDown` 下移 / `BtnAppImport` 从启动项导入 / `BtnAppRestore` 恢复自启动）。
+  - `StartChainList` 改为可交互列表（`SelectionMode="Single"`、可拖拽重排、双击编辑、高 360），复用 `HlOverviewRowTemplate`（带阶段分组头行）。
+  - `ChainSelectionBar` 统一链批量工具条（全选/批量禁用/启用/删除/取消选择，Tag="chain"）。
+  - `PanelApps/PanelServices/PanelActions` 仅保留 `XxxEditViewHost` 编辑表单容器，由「新建/编辑所选」按 `ChainItem.Kind` 展开对应表单。
+  - 修复此前脚本重建面板造成的标签不平衡（`PanelStart` 缺闭合 `</StackPanel>`）与 `AppEditView` 丢失的高级设置/停止策略区（从 HEAD 版本 1074–1179 行回补）。
+- **代码（RuleEditorPage.xaml.cs）**：
+  - `LoadAppList` 重写为统一链加载：`ChainOverviewRows(StartChain)` 过滤 `Model is ChainItem` 的行直接绑定 `StartChainList`；`LoadSvcList/LoadActionList` 委托到 `LoadAppList`。
+  - `ListKind/ListOf/BarOf` 支持 `"chain"` kind；`SetEnabled/DeleteRows/SetRowsEnabled` 增加 `ChainItem` 分支（新增 `RemoveChainItemOf` 按底层对象删除）。
+  - `EditorRow_DoubleTapped` 增加 `"chain"` 分支 → `OpenChainItemForEdit(it)`：按 `Kind` 分流到 App/Svc/Action 表单。
+  - 新增 `BtnChainAdd_Click`（MenuFlyout 三项：程序/服务/动作流程）、`BtnChainEdit_Click`、`BtnChainMoveUp/Down_Click`（`MoveChainRow`）、`StartChainList_SelectionChanged/DoubleTapped`。
+  - `EnterView` 调用点全部改为传编辑表单自身（`EnterView(AppEditView, AppEditView, ...)`），`SelectTab` 移除旧分类面板显隐与 `RefreshStartGroupButtons` 逻辑（保留空实现兼容）。
+  - **关键修复**：`ShowEditHost` 展开宿主 Border 时同步显示其父容器面板（PanelApps/Svc/Actions），否则被 Collapsed 父级吞掉、表单不可见。
+- **语言包**：新增 11 键（Tip.Editor.ChainAdd/ChainEdit/ChainUp/ChainDown 等）→ **1427 键**对称；修复 resw 尾部嵌套 `<data>` 的结构错误（两个语言包同）。
+- **版本号**：6 处同步 1.5.0 → 1.6.0。
+- **验证**：UI 构建 0 错误；C++ 构建 + `PlugOrbitTests.exe` **232 passed / 0 failed**；`check_l10n.py` 1427 键通过；`Smoke-Build.ps1` **9/9**；UIA E2E（实机）：新建规则 → 启动链 → 新建菜单选程序 → 填表保存 → **链上出现 1 行** → 选中行 → 编辑所选 → 表单回填 `UIA Test App` / `notepad.exe` 正确 → 上移/下移按钮调用安全。产物已同步 `release/` 与 `D:/Program Files\PlugOrbit`。
+- **遗留**：`ChkStartParallel` 勾选语义不变；停止链页保持只读投影 + 附加步骤；MCP 功能（设置页上方，agent 创建/编辑/管理规则）尚未开始。
+
+## 第 11 轮：MCP（AI 代理接口）（v1.7.0；未 commit）
+
+- **需求**：用户提出「在设置上方增加一个 MCP 功能，可以使用 agent 操作，创建编辑和管理所有规则，要开放接口」。
+- **daemon 侧（McpServer 新增）**：
+  - `src/daemon/McpServer.h/.cpp`：MCP 2.x streamable HTTP 服务端（POST / 单端点，JSON-RPC 2.0；`initialize`/`notifications/initialized`(204)/`ping`/`tools/list`/`tools/call`，支持批量数组）。仅绑定 127.0.0.1（局域网不可达）；可选 `Authorization: Bearer <token>`（token 空 = 不鉴权）；`Connection: close` 短连接 + 每连接 detached 线程；recv/send 各 5s 超时；4MB body 上限。日志 `logs\daemon-mcp.log`。
+  - **18 工具**：`rule.list/get/create/update/delete/enable/disable/test/dry_run/diagnose/export/import`、`scene.list/apply`、`device.list`、`settings.get/update`、`status.get`。`tools/call` 内部组 `hl::ipc::Message` 调 `daemonipc::handleDataRequest` —— 与 UI 管道同一套 ConfigManager 校验/落盘/广播路径，MCP 与 UI 永不漂移；业务错误（`payload.error`/`detail`/`ok:false` 三形态）统一转 MCP `isError:true`。
+  - **两个致命 bug（E2E 实测抓出并修复）**：
+    1. **mutex 自死锁**：`start()` 持 `startMutex_` 调 `stop()`，而 `stop()` 再锁 `startMutex_`（std::mutex 非递归）→ MSVC 抛 `ERROR_POSSIBLE_DEADLOCK("resource deadlock would occur")`。表现为首个写操作异常、监听状态破坏，第二个写操作 `std::terminate` daemon 崩溃。修复：`start()` 走无锁 `stopLocked()`；`stop()` CAS 闸门防重入。
+    2. **join 挂死**：Windows 上 `closesocket()` 不唤醒另一线程阻塞中的 `accept()`（与 Unix 不同）→ `stop()` 先关 socket 再 join 永久挂死、端口失联。修复：`listenLoop` 改 `select()` 250ms 轮询 `running_`（与 IpcServer 分步等待同一条冻结教训）；`stopLocked` 顺序改为「停标志 → join → 关 socket」。
+  - `status.get` 不在 IPC 数据面（kGetStatus 由 DaemonMain 处理）→ callTool 本地组装 `running/clients/monitoring_paused/rule_count` + MCP 自身 `mcp_enabled/mcp_port`。
+  - `token_` 热更新跨线程读写 → `tokenMutex_` + 连接线程局部拷贝。
+- **Settings 贯通**：`Settings { mcpEnabled=false, mcpPort=9377, mcpToken="" }`（C++ `Types.h` + `ModelJson.cpp` 增量覆盖；C# `Models.cs` + `IpcLauncherService.cs` 双侧）。`DaemonMain` onChanged 回调按 `mcpEnabled` 启停 McpServer（start 幂等：先 stopLocked 再建监听）；初始 load 后补一次启动；`shutdownDaemon` 先于 IpcServer 之后 stop。
+- **UI（SettingsPage）**：页首新增「MCP（AI 代理接口）」Expander：说明文案 + `TglMcp` 开关 + `TxtMcpPort`/`TxtMcpToken`/`BtnMcpTest`（测试连接）+ `TxtMcpStatus` 状态行；全部挂 `loc:Localize.Tip`；草稿字段进 `ReadControlsIntoDraft/SettingsEquals/Clone`。
+  - **第三个 bug（UI 实机验证抓出）**：`McpProbe` 原实现 `Task.Run(() => ... GetAwaiter().GetResult())` 同步阻塞 WinRT 网络栈异步 IO → 续体无法完成，状态行永远停在「正在连接……」（外部对照探测同一端口正常，UI 内挂死）。修复：改全异步 `McpProbeAsync`（`await PostAsync`/`await ReadAsStringAsync`）。
+- **语言包**：zh-CN/en-US 各 +20 键 → **1447 键**对称，en-US CJK-free。
+- **版本号**：6 处同步 1.6.0 → 1.7.0（app.manifest ×2、app.rc.in、CMakeLists、csproj、AboutPage fallback）。
+- **验证**：daemon/UI 构建 0 错误；`PlugOrbitTests.exe` **232 passed / 0 failed**；`check_l10n.py` 1447 键通过；`Smoke-Build.ps1` **9/9**。
+  - **MCP E2E（`scripts/acceptance/mcp_e2e.py`，33/34）**：隔离 daemon（HL_CONFIG_DIR + 端口 19377 + token）逐工具验证 initialize 握手/serverInfo v1.7.0/tools/list 18 工具/rule.create×2 落盘/rule.get/update/enable/disable（含 not-found isError）/test/dry_run/diagnose/export/import（id 冲突生成新 id）/scene.list/device.list/settings.get/update（增量）/status.get 字段/**rule.delete×2 + missing isError**（原崩溃路径）——daemon 全程存活（每次写操作后 tasklist 校验 + 终局 ping）。唯一非 PASS 为 import 语义产生的第三条规则（预期行为）。
+  - **UIA 实机（`scripts/acceptance/verify_mcp_card_ui.py`，10/10）**：卡片标题/开关/端口/Token/按钮（AutomationId BtnMcpTest）/状态行渲染；daemon 按配置真实监听 19377（UI 进程外 initialize 握手 v1.7.0）；**点「测试连接」→ 状态行出现「连接成功：PlugOrbit 1.7.0」**。
+- **产物**：已同步 `release/` 与 `D:/Program Files\PlugOrbit`（sync-runtime 0 差异）。
+- **遗留**：未 commit / 未 push / 未 GitHub Release（由用户人工执行）；scene.apply 未在 E2E 覆盖（无场景配置，UI 手工链路同 mutateScenes 路径已被 delete 清理引用验证）。
+
+## 第 12 轮：规则编辑器全页化重构 + 多实例修复（v1.8.0；未 commit）
+
+- **需求**（用户 9 项）：新建按钮不区分类型（类型选择统一进编辑页列表）；管理按钮上移列表上方；启动链卡片单层化；列表空态不含新建按钮；按钮工具栏 WrapPanel 自适应；消除三个 460px 窄表单 Group；编辑条目进独立全页（与列表并列换页）；停止链同样处理；「投影」等术语通俗化。
+- **UI（RuleEditorPage.xaml / .xaml.cs）**：
+  - 内容区 Row0-8 平级面板化：总览/启动链/停止链/条件/类型选择器/程序页/服务页/动作页/执行策略。
+  - 新建流：`BtnChainAdd_Click` → `EnterItemTypePicker()`（Row4 三按钮 app/svc/action）→ `BtnPickItemType_Click` 分流；`_chainItemTypePickerOpen`/`_pendingReturnTab`/`_actionPhase` 状态机；SelectTab 切页复位。
+  - 换页协调：`EnterView` 调 `HideListPanelFor(ViewMode)`、`ExitEditView` 调 `RestoreListPanelFor`；`ShowEditHost` 增第三层包装显隐（PanelAppsPage/Svc/ActionsPage）。
+  - 停止链：按钮上移 WrapPanel、附加项目单层卡、`BtnStopStepAdd/Edit_Click` 直接进动作编辑页不再跳页签；投影文案改「停止时自动包含的动作」「自动生成，不可修改」。
+  - 条件面板全宽编辑页化（CondListView 全宽在上，CondEditViewHost 独立编辑页在下）。
+  - 修复 XAML 三处标签不平衡（333/335、1133、1693 行）；删除 3 个无引用处理器；新增 `HL_UI_CHAINNEW` 测试钩子。
+- **多实例 bug（用户实机报告「运行了多个实例，没有保证单实例」）**：
+  - 根因：验收脚本残留的隔离 daemon 被托盘双击唤起 UI 时，ShellExecuteExW 把 daemon 的 HL_CONFIG_DIR/HL_IPC_PIPE 测试环境变量原样继承给新 UI → 用户 UI 连上测试管道、读写临时配置，观感为多实例。
+  - 修复 1（`src/daemon/DaemonMain.cpp` launchUi）：显式 SetEnvironmentVariableW(var, nullptr) 清掉全部 10 个 HL_* 变量，保证 daemon 拉起的 UI 必为生产环境。
+  - 修复 2（`src/main/TrayIcon.cpp/.h`）：左键唤起 UI 的 WM 消息四连发加 600ms GetTickCount 节流（`lastClickLaunch_`）。
+  - 验收脚本加固（三脚本）：`pids_all_ui()` 集合差只认本脚本新拉起 pid（不再按映像名误抓用户实例）；`daemon_pids_before`/`kill_new_daemons` 先 terminate UI（停看门狗）再杀新 daemon。
+- **语言包**：改名 2 键 + 新增 11 键 → **1458 键**对称（check_l10n.py 通过）。
+- **版本号**：6 处同步 1.7.0 → 1.8.0。
+- **验证**：UI/daemon 构建 0 错误；`PlugOrbitTests.exe` **232 passed**；Smoke **9/9**；`verify-chain-item-edit-ui.py`（v1.8.0 UIA，21 断言）**21/21**；`verify-stop-add-e2e.py`（停止链端到端落库，5 断言）**5/5**。
+  - **e2e 排障三连**（均为脚本问题，非产品代码）：① 种子规则走 BtnNew 打开的是空白草稿（`BtnNew_Click` new RuleConfig），种子不进编辑器 → Validate「请至少添加一个触发条件」拦截 → 改走行内「编辑」（ACTION_SCRIPT 新增 `textbtn` 动作按文本点击无 AutomationId 的行内按钮）；② 种子条件 JSON 形态错误（`kind`/嵌套 schedule）→ 对齐 daemon 权威契约 `{"source": {"type": "schedule", "schedule_minute": 480, "schedule_days_mask": 127}}`（ModelJson.cpp eventSourceToJson）；③ Validate 还要求至少一个启用程序/服务动作/动作链步骤 → 种子 start_chain 放一个 wait 步骤兜底。断言侧修正：动作步骤 `kind` 为字符串 `"wait"`（非整数 0）。
+- **产物**：已同步 `release/` 与 `D:/Program Files\PlugOrbit`。
+- **遗留**：未 commit / 未 push / 未 Release（用户人工执行）；`HL_UI_PAGE=RulePage` 直接进规则页，编辑器验收依赖种子规则存在。
+
+## 第 13 轮：终止程序动作（v1.8.1；未 commit）
+
+- **需求**（用户）：启动和停止链加入终止程序的功能，和启动正好相反，可以指定结束程序。
+- **模型（`src/common/Types.h`）**：`ActionStepKind` 新增 `KillApplication = 9`；`ActionStep` 加 `killGraceMs`（0..600000，缺省 2000）、`forceKill`（缺省 true）、`askUser`（缺省 false）。
+- **序列化（`src/config/ModelJson.cpp`）**：actionStep kind 字符串 `"kill_application"`（大小写不敏感解析）；`kill_grace_ms`（钳 0..600000）与 `force_kill`（缺省 true）。
+- **引擎（`src/engine/RuleEngine.cpp`）**：按 targetApplicationId 反查本规则 applications → askUser 确认框 → 候选实例（`ProcessManager::findByExe` 优先，空则 `ProcessDetector::findByPath` 全量查找）→ 逐个 `ProcessTerminator::closeOwned`（WM_CLOSE 优雅退出 + 宽限期满强杀）+ `ProcessManager::unregisterByPid`；全部未关则步骤失败。试运行摘要（`DryRun.cpp`）：「Kill application X (grace N ms, force)」。
+- **UI（RuleEditorPage.xaml / .xaml.cs）**：CmbActionKind 第 10 项「终止程序」；PanelActionKill（程序下拉 + 宽限期 + 强杀开关 + 发送关闭消息询问 + 说明文案）；程序下拉与启动程序同源同回填；TryCommitActionForm 校验目标程序已绑定 + 宽限期 0..600000；Validate 双拦截。摘要文案（`RuleDisplay.cs`）：程序名 +「宽限期后强杀」/「仅发送关闭消息」。
+- **测试钩子（`src/main/App.xaml.cs`）**：单实例互斥体检查包进 `HL_NO_SINGLEINSTANCE != "1"` 条件——用户实例持 `Local\PlugOrbit.SingleInstance` 时隔离验收 UI 不再被拒启动；生产不设该变量行为不变。
+- **L10n**：新增 12 键 × zh/en → **1469 键**对称（check_l10n.py 通过）。
+- **版本号**：6 处同步 1.8.0 → 1.8.1（csproj 4 处 + app.manifest + AboutPage fallback）。
+- **测试**：新增 `kill_application_step_json_roundtrip`（序列化往返 + 字段钳制 + 大小写不敏感解析）；修复悬垂引用写法（`actionsOf()` 按值返回临时 vector，`const auto& x = ...[0]` 绑定已销毁临时对象 → 改存具名变量再取元素）。`PlugOrbitTests` **233 passed / 0 failed**。
+- **验证**：daemon 构建 0 错误；UI 构建成功；`verify-stop-add-e2e.py` **5/5**；`verify-chain-item-edit-ui.py` **21/21**（补 `HL_NO_SINGLEINSTANCE=1` 钩子后恢复）。
+- **产物**：已同步 `release/`（4 文件）；`D:\Program Files\PlugOrbit` 因用户实例运行锁定未同步，待退出后手动 `python scripts/sync-runtime.py`。
+- **遗留**：未 commit / 未 push / 未 Release（用户人工执行）；RuleEditorPage 重构任务书（P0/P1/P2 十阶段）作为后续大工程待逐阶段推进。
+
+## 第 14 轮：编辑器重构 P0——统一状态与统一编辑页外壳（未 commit）
+
+- **P0-2 EditorState 统一状态**：RuleEditorPage.xaml.cs 顶部 static class `EditorState` 含 `Section`（Overview/Conditions/StartChain/StopChain/Execution）/`Mode`（List/ItemTypePicker/ConditionEdit/AppEdit/SvcEdit/ActionEdit）/`ActionSource`（Start/Stop）三枚举，收编 5 个分散变量（_currentTab/_viewMode/_chainItemTypePickerOpen/_actionPhase/_pendingReturnTab）；旧字段改投影属性，读写点渐进迁移。R1 修复：ShowEditHost 包装层判定改 ReferenceEquals 显式引用匹配。
+- **P0-3 HlEditorFormShell**（src/ui/Controls/HlEditorFormShell.xaml/.cs 新建）：三段式 UserControl（Header 标题+提示 / ContentHost 注入 / Footer 取消+保存 / ErrorText 校验行）；SaveId/CancelId 把历史 AutomationId 设到内部按钮，UIA 验收零改动。动作/服务/程序三个表单迁入 Shell（FormContent 单根包装 StackPanel）。
+- **ShowShellWrappers/HideShellWrappers**：Shell 编辑页父链（PanelAppsPage > PanelApps > Shell）默认 Collapsed，EnterView 只点亮 Shell 会被折叠父级吞掉 → 视觉树向上点亮折叠包装层并记录，退出编辑收回。
+- **验收脚本修复**：verify-enhancements.py 补隔离启动段 + 专属管道名 + 断言修正（42/42 稳定）；verify-condition-groups.py 补 HL_NO_SINGLEINSTANCE + 新 pid 跟踪 + Expander 展开（全 PASS）；verify-chain-item-edit-ui.py 21/21；verify-stop-add-e2e.py 5/5；PlugOrbitTests 233。
+- **遗留**：未 commit/push/Release。
+
+## 第 15 轮：执行链新建下拉菜单 + 程序/服务启停 + 流程/动作拆分 + 链可拖动（v1.8.2 方向；未 commit）
+
+- **需求**（用户）：启动/停止执行链「新建」改下拉菜单（程序/服务/动作/流程）；程序里选启动/终止；服务选插入/拔出动作；流程仅保留延时、其它归动作；执行链可拖动；从启动项导入并入新建菜单；恢复自启动进自启动项「⋯ 更多」菜单；触发条件列表区（空态）不设新建按钮；规则描述不折叠（占位符提示）；停止执行链除投影区外与启动链结构一致。
+- **C++ 模型**（Types.h）：`AppOperation { Launch=0, Terminate=1 }`；`ChainItem.appOp`（缺省 Launch）。ModelJson：`chainToJson` 仅 Terminate 写 `app_op":"terminate"`（缺省不写）、`chainFromJson` 大小写不敏感读（缺省 launch）。引擎 `executeChain` Application 项按 appOp 分派：Terminate 走 `ProcessManager::findByExe`/`ProcessDetector::findByPath` → `ProcessTerminator::closeOwned(grace=a.disconnect.gracePeriodMs, force=a.disconnect.forceTerminate)`，支持 askUser 确认；DryRun 摘要「Terminate app:」。单测 `chain_app_op_json_roundtrip` → **234/234**。
+- **C# 模型/IPC**：`AppOperation` 枚举 + `ChainItem.AppOp`；IpcLauncherService ParseChain/ChainToJson 读写 `app_op`（缺省不写）。
+- **UI**：
+  - 启动链 `BtnChainAdd` 改 `MenuFlyout`（程序/服务/动作/流程 + 分隔线 + 从启动项导入…，AutomationId 保持 BtnPickApp/BtnPickSvc/BtnPickAction/BtnPickFlow/BtnAppImport）；删除 `PanelItemTypePicker` 页与 EnterItemTypePicker/BtnPickItemType_Click/LeaveItemTypePicker。
+  - 停止链 `BtnStopStepAdd` 同款下拉（BtnStopPickApp/BtnStopPickSvc/BtnStopPickAction/BtnStopPickFlow），工具栏加 上移/下移，面板结构对齐启动链（标题/投影区/工具栏/列表卡片）。
+  - 程序表单新增「执行动作」下拉 `CmbAppOp`（启动程序/终止程序）；新建按入口默认（启动链 launch / 停止链 terminate）；保存按入口写入 StartChain（`_draft.Applications.Add`）或 StopChain（`_stopChain` 直接 Add ChainItem）；编辑链项经 `OpenChainItemForEdit` 记录 `_appFormChainItem` 回填并写回 AppOp。
+  - 服务表单：`EnterSvcEditNew(stopChain)`；停止链新建默认 CmbSvcDisconnect=停止服务；保存按入口写 StopChain。
+  - 动作表单：`CmbActionKind` 动态重建（`RebuildActionKindItems(flowOnly)`）——流程入口仅「等待（延时）」；动作入口 6 项（触发规则/执行命令/切换默认音频设备/设置音量静音/修改服务启动类型/文件操作）；删除 启动程序/服务控制/终止程序 选项（旧步骤编辑时自动补「（旧版）」项）。用 `SelectedActionKind()`（按 Tag）替代 SelectedIndex 映射。
+  - 链行可拖动：`HlOverviewRowTemplate` 加 `RowDragHandle` 拖动把手 + 「⋯」更多按钮（`ShowDragHandle` 绑定）；`ChainOverviewRows(..., draggable:true)` 标记；`List_DragItemsCompleted` 增加 `chain`/`stop` 分支（`ReorderChainItems`）；`EditMenuRow`/`DeleteRows`/`SetEnabled` 支持 ChainItem；「⋯」菜单对 SourceStartupName 非空的程序链项加「恢复自启动」（原工具栏按钮移除）。
+  - 条件空态去掉 ActionText「新建条件」（保留顶部 BtnAddLeaf/BtnAddGroup）；规则描述 Expander 改普通 TextBox 占位行。
+  - `Validate` 停止链独立项也计入「至少一个有效条目」，并校验停止链程序路径/名称。
+- **验收**：UI 构建 0 错误；daemon 单测 234/234；verify-chain-item-edit-ui.py **24/24**（新增 menus/menuclick 断言）；verify-stop-add-e2e.py **5/5**；verify-condition-groups.py PASS（补隔离启动）；临时端到端验证：启动链新建→程序→终止程序 → 保存 JSON `app_op=terminate`；停止链新建→程序→默认终止程序 → `stop_chain.items` 持久化。
+- **脚本**：verify-startup-policy-ui.py ACTION_SCRIPT 新增 `expand`/`menuhas`/`menuclick`（跨桌面根找 popup 菜单项）；verify-chain-item-edit-ui/stop-add-e2e/condition-groups/shot-chain-edit/startup-items/startup-tasks-ui 适配新菜单流。
+- **遗留**：未 commit/push/Release；D:/Program Files\PlugOrbit 被用户实例锁定未同步（退出后 `python scripts/sync-runtime.py`）；版本号未升（待用户确认 v1.8.2）。
+
+### 第 15 轮补充（同日按用户反馈修复）
+- 停止链新建不再显示在原页面下方：HideListPanelFor(AppEdit/SvcEdit) 同时收起 PanelStart+PanelStopChain；RestoreListPanelFor 按 _currentTab 恢复停止链面板。
+- 切页后拖动/更多消失：RefreshChainViews 的 StartChainList.ItemsSource 改为独立 draggable rows（不再被总览用的无把手 startRows 覆盖）。
+- 去掉「阶段 0」头行（无可编辑入口）；「同阶段同时执行」→「同时执行」。
+- HlOverviewRowTemplate 分类列 104px 固定宽 → Auto（MinWidth 64），中英文自适应。
+- 停止链投影分类「程序停止/服务停止」→「拔出硬件」(en: On unplug)。
+- 改名：启动执行链→插入执行链 (Attach chain)，停止执行链→拔出执行链 (Detach chain)；相关描述文案同步；resw 1498 键 L10n OK。
+- 另：临时测试脚本遗留隔离 daemon（LangTest 管道）导致多实例，已杀 32276；测试必须用 kill_new_daemons 模式清理。
+
+### 第 15 轮补充 2（用户反馈：MCP 独立页 / 文案 / 空态 / 图标）
+- MCP 独立页：新增 `src/ui/McpPage.xaml(.cs)`（从 SettingsPage 拆出 MCP 配置：开关/端口/Token/测试连接，草稿+保存/放弃同设置页）；MainWindow FooterMenuItems 在「设置」上方加 `NavMcp`（Tag=McpPage）；SettingsPage 删除 MCP 控件与后台代码（Clone/SettingsEquals 保留 Mcp 三字段）。
+- 修复 zh-CN `从启动项导入…` 值误为英文；5 处空态 HlEmptyState 统一为「无项目」；删除插入/拔出链/投影区/「本规则自定义的停止项」/「一条链包含全部…」说明文字；停止链「附加项目」→「执行链」。
+- 插入执行链导航图标 `E8CE`、拔出执行链 `E8CD`（MDL2 接入/断开对）。
+- UIA：ACTION_SCRIPT 新增 `focus`（AppActivate）；chain-item-edit/stop-add-e2e/condition-groups 在菜单 invoke 前调用（用户实例占前台时 MenuFlyout 会立刻关闭）。验证：24/24、5/5、单测 234、L10n 1502。
+- 多实例：UIA 测试期间任务管理器会出现隔离 daemon（同映像名、独立管道/互斥），测试结束已清理；21:58 检查无任何 PlugOrbit 进程。
+
+### 第 16 轮（用户反馈：UI 逻辑优化——停止策略/服务动作显隐）
+- **需求**：插入链且执行动作=启动程序才显示「设备断开时停止策略」；拔出执行链或选终止程序时不显示；服务同理；「启动还是终止」放到最前方；合理布置 UI。
+- **程序表单**（RuleEditorPage.xaml）：CmbAppOp（执行动作）前置为基础设置第一个字段（与多实例策略同行，名称占满整行）；停止策略三件套（分隔线+字段组+说明 Border）包进 `PanelAppDiscPolicy` 整块显隐。
+- **服务表单**：两列重排为两个可整列显隐的 StackPanel（`ColSvcConnect`/`ColSvcDisconnect`，各含标签+下拉）。
+- **C# 显隐规则**（UpdateAppDiscEnabled / UpdateSvcActionVisibility）：
+  - 停止策略块：`!_appFormToStopChain && CmbAppOp.SelectedIndex==0`（仅插入链+启动程序）。
+  - 服务列：拔出链→只显示「设备拔出时」（引擎对停止链项取 disconnectAction）；插入链→显示「设备插入时」，「设备拔出时」仅当插入时动作≠停止服务时显示。
+  - 引擎依据：RuleEngine.cpp runItem Service 分支按 phase 取 connect/disconnectAction；Terminate 程序项断开时本来就会结束进程。
+- **触发点**：CmbAppOp.SelectionChanged（AppForm_Changed 内 sender 判定）、CmbSvcConnect.SelectionChanged（SvcForm_Changed）、FillAppForm/ClearAppForm/FillSvcForm/ClearSvcForm 回填后显式调用。
+- **顺带修复（本轮验收发现的 3 个真实缺陷）**：
+  1. 普通列表编辑入口（OpenAppForEdit/OpenSvcForEdit/BtnAppEdit_Click/BtnSvcEdit_Click/行双击）未清 `_appFormToStopChain`/`_svcFormToStopChain` 残留 → 编辑普通程序会整块隐藏停止策略（且保存后误落停止链），三处入口统一清上下文。
+  2. 停止链已有链项再次编辑提交会重复追加（Applications/Services 只投影启动链，IndexOf=-1 走追加分支）→ TryCommitAppForm/TryCommitSvcForm 新增 `_appFormChainItem/_svcFormChainItem` 原位更新分支。
+  3. 取消服务表单后 CmbSvcDisconnect 残留「停止服务」→ IsSvcFormEmpty 判非空 → 之后点「保存规则」被「请选择或输入服务名」误拦整条规则保存失败 → BtnSvcCancel_Click 复位下拉并丢弃链上下文（BtnAppCancel_Click 同理）。
+- **验收**：新增 `scripts/verify-ui-logic-visibility.py` **15/15**（A1 启动默认策略可见 → A2 切终止隐藏/切回恢复 → A4/A5 服务两列显隐 → A6/A7 停止链隐藏对应列 → A8 保存后 IPC 断言 start_chain app_op 缺省 / stop_chain app_op=terminate）；verify-chain-item-edit-ui.py **24/24**、verify-stop-add-e2e.py **5/5** 回归通过。
+- **UIA 经验**：StackPanel 无 UIA peer 不能当显隐探针（用面板内 ComboBox）；折叠 Expander 内容不进 UIA 树（先 `expand` 再断言，否则「隐藏」断言虚假通过）。
+- **遗留**：release 已自动同步 D:/Program Files\PlugOrbit（9 文件）；未 commit/push/Release；版本号 1.8.1 待升。
+
+### 第 17 轮（用户反馈：规则总览箭头全局刷新 + daemon CPU 优化 + 日志本地化）
+- **规则总览展开箭头**：OverviewExpand_Click 原走 RefreshChainViews（重建全部四个列表+复选框），提取 RefreshOverviewOnly 轻量刷新（只重建总览树），箭头点击不再全列表刷新。
+- **daemon CPU 优化（实测三段式定位 + 二分实验）**：
+  1. 蓝牙 WinRT 探测改常驻单例线程 + 任务队列（原每设备每轮新建线程+init_apartment，WinrtProbeQueue 2s 超时语义保留）。
+  2. 音频轮询从网络定时器拆出独立 5s 定时器（kAudioPollTimerId），网络 3s 不再被 COM 公寓对拖慢。
+  3. 事件源轮询自适应降频：needs 空 5s、连续 10 轮无差异 3s、差异即回 1s（RuleEngine 新增 lastSourceDiffNonTime()，分钟翻转不算差异；SetTimer 直接改周期并缓存当前值防相位漂移）。
+  4. **PnP 轻量枚举（最大项，实测 1.1% 单核）**：UsbMonitor/PnpMonitor 新增 enumerateLight()（只填 identity.id，1-2 次 API 往返/设备）；verifyUsbPnpStates 用轻量差分，仅新设备走完整 describe 补全。69 台设备每 10s 原全量 describe（每设备 10+ 次注册表/CFG 往返）→ 稳态零成本。
+  5. 进程路径按需采集：SourceNeeds 新增 processNeedsPath（pattern 含 \\ 或 / 或 Regex 才取路径）；纯名称 pattern 用 Toolhelp szExeFile 匹配，省掉每秒 241 进程 OpenProcess+QueryFullProcessImageName（~7.5ms/次）。
+  6. 进程采集 3s 节拍：窗口/时间保持 1s，进程快照每 3 轮一次，未到节拍复用上一份快照（防空列表误判 not_running）。
+  7. 自适应降频缺陷修复：原实现差异发生时 stable 不清零（进 3s 回不到 1s）+ Kill/Set 定时器丢相位。
+- **CPU 实测（GetProcessTimes 100ns 口径）**：空配置 1.354% → 0.625%（PnP 轻量枚举）；真实配置（2 规则+69 设备+7 蓝牙）1.198% → **0.755%**（进程 3s 节拍+路径按需）。二分实验：BISECT-A 网络30s+PnP100s=0.208%、BISECT-B 仅网络=1.354%、BISECT-C 仅PnP=0.260% → 锁定 PnP 全量枚举为主因。
+- **日志本地化（落盘英文 + UI 显示层翻译）**：
+  - 原则：日志文件/IPC/搜索/导出/复制保持 daemon 英文规范短语（机器可解析）；翻译只在 UI 显示层（LogPhrases）。
+  - 实现：L10n 新增 AllEntries() 枚举；LogPhrases.T()（整串 Log.Txt.<原文>）+ TFrag()（动态文案片段 Log.Frag.<片段>，长片段优先）；LogRowViewModel 的 ActionText/ResultText/EventTitle/ResultDisplay 与 HistoryRowViewModel.SubText 挂翻译；OverviewPage 结果列改绑 ResultDisplay（ToolTip 保留英文原文便于对照落盘文件）。
+  - 词条：zh-CN/en-US 各注入 63 条（设备事件/启动终止程序/动作链/音频/服务/命令等），键集对称校验通过；新增语言只需补同键词条。
+  - 验证：device.rescan 后 UIA 实测日志页显示「设备重新扫描 | 完成：69 台设备」，落盘文件仍为英文 `action=Device rescan result=Complete: 69 device(s)`。
+- **验收**：verify-ui-logic-visibility.py 15/15、verify-chain-item-edit-ui.py 24/24、verify-stop-add-e2e.py 5/5、check_l10n.py 通过；dry_run 验证进程 not_running 条件 met=True（3s 节拍+路径按需下功能正确）。
+- **UIA 经验**：PowerShell UIA 输出需 [Console]::OutputEncoding=UTF8；导航项是 NavigationViewItem（SelectionItemPattern.Select，不是 MenuItem）；日志列表数据经 log.created 推送异步到达，断言前先 IPC 触发事件。
+- **遗留**：daemon exe 已同步 release/；未 commit/push/Release；版本号 1.8.1 待升。
+
+
+## 第 18 轮（2026-12-30 00:50）：启用列表化 + 拔出文案统一 + 空名设备修复 + 日志补译
+
+### UI 需求（用户三点）
+1. **动作表单「启用此步骤」移出编辑界面**：XAML 复选框 Collapsed 保留为 Enabled 原值暂存位；
+   启用/禁用统一在列表行「更多」菜单或批量工具条操作；新建默认启用、编辑保留原值。
+2. **列表启用/禁用更明显 + 批量控制**：EditorRow 新增 ShowSelectCheckBox（链管理行显示行首
+   多选复选框）；「已禁用」徽章从灰色小字改为警示色胶囊（HlWarningSubtleBrush/HlWarningBrush，
+   总览与条件两模板同步）；拔出链新增 StopSelectionBar 批量工具条（全选/批量禁用/批量启用/
+   批量删除/取消选择，Tag=stop），BarOf/UpdateSelectionBars/RefreshKind/DeleteRows/SetEnabled
+   全部覆盖 stop。
+3. **拔出链文案统一**：「停止时自动包含的动作」→「拔出时自动包含的动作」（XAML + 双语 resw
+   键值）；Tip.Editor.StopAdd/Edit/Delete 与四条 Toast（请先选中要编辑/删除的…）统一为
+   「拔出项/拔出链」表述。
+
+### Bug 修复（验证中发现）
+- **SetRowsEnabled/DeleteRows 批量操作后工具条残留**：stop 路径不经 LoadAppList（其末尾有
+  UpdateSelectionBars），勾选清零后工具条不消失 → 两处显式补调 UpdateSelectionBars()。
+
+### 空名设备根因修复（daemon C++）
+- v1.8.2.1 enumerateLight 的 instanceIdFromPath 字符串解析产生变体 id
+  （USB\\usb\\vid_...\\...\\——小写、usb\\ 前缀、尾反斜杠），与 describe 的规范 id
+  （SetupDiGetDeviceInstanceIdW，USB\\USB\\VID_...）永不相等：
+  ① 差分把规范设备判为不存在、把变体当新设备 upsert → 97 台里 16 台空名（vid=0）僵尸条目；
+  ② verifyUsbPnpStates 补全分支 full.find(id) 永远 miss → 每 10 秒重建空壳。
+- 修复：UsbMonitor::enumerateLight 改用 SetupDiGetDeviceInstanceIdW 取规范 instanceId
+  （每设备 2 次 API 往返，仍远轻于 describe 10+ 次）；DeviceRegistry 新增 removeIf（忽略条目
+  不动，锁外回调）；verifyUsbPnpStates 末尾按形态清畸形条目（USB\\usb\\ 前缀或尾反斜杠）。
+- 实测：97 → 53 台，空名 0，畸形 id 0。
+
+### 日志显示层补译（UI C#）
+- result 裸词（connected/disconnected）此前走 TFrag 片段替换，片段键
+  「Log.Frag.Device connected. 」含句点空格永远匹配不上裸词 → 日志页英文残留。
+- 修复：TFrag 先整串查 Log.Txt.<原文>（ReferenceEquals 判命中），未命中再走片段替换；
+  Log.Txt.connected/disconnected 键双语 resw 已有，打通即生效。
+- UIA 实测：日志页 175 行中文（已连接/已断开），0 行英文残留。
+
+### 验证
+- verify-editor-row-toggle.py 28/28（新增）；verify-editor-row-toggle-e2e.py 8/8（新增，UIA）
+- 回归：ui-logic-visibility 15/15、chain-item-edit 24/24（A7 断言随文案同步更新）、stop-add-e2e 5/5
+- check_l10n 通过（1565 keys symmetric）；daemon/UI 编译零错误
+- daemon（PID 48548）与 release 产物已同步新版本
+
+## 第 19 轮（2026-12-30 01:10）：深度查 bug + 文案统一收尾（断开→拔出全量 + 项计数键）
+
+### 文案统一（本轮修复）
+- **概览行计数裸键缺失**：`L10n.Translate("项")`（启动链）与 `Translate("附加项")`（拔出链）
+  在 resw 中均无裸键（只有带前导空格的「 项」），英文界面会残留中文 → C# 统一改用
+  既有键 `L10n.Translate(" 项")`（计数与单位间不留空格：`$"{count}{L10n.Translate(" 项")}"`），
+  两条链计数口径统一为「N 项」，resw 零改动。
+- **程序表单「断开→拔出」4 处 + resw 4 键**：
+  「设备断开时 · 本程序的停止策略」→「设备拔出时 · 本程序的停止策略」（en: On device unplug...）
+  「断开时动作」→「拔出时动作」（en: On-unplug action）
+  「断开时启动的程序（自定义动作）」→「拔出时启动的程序（自定义动作）」
+  Tip.Editor.DiscAction/DiscCustomApp 值改拔出表述（zh+en）。
+  L10n.Translate 遍历机制下 XAML 内联 Text/Header 是**资源键**，键名必须与 resw 同步改名。
+- **XAML 三处 Tip 内联死文案**（竖线后运行时被忽略，仅作文档）：
+  Tip.Editor.StopAdd/Edit/Delete 的内联值「停止项」→「拔出项」。
+- 注释同步 4 处（xaml.cs 3 处「断开时启动的程序」→「拔出时启动的程序」、停止链→拔出链）。
+- 死键清理：resw「本规则自定义的停止项…」改名「本规则自定义的拔出项…」（双语，原键无引用）。
+
+### 深度审查结论（无新 bug）
+- **PNP 三条 id 路径全部同源规范化** ✓：processBroadcast/describe/enumerateLight 均经
+  SetupDiGetDeviceInstanceIdW（第 18 轮修复后无变体 id 再生路径）。
+- **EventDispatcher lastProcessed_ 残留** ✓：键 = id|事件形态，仅同 id 事件再到达时被查；
+  僵尸 id 已被 removeIf 清理且不再生成 → 功能无影响，仅少量内存驻留，接受。
+- **服务表单对称性** ✓：Tip.Editor.SvcDisconnect 已是「设备拔出时」，与服务下拉项一致。
+- **批量工具条/空态/Toast** ✓：四处样式一致、空态统一、13 个 Toast 键双语覆盖（前轮已验）。
+
+### 验证基础设施修正
+- **WinUI 3 UIA Name-PropertyCondition 不可靠坑**：FindAll(Name=X) 实测返回 0（控件明明存在，
+  ControlType 遍历可见）——本轮 e2e 初版因依赖 textbtn/namefind 全部误判。新验收脚本
+  verify-disc-policy-l10n-e2e.py 改用 TrueCondition 全量遍历 + 客户端 Name 过滤（-ceq）。
+  注意：`namefind != "OK"` 形式的「不存在」断言在 Name-Condition 下是假阴性（恒 PASS），不可信。
+- verify-editor-row-toggle.py 28 → 39 断言（A15–A19：计数键、断开旧键移除、拔出新键对称、
+  Disc* Tip 值、Stop* 内联文案）。
+- 新增 verify-disc-policy-l10n-e2e.py（UIA 8 断言，隔离实例，TrueCondition 方案）。
+- 教训：e2e 的 finally 只杀 UI 进程会**泄漏 daemon**——本轮诊断中残留 2 个 daemon，
+  已清理；后续脚本须同时清 UI+daemon。
+
+### 验证
+- UI dotnet 编译 0 错误（10 既有警告）；daemon 未动（00:44 产物即含全部修复）
+- verify-editor-row-toggle.py 39/39；verify-disc-policy-l10n-e2e.py 8/8（UIA）
+- verify-chain-item-edit-ui.py 24/24；check_l10n 1565 keys symmetric
+- uia-log-l10n-check.ps1 本轮无法重跑（需真实插拔事件产生日志行；第 18 轮已实测 175 中文
+  0 英文 PASS，本轮未动 daemon 日志路径，静态键校验兜底）
+- 实例回收干净（无 PlugOrbit/PlugOrbit.Daemon 残留）
+
+## 第 20 轮（2026-12-30 01:30）：daemon 内存优化 + 部署流程修复 + 导入保存 bug
+
+### daemon 内存优化（v1.8.3，shared_ptr 只读快照）
+- SourceContext 三大集合（processes/windows/services）改 `shared_ptr<const T>`：
+  旧值语义下每轮事件源轮询三次深拷贝（采集侧 g_lastProcesses 拷贝、source_=src、
+  evaluateFiltered 的 src=source_），241 进程 × 2 wstring × 每秒 2-3 轮纯属浪费。
+- 语义：null 视为空集合（Tests SourceContext{} 直接可用）；空安全 accessor
+  Processes()/Windows()/Services() + 可变构造 helper Mutable*()。
+- 采集侧：g_lastProcesses 持有为 shared_ptr，节拍未到时零拷贝复用同一份；
+  引擎侧比较先走 shared_ptr 同址快路径（procSamePtr 等），同指针直接判无变化。
+- 改动面：Types.h / DaemonMain.cpp / RuleEngine.cpp / ConditionEval.cpp /
+  SourceFeatureTests.cpp / BenchCollection.cpp（全部集合遍历改 accessor）。
+- 验证：daemon+tests 编译 0 错误；单测 234/234（含 SourceFeature 全部）。
+
+### MCP 接口同步核查（用户规则：功能更新必须同步 MCP 接口）
+- 盘点：18 工具（rule.* 13 + scene.list/apply + device.list + settings.get/update
+  + status.get）与 mcp_e2e.py 期望一致，无缺口。
+- mcp_e2e.py 修复：rule.import 生成的新规则从未删除 → 末尾「back to base」必挂；
+  补删除导入 id（33+4 → 37/37 PASS）。运行方式：隔离 daemon + rules.json 的
+  settings 对象开启 mcp_enabled/mcp_port 19377/mcp_token（无独立 settings.json！）。
+
+### 部署流程修复（用户规则：编译后杀进程 → 同步 D 盘 → 拉起）
+- 根因：本轮此前用 dotnet build 直编，未走 build-ui.bat，release\ 与 D 盘
+  安装目录都是旧 UI（「Build OK 但运行目录仍旧版」的复发形态）。
+- 完整走 build-ui.bat /NoPause：编译 + xcopy release + sync-runtime.py 到
+  D:/Program Files\PlugOrbit（跳过 config/logs/*.log，size+sha256 双判定，
+  用户配置与日志零触碰）。exe host 哈希不变属正常（改动全在 dll/pri/xbf/resw）。
+
+### 修复：从启动项导入后保存按钮禁用（用户报告）
+- 根因：保存按钮启用 = _undoStack.Count > 0（UpdateDirtyBadge→SetDirty）。
+  导入路径直接 _draft.Applications.Add 而未 RecordUndoPoint → 栈空 → 按钮禁用，
+  必须再随便编辑一次才能保存。全仓 10 处草稿集合修改点逐一核对，仅此一处漏压栈。
+- 修复：imported > 0 时 RecordUndoPoint()（修改草稿前，联动脏标记+撤销按钮）。
+- verify-editor-row-toggle.py 增 A20/A20b/A20c → 42/42 PASS。
+
+### 运行时状态
+- 部署完成：D 盘运行 PlugOrbit.exe(19616) + PlugOrbit.Daemon.exe(4292)，新二进制。

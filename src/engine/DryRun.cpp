@@ -3,6 +3,95 @@
 #include <algorithm>
 
 namespace hl {
+
+// ---------------------------------------------------------------- 动作链摘要（v3）
+// 每个启用的步骤输出一行，顺序与执行顺序一致；试运行只读展示，不执行。
+std::wstring ActionStepLine(const ActionStep& s, const RuleConfig& rule) {
+    switch (s.kind) {
+    case ActionStepKind::Wait:
+        return L"Wait " + std::to_wstring(std::max(0, s.delayMs)) + L" ms";
+    case ActionStepKind::RunApplication: {
+        std::wstring label = s.targetApplicationId;
+        for (const auto& a : rule.applicationsOf(ChainPhase::Start)) {
+            if (a.id == s.targetApplicationId) {
+                label = a.name.empty() ? a.path : a.name;
+                if (!a.path.empty()) label += L" (" + a.path + L")";
+                break;
+            }
+        }
+        return L"Run application " + label;
+    }
+    case ActionStepKind::KillApplication: {
+        // 终止程序（v1.8.1）：与启动程序互为逆操作，目标同源（本规则 applications）
+        std::wstring label = s.targetApplicationId;
+        for (const auto& a : rule.applicationsOf(ChainPhase::Start)) {
+            if (a.id == s.targetApplicationId) {
+                label = a.name.empty() ? a.path : a.name;
+                if (!a.path.empty()) label += L" (" + a.path + L")";
+                break;
+            }
+        }
+        std::wstring text = L"Kill application " + label;
+        if (s.killGraceMs > 0) text += L" (grace " + std::to_wstring(s.killGraceMs) + L" ms";
+        else text += L" (no grace";
+        text += s.forceKill ? L", force)" : L", close only)";
+        return text;
+    }
+    case ActionStepKind::RunService: {
+        std::wstring text = std::wstring(s.serviceStart ? L"Start service " : L"Stop service ") +
+                            (s.targetServiceName.empty() ? L"<not set>" : s.targetServiceName);
+        // v6：等待达到状态（第 6 轮 B，审计 1.6）
+        if (s.serviceWaitForState) {
+            text += L" (wait until " + std::wstring(s.serviceTargetState == 1 ? L"stopped" : L"running");
+            if (s.serviceWaitTimeoutMs > 0) {
+                text += L", timeout " + std::to_wstring(s.serviceWaitTimeoutMs) + L" ms";
+            }
+            text += L")";
+        }
+        return text;
+    }
+    case ActionStepKind::SetServiceStartType: {
+        const wchar_t* type = s.serviceStartType == 2 ? L"automatic"
+                          : s.serviceStartType == 4 ? L"disabled" : L"manual";
+        return std::wstring(L"Set start type of service ") +
+               (s.targetServiceName.empty() ? L"<not set>" : s.targetServiceName) +
+               L" to " + type;
+    }
+    case ActionStepKind::TriggerRule:
+        return L"Trigger rule " + (s.targetRuleId.empty() ? L"<not set>" : s.targetRuleId);
+    case ActionStepKind::SetDefaultAudio:
+        return std::wstring(L"Set default audio (") + (s.audioRender ? L"render" : L"capture") +
+               L"): " + (s.audioEndpointId.empty() ? L"<not set>" : s.audioEndpointId);
+    case ActionStepKind::SetAudioVolume: {
+        std::wstring t = L"Set audio volume";
+        if (s.audioVolumePercent >= 0) t += L" " + std::to_wstring(s.audioVolumePercent) + L"%";
+        t += s.audioMute ? L" + mute" : L"";
+        return t;
+    }
+    case ActionStepKind::FileOperation: {
+        const wchar_t* verb = s.fileOp == 1 ? L"Copy directory"
+                            : s.fileOp == 2 ? L"Move file"
+                            : s.fileOp == 3 ? L"Create directory" : L"Copy file";
+        std::wstring t = std::wstring(verb) + L": " +
+                         (s.fileSource.empty() ? L"<not set>" : s.fileSource) + L" -> " +
+                         (s.fileDestination.empty() ? L"<not set>" : s.fileDestination);
+        if (s.fileOverwrite) t += L" (overwrite)";
+        return t;
+    }
+    case ActionStepKind::RunCommand:
+        return std::wstring(s.usePowerShell ? L"Run PowerShell script: " : L"Run command: ") +
+               (s.commandLine.empty() ? L"<empty>" : s.commandLine) +
+               (s.workingDirectory.empty() ? L"" : L" (in " + s.workingDirectory + L")") +
+               // v6：等待/超时语义标注（试运行只读预览，与执行行为一致）
+               (s.waitCompletion
+                    ? (L" (wait completion" +
+                       (s.timeoutMs > 0 ? L", timeout " + std::to_wstring(s.timeoutMs) + L" ms" : L"") +
+                       L")")
+                    : L" (fire and forget)");
+    }
+    return L"Unknown step";
+}
+
 namespace {
 
 std::wstring DisconnectText(const DisconnectPolicy& p) {
@@ -93,42 +182,6 @@ ActionPlan PlanApplication(const ApplicationConfig& app, const DryRunContext& ct
     return plan;
 }
 
-// ---------------------------------------------------------------- 动作链摘要（v3）
-// 每个启用的步骤输出一行，顺序与执行顺序一致；试运行只读展示，不执行。
-std::wstring ActionStepLine(const ActionStep& s, const RuleConfig& rule) {
-    std::wstring verb;
-    switch (s.kind) {
-    case ActionStepKind::Wait:
-        return L"Wait " + std::to_wstring(std::max(0, s.delayMs)) + L" ms";
-    case ActionStepKind::RunApplication: {
-        std::wstring label = s.targetApplicationId;
-        for (const auto& a : rule.applications) {
-            if (a.id == s.targetApplicationId) {
-                label = a.name.empty() ? a.path : a.name;
-                if (!a.path.empty()) label += L" (" + a.path + L")";
-                break;
-            }
-        }
-        return L"Run application " + label;
-    }
-    case ActionStepKind::RunService:
-        return std::wstring(s.serviceStart ? L"Start service " : L"Stop service ") +
-               (s.targetServiceName.empty() ? L"<not set>" : s.targetServiceName);
-    case ActionStepKind::TriggerRule:
-        return L"Trigger rule " + (s.targetRuleId.empty() ? L"<not set>" : s.targetRuleId);
-    case ActionStepKind::RunCommand:
-        return std::wstring(s.usePowerShell ? L"Run PowerShell script: " : L"Run command: ") +
-               (s.commandLine.empty() ? L"<empty>" : s.commandLine) +
-               (s.workingDirectory.empty() ? L"" : L" (in " + s.workingDirectory + L")") +
-               // v6：等待/超时语义标注（试运行只读预览，与执行行为一致）
-               (s.waitCompletion
-                    ? (L" (wait completion" +
-                       (s.timeoutMs > 0 ? L", timeout " + std::to_wstring(s.timeoutMs) + L" ms" : L"") +
-                       L")")
-                    : L" (fire and forget)");
-    }
-    return L"Unknown step";
-}
 
 // 规则级执行策略摘要（试运行只读展示，含当前时间窗是否放行）
 std::wstring ExecutionSummaryText(const ExecutionPolicy& ex, std::time_t now) {
@@ -166,7 +219,7 @@ RulePlan PlanRule(const RuleConfig& rule, const DryRunContext& ctx,
     plan.id = rule.id;
     plan.name = rule.name;
     plan.enabled = rule.enabled;
-    plan.disconnectSummary = DisconnectSummary(rule.applications);
+    plan.disconnectSummary = DisconnectSummary(rule.applicationsOf(ChainPhase::Start));
     plan.executionSummary = ExecutionSummaryText(rule.execution, Clock::to_time_t(Clock::now()));
     plan.delayMs = std::max(0, rule.execution.triggerDelayMs);
 
@@ -181,13 +234,7 @@ RulePlan PlanRule(const RuleConfig& rule, const DryRunContext& ctx,
     plan.matched = plan.conditions.met && !excludeHit;
     if (excludeHit) plan.disconnectSummary = L"Conditions met but vetoed by exclusions; " + plan.disconnectSummary;
 
-    for (const auto& app : rule.applications) {
-        if (!app.enabled) continue;
-        plan.actions.push_back(PlanApplication(app, ctx));
-        plan.delayMs = std::max(plan.delayMs, std::max(0, app.startupDelayMs));
-    }
-
-    // 服务动作摘要（试运行只读展示，不发指令）
+    // 统一双链摘要：启动链与停止链的所有程序/服务/动作/流程项都来自同一份链数据。
     auto actionText = [](ServiceActionKind k) -> std::wstring {
         switch (k) {
         case ServiceActionKind::Start: return L"Start";
@@ -195,17 +242,37 @@ RulePlan PlanRule(const RuleConfig& rule, const DryRunContext& ctx,
         case ServiceActionKind::None: default: return L"Keep";
         }
     };
-    for (const auto& s : rule.services) {
-        if (!s.enabled) continue;
-        std::wstring label = s.displayName.empty() ? s.name : s.displayName + L"(" + s.name + L")";
-        plan.serviceSummary.push_back(label + L": connect " + actionText(s.connectAction)
-                                      + L"; disconnect " + actionText(s.disconnectAction));
-    }
-    // 动作链摘要：每个启用步骤一行，按执行顺序
-    for (const auto& s : rule.actionSteps) {
-        if (!s.enabled) continue;
-        plan.actionStepSummary.push_back(ActionStepLine(s, rule));
-    }
+    auto describeChain = [&](const ChainConfig& chain, const wchar_t* prefix, bool isStart) {
+        for (const auto& it : chain.items) {
+            if (!it.enabled) continue;
+            const std::wstring stage = L"[Stage " + std::to_wstring(std::max(0, it.stage))
+                                     + (chain.parallel ? L", parallel" : L", serial") + L"] ";
+            if (it.kind == ChainItemKind::Application) {
+                const auto& app = it.app;
+                const bool terminate = it.appOp == AppOperation::Terminate;
+                if (isStart && !terminate) {
+                    plan.actions.push_back(PlanApplication(app, ctx));
+                    plan.delayMs = std::max(plan.delayMs, std::max(0, app.startupDelayMs));
+                }
+                plan.actionStepSummary.push_back(std::wstring(prefix) + L" chain " + stage +
+                    (terminate ? L"Terminate app: " : L"App: ") +
+                    (app.name.empty() ? app.path : app.name) +
+                    (terminate ? L"" : L" (" + DisconnectText(app.disconnect) + L")"));
+            } else if (it.kind == ChainItemKind::Service) {
+                const auto& s = it.service;
+                const auto kind = isStart ? s.connectAction : s.disconnectAction;
+                std::wstring label = s.displayName.empty() ? s.name : s.displayName + L"(" + s.name + L")";
+                plan.serviceSummary.push_back(label + L": " + actionText(kind));
+                plan.actionStepSummary.push_back(std::wstring(prefix) + L" chain " + stage +
+                    L"Service: " + label + L" " + actionText(kind));
+            } else {
+                plan.actionStepSummary.push_back(std::wstring(prefix) + L" chain " + stage +
+                                                 ActionStepLine(it.action, rule));
+            }
+        }
+    };
+    describeChain(rule.startChain, L"Start", true);
+    describeChain(rule.stopChain, L"Stop", false);
     return plan;
 }
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 统一批量工具条（任务书 Phase 3 BatchToolbar）：有选择才显示，不占固定纵向空间 -->
+<UserControl
+    x:Class="PlugOrbit.Controls.HlBatchToolbar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Visibility="Collapsed">
+    <Grid Padding="10,6" CornerRadius="6" Background="{ThemeResource HlInfoSubtleBrush}"
+          ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" x:Name="CountText" VerticalAlignment="Center"
+                   Style="{StaticResource HlBody}" FontSize="13" />
+        <Button Grid.Column="1" Content="全选" Click="SelectAll_Click"
+                Style="{StaticResource HlCompactButton}" />
+        <Button Grid.Column="2" x:Name="MoveToGroupButton" Content="移入条件组" Click="MoveToGroup_Click"
+                Visibility="Collapsed" Style="{StaticResource HlCompactButton}" />
+        <Button Grid.Column="3" Content="批量禁用" Click="BatchDisable_Click" Style="{StaticResource HlCompactButton}" />
+        <Button Grid.Column="4" Content="批量启用" Click="BatchEnable_Click" Style="{StaticResource HlCompactButton}" />
+        <Button Grid.Column="5" Content="批量删除" Click="BatchDelete_Click"
+                Style="{StaticResource HlDangerButton}" />
+        <Button Grid.Column="6" Content="取消选择" Click="DeselectAll_Click" Style="{StaticResource HlCompactButton}" />
+    </Grid>
+</UserControl>

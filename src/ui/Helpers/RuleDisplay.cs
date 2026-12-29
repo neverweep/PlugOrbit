@@ -164,8 +164,65 @@ public static class RuleDisplay
             case Models.ActionStepKind.RunApplication:
                 var app = rule?.Applications.FirstOrDefault(a => a.Id == s.TargetApplicationId);
                 return "启动程序 " + (app is null ? (string.IsNullOrEmpty(s.TargetApplicationId) ? "（未选择）" : s.TargetApplicationId) : app.Name);
+            case Models.ActionStepKind.KillApplication:
+            {
+                // 终止程序（v1.8.1）：与启动程序同源，显示程序名/Id + 关闭方式
+                var kApp = rule?.Applications.FirstOrDefault(a => a.Id == s.TargetApplicationId);
+                var kLabel = kApp is null
+                    ? (string.IsNullOrEmpty(s.TargetApplicationId) ? "（未选择）" : s.TargetApplicationId)
+                    : kApp.Name;
+                var kVerb = L10n.IsEnglish ? "Kill application " : L10n.Translate("终止程序 ");
+                var kSuffix = s.ForceKill
+                    ? L10n.Translate("（宽限期后强杀）")
+                    : L10n.Translate("（仅发送关闭消息）");
+                return kVerb + kLabel + kSuffix;
+            }
             case Models.ActionStepKind.RunService:
-                return (s.ServiceStart ? "启动服务 " : "停止服务 ") + (string.IsNullOrEmpty(s.TargetServiceName) ? "（未选择）" : s.TargetServiceName);
+            {
+                var name = string.IsNullOrEmpty(s.TargetServiceName) ? "（未选择）" : s.TargetServiceName;
+                if (L10n.IsEnglish)
+                {
+                    var text = (s.ServiceStart ? "Start service " : "Stop service ") + name;
+                    if (s.ServiceWaitForState)
+                        text += $" (wait until {(s.ServiceTargetState == 1 ? "stopped" : "running")}"
+                                + (s.ServiceWaitTimeoutMs > 0 ? $", timeout {s.ServiceWaitTimeoutMs} ms" : "") + ")";
+                    return text;
+                }
+                var zh = (s.ServiceStart ? "启动服务 " : "停止服务 ") + name;
+                if (s.ServiceWaitForState)
+                    zh += "（等待达到 " + (s.ServiceTargetState == 1 ? "已停止" : "正在运行")
+                          + (s.ServiceWaitTimeoutMs > 0 ? "，超时 " + s.ServiceWaitTimeoutMs + " ms" : "") + "）";
+                return zh;
+            }
+            case Models.ActionStepKind.SetDefaultAudio:
+                return L10n.IsEnglish ? "Set default audio device" : "切换默认音频设备";
+            case Models.ActionStepKind.SetAudioVolume:
+                return L10n.IsEnglish ? "Set system volume / mute" : "设置系统音量/静音";
+            case Models.ActionStepKind.SetServiceStartType:
+            {
+                var type = s.ServiceStartType == 2 ? "自动" : s.ServiceStartType == 4 ? "已禁用" : "手动";
+                var enType = s.ServiceStartType == 2 ? "Automatic" : s.ServiceStartType == 4 ? "Disabled" : "Manual";
+                var tName = string.IsNullOrEmpty(s.TargetServiceName) ? "（未选择）" : s.TargetServiceName;
+                return L10n.IsEnglish
+                    ? $"Change start type of service {tName} to {enType}"
+                    : $"修改服务 {tName} 启动类型为 {type}";
+            }
+            case Models.ActionStepKind.FileOperation:
+            {
+                var op = s.FileOp switch
+                {
+                    1 => L10n.Translate("复制目录（递归）"),
+                    2 => L10n.Translate("移动文件 / 重命名"),
+                    3 => L10n.Translate("创建目录（含父目录）"),
+                    _ => L10n.Translate("复制文件"),
+                };
+                var src = string.IsNullOrEmpty(s.FileSource) ? L10n.Translate("（未选择）") : s.FileSource;
+                var dst = string.IsNullOrEmpty(s.FileDestination) ? L10n.Translate("（未选择）") : s.FileDestination;
+                var tail = s.FileOverwrite ? L10n.Translate("（允许覆盖）") : "";
+                return s.FileOp == 3
+                    ? op + " " + dst + tail
+                    : op + " " + src + L10n.Translate(" → ") + dst + tail;
+            }
             case Models.ActionStepKind.TriggerRule:
                 return "触发规则 " + (string.IsNullOrEmpty(s.TargetRuleId) ? "（未选择）" : s.TargetRuleId);
             case Models.ActionStepKind.RunCommand:

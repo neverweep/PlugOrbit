@@ -667,10 +667,13 @@ public sealed partial class RulePage : Page
                 DaysMask = rule.Execution.DaysMask,
             },
         };
-        copy.Applications.AddRange(rule.Applications.Select(CloneApp));
-        copy.Services.AddRange(rule.Services.Select(CloneSvc));
-        // v3 动作链：漏拷会让编辑保存 / 复制规则时动作链被静默清空
-        copy.ActionSteps.AddRange((rule.ActionSteps ?? new()).Select(CloneStep));
+        foreach (var a in rule.Applications) copy.Applications.Add(CloneApp(a));
+        foreach (var s in rule.Services) copy.Services.Add(CloneSvc(s));
+        // 动作与流程控制：漏拷会让编辑保存 / 复制规则时链项被静默清空
+        foreach (var st in rule.ActionSteps) copy.ActionSteps.Add(CloneStep(st));
+        copy.StartChain.Parallel = rule.StartChain.Parallel;
+        copy.StopChain.Parallel = rule.StopChain.Parallel;
+        foreach (var it in rule.StopChain.Items) copy.StopChain.Items.Add(CloneChainItem(it));
         return copy;
     }
 
@@ -684,6 +687,15 @@ public sealed partial class RulePage : Page
         TargetApplicationId = s.TargetApplicationId,
         TargetServiceName = s.TargetServiceName,
         ServiceStart = s.ServiceStart,
+        ServiceWaitForState = s.ServiceWaitForState,
+        ServiceTargetState = s.ServiceTargetState,
+        ServiceWaitTimeoutMs = s.ServiceWaitTimeoutMs,
+        ServiceStartType = s.ServiceStartType,
+        FileOp = s.FileOp,
+        FileSource = s.FileSource,
+        FileDestination = s.FileDestination,
+        FileOverwrite = s.FileOverwrite,
+        FileCreateDirs = s.FileCreateDirs,
         CommandLine = s.CommandLine,
         WorkingDirectory = s.WorkingDirectory,
         WaitCompletion = s.WaitCompletion,
@@ -696,6 +708,11 @@ public sealed partial class RulePage : Page
         AudioVolumePercent = s.AudioVolumePercent,
         AskUser = s.AskUser,
     };
+
+    /// <summary>深拷贝统一执行链项（程序 / 服务 / 动作 / 流程控制）。</summary>
+    public static Models.ChainItem CloneChainItem(Models.ChainItem it) =>
+        System.Text.Json.JsonSerializer.Deserialize<Models.ChainItem>(
+            System.Text.Json.JsonSerializer.Serialize(it)) ?? new Models.ChainItem();
 
     /// <summary>深拷贝事件源条件（进程 / 窗口 / 定时）。</summary>
     private static Models.EventSourceCondition CloneSource(Models.EventSourceCondition? s) => s is null
@@ -824,11 +841,10 @@ public class RuleCardViewModel : INotifyPropertyChanged
         Rule.Priority = s.Priority;
         Rule.Conditions = s.Conditions;
         Rule.Exclusions = s.Exclusions;
-        Rule.Applications = s.Applications;
-        Rule.Services = s.Services;
+        Rule.StartChain = s.StartChain;
+        Rule.StopChain = s.StopChain;
         Rule.Disconnect = s.Disconnect;
         Rule.Execution = s.Execution;
-        Rule.ActionSteps = s.ActionSteps;
         // 放在最后：Enabled 变化触发开关控件回写 IsOn，进而触发 RuleToggle_Toggled，
         // 此时 Rule 其它字段已是新值；Handle 中会用当前 _suppressToggle 屏蔽回写。
         Rule.Enabled = s.Enabled;

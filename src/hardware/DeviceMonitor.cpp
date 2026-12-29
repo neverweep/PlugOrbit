@@ -313,32 +313,56 @@ std::vector<DeviceEvent> DeviceMonitor::verifyStorageStates() {
 
 std::vector<DeviceEvent> DeviceMonitor::verifyUsbPnpStates() {
     if (!initialized_.load() || paused_.load()) return {};
-    // 差分枚举：USB 接口设备 + 通用 PnP 设备（键 = identity.id，与广播路径一致）。
-    // 与广播路径共用同一套 describe/ID 规则，不会产生第二套设备实体。
+    // 差分枚举（v1.8.2.1 轻量化）：先只枚举 identity.id 判存在性（轻量版每设备
+    // 仅 1-2 次 API 往返，替代 describe 的 10+ 次注册表/CFG 往返——69 台设备
+    // 每 10 秒一轮实测占 ~1.1% 单核，是 daemon 空闲 CPU 的最大单项）。
+    // 仅当发现「新出现或此前断开」的设备时，才对该设备做完整枚举补全名称等字段。
+    // 键 = identity.id，与广播路径一致；广播路径共用同一套 describe/ID 规则。
     std::unordered_map<std::wstring, DeviceInfo> fresh;
-    auto collect = [&fresh](std::vector<DeviceInfo> devices) {
+    auto collectLight = [&fresh](std::vector<DeviceInfo> devices) {
         for (auto& d : devices) fresh.emplace(d.identity.id, std::move(d));
     };
-    collect(usb_->enumerate());
-    collect(pnp_->enumerate());
+    collectLight(usb_->enumerateLight());
+    collectLight(pnp_->enumerateLight());
+
+    // 需要补全描述的设备（新到达 / 此前断开）：
+    std::vector<std::wstring> needDescribe;
+    for (const auto& [id, d] : fresh) {
+        DeviceInfo existing;
+        if (!DeviceRegistry::instance().get(id, existing) ||
+            (existing.state != DeviceState::Connected && !existing.ignored))
+            needDescribe.push_back(id);
+    }
 
     std::vector<DeviceEvent> changes;
-    // 1) 新出现或此前断开的设备 -> 补发到达事件（广播漏报场景）
-    for (auto& [id, d] : fresh) {
-        if (d.ignored || d.state != DeviceState::Connected) continue;
-        DeviceInfo existing;
-        if (DeviceRegistry::instance().get(id, existing) &&
-            (existing.state == DeviceState::Connected || existing.ignored)) continue;
-        DeviceRegistry::instance().upsert(d);
-        DeviceEvent e;
-        e.type = d.identity.type == DeviceType::USB
-            ? EventType::DeviceArrival : EventType::PnpArrival;
-        e.deviceId = d.identity.id;
-        e.physicalId = d.identity.physicalId;
-        e.deviceType = d.identity.type;
-        e.connected = true;
-        e.timestamp = utils::Now();
-        changes.push_back(e);
+    // 1) 新出现或此前断开的设备 -> 完整枚举 + upsert + 补发到达事件
+    if (!needDescribe.empty()) {
+        // 完整枚举仅在确有新设备时执行（稳态零成本）
+        std::unordered_map<std::wstring, DeviceInfo> full;
+        auto collectFull = [&full](std::vector<DeviceInfo> devices) {
+            for (auto& d : devices) full.emplace(d.identity.id, std::move(d));
+        };
+        collectFull(usb_->enumerate());
+        collectFull(pnp_->enumerate());
+        for (const auto& id : needDescribe) {
+            auto it = fresh.find(id);
+            if (it == fresh.end()) continue;   // 轻枚举与全枚举之间消失（瞬时设备）
+            DeviceInfo d = it->second;
+            auto fit = full.find(id);
+            if (fit != full.end()) d = fit->second;   // 补全名称/父设备等
+            else d.identity.type = it->second.identity.type;   // 全枚举未覆盖（瞬态），保留轻量信息
+            if (d.ignored) continue;
+            DeviceRegistry::instance().upsert(d);
+            DeviceEvent e;
+            e.type = d.identity.type == DeviceType::USB
+                ? EventType::DeviceArrival : EventType::PnpArrival;
+            e.deviceId = d.identity.id;
+            e.physicalId = d.identity.physicalId;
+            e.deviceType = d.identity.type;
+            e.connected = true;
+            e.timestamp = utils::Now();
+            changes.push_back(e);
+        }
     }
     // 2) 注册表中已连接但本轮枚举不到的 USB/PnP 实体 -> 补发移除事件
     for (const auto& d : DeviceRegistry::instance().list()) {
@@ -369,6 +393,26 @@ std::vector<DeviceEvent> DeviceMonitor::verifyUsbPnpStates() {
         changes.push_back(e);
     }
     for (const auto& e : changes) emit(e);
+
+    // v1.8.2.2 修复清理：v1.8.2.1 轻量枚举曾用 interfacePath 字符串解析生成
+    // 变体 id（USB\usb\vid_...\...\——小写、带 usb\ 前缀、尾反斜杠），被当作
+    // 独立设备 upsert，注册表里留下大量空名僵尸条目。规范 id 由 SetupAPI
+    // 产出，绝不含这些形态；按此判定一次性清除（忽略的条目不动）。
+    const size_t removed = DeviceRegistry::instance().removeIf([](const DeviceInfo& d) {
+        if (d.identity.type != DeviceType::USB) return false;
+        const std::wstring& id = d.identity.id;
+        if (id.length() < 4) return false;
+        // 变体形态一：USB\usb\...（字符串解析把 usb\ 前缀并入了实例 ID）
+        if (_wcsnicmp(id.c_str(), L"USB\\usb\\", 8) == 0) return true;
+        // 变体形态二：尾反斜杠（接口路径原样拼接的残留）
+        if (id.back() == L'\\') return true;
+        return false;
+    });
+    if (removed > 0) {
+        HL_LOG(2, EventType::Error, L"", L"", L"Device registry cleanup",
+               L"removed " + std::to_wstring(removed) + L" malformed USB entries");
+    }
+
     return changes;
 }
 

@@ -25,6 +25,21 @@ struct ServiceControlOutcome {
     std::wstring detail;          // 人可读结果（中文）
 };
 
+/// <summary>服务启动类型（对齐 Win32 SERVICE_START_TYPE 的常用三档）。</summary>
+enum class ServiceStartType : int {
+    Auto = 2,      // 自动
+    Manual = 3,    // 手动
+    Disabled = 4,  // 已禁用
+};
+
+/// <summary>等待服务达到目标状态的结果。</summary>
+struct ServiceWaitOutcome {
+    bool reached = false;      // 是否在超时前达到目标状态
+    bool timedOut = false;     // 是否因超时结束
+    int finalState = 0;        // 结束时的服务状态（1..7；0=未知/查询失败）
+    std::wstring detail;       // 人可读结果（中文）
+};
+
 class ServiceManager {
 public:
     /// <summary>列举 Win32 服务（不含驱动）。查询无需管理员权限。</summary>
@@ -42,6 +57,19 @@ public:
 
     /// <summary>服务当前状态（无法查询返回 -1）。</summary>
     static int QueryState(const std::wstring& name);
+
+    /// <summary>
+    /// 修改服务启动类型（第 6 轮 B，审计 1.6）。
+    /// 需 SERVICE_CHANGE_CONFIG 权限；权限不足时经一次 UAC 提权执行 sc.exe config。
+    /// </summary>
+    static ServiceControlOutcome SetStartType(const std::wstring& name, ServiceStartType type);
+
+    /// <summary>
+    /// 等待服务达到目标状态（第 6 轮 B，审计 1.6）。
+    /// targetState：1=已停止 / 4=正在运行。timeoutMs=0 表示不限时。
+    /// </summary>
+    static ServiceWaitOutcome WaitForTargetState(const std::wstring& name, int targetState,
+                                                  DWORD timeoutMs);
 };
 
 } // namespace hl

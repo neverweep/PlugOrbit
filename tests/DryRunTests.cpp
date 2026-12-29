@@ -137,7 +137,7 @@ TTEST(dryrun_action_launch_when_not_running) {
     DryRunContext ctx;
     RuleConfig r;
     r.name = L"规则";
-    r.applications.push_back(App(L"记事本", L"C:\\notepad.exe"));
+    r.addApplication(App(L"记事本", L"C:\\notepad.exe"));
     Config cfg;
     cfg.rules.push_back(r);
     auto plans = BuildDryRun(cfg, ctx);
@@ -153,8 +153,8 @@ TTEST(dryrun_action_skip_and_activate) {
     ctx.running[L"C:\\app.exe"] = 1234;
     Config cfg;
     RuleConfig r;
-    r.applications.push_back(App(L"跳过", L"C:\\app.exe", InstancePolicy::Skip));
-    r.applications.push_back(App(L"激活", L"C:\\app.exe", InstancePolicy::Activate));
+    r.addApplication(App(L"跳过", L"C:\\app.exe", InstancePolicy::Skip));
+    r.addApplication(App(L"激活", L"C:\\app.exe", InstancePolicy::Activate));
     cfg.rules.push_back(r);
     auto plans = BuildDryRun(cfg, ctx);
     EXPECT(plans[0].actions[0].action == PlannedAction::SkipAlreadyRunning);
@@ -170,8 +170,8 @@ TTEST(dryrun_action_single_instance_and_new) {
     ctx.owned.push_back(owned);
     Config cfg;
     RuleConfig r;
-    r.applications.push_back(App(L"单实例", L"C:\\app.exe", InstancePolicy::SingleInstance));
-    r.applications.push_back(App(L"新实例", L"C:\\app.exe", InstancePolicy::NewInstance));
+    r.addApplication(App(L"单实例", L"C:\\app.exe", InstancePolicy::SingleInstance));
+    r.addApplication(App(L"新实例", L"C:\\app.exe", InstancePolicy::NewInstance));
     cfg.rules.push_back(r);
     auto plans = BuildDryRun(cfg, ctx);
     EXPECT(plans[0].actions[0].action == PlannedAction::SingleInstanceSkip);
@@ -183,7 +183,7 @@ TTEST(dryrun_action_missing_path) {
     DryRunContext ctx;
     Config cfg;
     RuleConfig r;
-    r.applications.push_back(App(L"空路径", L""));
+    r.addApplication(App(L"空路径", L""));
     cfg.rules.push_back(r);
     auto plans = BuildDryRun(cfg, ctx);
     EXPECT(plans[0].actions[0].action == PlannedAction::MissingPath);
@@ -195,9 +195,9 @@ TTEST(dryrun_delay_is_max_of_applications) {
     DryRunContext ctx;
     Config cfg;
     RuleConfig r;
-    r.applications.push_back(App(L"a", L"C:\\a.exe", InstancePolicy::Skip, 500));
-    r.applications.push_back(App(L"b", L"C:\\b.exe", InstancePolicy::Skip, 3000));
-    r.applications.push_back(App(L"c", L"C:\\c.exe", InstancePolicy::Skip, 1000));
+    r.addApplication(App(L"a", L"C:\\a.exe", InstancePolicy::Skip, 500));
+    r.addApplication(App(L"b", L"C:\\b.exe", InstancePolicy::Skip, 3000));
+    r.addApplication(App(L"c", L"C:\\c.exe", InstancePolicy::Skip, 1000));
     cfg.rules.push_back(r);
     auto plans = BuildDryRun(cfg, ctx);
     EXPECT(plans[0].delayMs == 3000);
@@ -212,7 +212,7 @@ TTEST(dryrun_disabled_rule_still_explains) {
     RuleConfig r;
     r.enabled = false;
     r.conditions.children.push_back(Leaf(L"a"));
-    r.applications.push_back(App(L"a", L"C:\\a.exe"));
+    r.addApplication(App(L"a", L"C:\\a.exe"));
     cfg.rules.push_back(r);
     auto plans = BuildDryRun(cfg, ctx);
     EXPECT(!plans[0].enabled);
@@ -228,7 +228,7 @@ TTEST(dryrun_draft_rules_use_independent_metas) {
     RuleConfig draft;
     draft.name = L"草稿";
     draft.conditions.children.push_back(Leaf(L"group:草稿组"));
-    draft.applications.push_back(App(L"a", L"C:\\a.exe"));
+    draft.addApplication(App(L"a", L"C:\\a.exe"));
     auto plans = BuildDryRunForRules({ draft }, ctx, metas);
     EXPECT(plans.size() == 1);
     EXPECT(plans[0].matched);
@@ -245,7 +245,7 @@ TTEST(dryrun_json_fields_complete) {
     r.id = L"rule-1";
     r.name = L"试运行规则";
     r.conditions.children.push_back(Leaf(L"a"));
-    r.applications.push_back(App(L"记事本", L"C:\\notepad.exe", InstancePolicy::Activate, 800));
+    r.addApplication(App(L"记事本", L"C:\\notepad.exe", InstancePolicy::Activate, 800));
     cfg.rules.push_back(r);
     auto plans = BuildDryRun(cfg, ctx);
 

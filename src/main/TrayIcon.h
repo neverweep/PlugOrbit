@@ -43,6 +43,7 @@ private:
     UINT callbackMsg_ = 0;
     MenuHandler menuHandler_;
     bool created_ = false;
+    DWORD lastClickLaunch_ = 0;   // 左键唤起 UI 的节流时间戳（GetTickCount，防双击四连发）
 
     // 弹出右键菜单（owner-draw，颜色跟随 daemon 配置里的主题）
     void showContextMenu(const POINT& pt);

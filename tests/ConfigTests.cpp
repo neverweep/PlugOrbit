@@ -44,7 +44,7 @@ TTEST(config_roundtrip_preserves_rules) {
     app.disconnect.action = DisconnectAction::CloseApplication;
     app.disconnect.gracePeriodMs = 500;
     app.disconnect.forceTerminate = true;
-    rule.applications.push_back(app);
+    rule.addApplication(app);
     cfg.rules.push_back(rule);
 
     std::string json;
@@ -58,13 +58,13 @@ TTEST(config_roundtrip_preserves_rules) {
     }
     EXPECT(back.rules.size() == 1);
     EXPECT(back.rules[0].id == L"rule_test");
-    EXPECT(back.rules[0].applications.size() == 1);
-    EXPECT(back.rules[0].applications[0].path == L"C:\\Windows\\System32\\notepad.exe");
+    EXPECT(back.rules[0].applicationsOf(ChainPhase::Start).size() == 1);
+    EXPECT(back.rules[0].applicationsOf(ChainPhase::Start)[0].path == L"C:\\Windows\\System32\\notepad.exe");
     EXPECT(back.rules[0].conditions.children.size() == 1);
     EXPECT(back.rules[0].conditions.children[0].deviceId == L"SIM-USB-1");
-    EXPECT(back.rules[0].applications[0].disconnect.action == DisconnectAction::CloseApplication);
-    EXPECT(back.rules[0].applications[0].disconnect.gracePeriodMs == 500);
-    EXPECT(back.rules[0].applications[0].disconnect.forceTerminate == true);
+    EXPECT(back.rules[0].applicationsOf(ChainPhase::Start)[0].disconnect.action == DisconnectAction::CloseApplication);
+    EXPECT(back.rules[0].applicationsOf(ChainPhase::Start)[0].disconnect.gracePeriodMs == 500);
+    EXPECT(back.rules[0].applicationsOf(ChainPhase::Start)[0].disconnect.forceTerminate == true);
     EXPECT(back.settings.theme == L"dark");
     EXPECT(back.settings.logLevel == 3);
     EXPECT(back.settings.usbDebounceMs == 250);
@@ -86,14 +86,16 @@ TTEST(config_accepts_acceptance_profile) {
     {
       "id": "acc_rule_notepad", "name": "验收-记事本", "enabled": true, "priority": 0,
       "conditions": { "logic": "AND", "conditions": [ { "device": "SIM-USB-ACC-1", "state": "connected" } ] },
-      "applications": [
-        { "id": "acc_app_notepad", "name": "记事本", "path": "C:\\Windows\\System32\\notepad.exe",
+      "start_chain": { "parallel": true, "items": [
+        { "kind": "application", "stage": 0, "app": {
+          "id": "acc_app_notepad", "name": "记事本", "path": "C:\\Windows\\System32\\notepad.exe",
           "working_directory": "", "arguments": "", "instance_policy": "skip",
           "startup_delay_ms": 0, "minimize": false, "hidden": false,
-          "wait_for_process": false, "run_as_admin": false }
-      ],
-      "disconnect": { "action": "close_application", "grace_period_ms": 500, "force_terminate": true,
-                      "custom_application_id": "", "custom_delay_ms": 0 }
+          "wait_for_process": false, "run_as_admin": false,
+          "disconnect": { "action": "close_application", "grace_period_ms": 500,
+                          "force_terminate": true, "custom_application_id": "", "custom_delay_ms": 0 }
+        } }
+      ] }
     }
   ]
 })JSON";
@@ -106,8 +108,8 @@ TTEST(config_accepts_acceptance_profile) {
     }
     EXPECT(cfg.rules.size() == 1);
     EXPECT(cfg.rules[0].id == L"acc_rule_notepad");
-    EXPECT(cfg.rules[0].applications.size() == 1);
-    EXPECT(cfg.rules[0].applications[0].path == L"C:\\Windows\\System32\\notepad.exe");
+    EXPECT(cfg.rules[0].applicationsOf(ChainPhase::Start).size() == 1);
+    EXPECT(cfg.rules[0].applicationsOf(ChainPhase::Start)[0].path == L"C:\\Windows\\System32\\notepad.exe");
     EXPECT(cfg.rules[0].conditions.children.size() == 1);
     EXPECT(cfg.rules[0].conditions.children[0].deviceId == L"SIM-USB-ACC-1");
     EXPECT(cfg.settings.logLevel == 3);
@@ -121,7 +123,9 @@ TTEST(config_rejects_invalid_rule) {
   "version": 1,
   "rules": [
     { "id": "r1", "name": "缺少路径", "conditions": {"logic":"AND","conditions":[]},
-      "applications": [ { "id": "a1", "name": "x", "path": "" } ] }
+      "start_chain": { "parallel": true, "items": [
+        { "kind": "application", "app": { "id": "a1", "name": "x", "path": "" } }
+      ] } }
   ]
 })JSON";
     Config cfg;
@@ -198,12 +202,12 @@ TTEST(config_entry_enabled_roundtrip) {
     app.id = L"app_1";
     app.path = L"C:\\Windows\\System32\\notepad.exe";
     app.enabled = false;
-    rule.applications.push_back(app);
+    rule.addApplication(app);
 
     ServiceActionConfig svc;
     svc.name = L"Spooler";
     svc.enabled = false;
-    rule.services.push_back(svc);
+    rule.addService(svc);
     cfg.rules.push_back(rule);
 
     std::string json;
@@ -216,10 +220,10 @@ TTEST(config_entry_enabled_roundtrip) {
     EXPECT(r.conditions.children.size() == 2);
     EXPECT(r.conditions.children[0].enabled == false);
     EXPECT(r.conditions.children[1].enabled == false);
-    EXPECT(r.applications.size() == 1);
-    EXPECT(r.applications[0].enabled == false);
-    EXPECT(r.services.size() == 1);
-    EXPECT(r.services[0].enabled == false);
+    EXPECT(r.applicationsOf(ChainPhase::Start).size() == 1);
+    EXPECT(r.applicationsOf(ChainPhase::Start)[0].enabled == false);
+    EXPECT(r.servicesOf(ChainPhase::Start).size() == 1);
+    EXPECT(r.servicesOf(ChainPhase::Start)[0].enabled == false);
 
     // 老配置省略 enabled 时默认启用
     const std::string legacy = R"JSON({
@@ -227,16 +231,18 @@ TTEST(config_entry_enabled_roundtrip) {
       "rules": [{
         "id": "legacy", "name": "老规则", "enabled": true,
         "conditions": {"logic": "AND", "conditions": [{"device": "SIM-USB-1", "state": "connected"}]},
-        "applications": [{"id": "a1", "name": "n", "path": "C:\\Windows\\System32\\notepad.exe"}],
-        "services": [{"name": "Spooler", "connect_action": "start"}]
+        "start_chain": { "parallel": true, "items": [
+          { "kind": "application", "app": {"id": "a1", "name": "n", "path": "C:\\Windows\\System32\\notepad.exe"} },
+          { "kind": "service", "service": {"name": "Spooler", "connect_action": "start"} }
+        ] }
       }]
     })JSON";
     Config oldCfg;
     EXPECT(ConfigManager::deserialize(legacy, oldCfg, err));
     EXPECT(oldCfg.rules.size() == 1);
     EXPECT(oldCfg.rules[0].conditions.children[0].enabled == true);
-    EXPECT(oldCfg.rules[0].applications[0].enabled == true);
-    EXPECT(oldCfg.rules[0].services[0].enabled == true);
+    EXPECT(oldCfg.rules[0].applicationsOf(ChainPhase::Start)[0].enabled == true);
+    EXPECT(oldCfg.rules[0].servicesOf(ChainPhase::Start)[0].enabled == true);
     return true;
 }
 
@@ -425,7 +431,9 @@ TTEST(config_resolve_startup_policy_for_rule) {
 TTEST(config_rule_from_json_rejects_empty_path) {
     const std::string json = R"JSON({
       "id": "r1", "name": "空路径", "conditions": {"logic":"AND","conditions":[]},
-      "applications": [ { "id": "a1", "name": "x", "path": "" } ]
+      "start_chain": { "parallel": true, "items": [
+        { "kind": "application", "app": { "id": "a1", "name": "x", "path": "" } }
+      ] }
     })JSON";
     Json j;
     std::string jerr;
@@ -435,10 +443,10 @@ TTEST(config_rule_from_json_rejects_empty_path) {
     EXPECT(!modeljson::ruleFromJson(j, r, err));
     EXPECT(!err.empty());
     // 复用同一 err 再次解析：上一次的错误串不得污染本次结果
-    j["applications"][0]["path"] = "C:\\Windows\\System32\\notepad.exe";
+    j["start_chain"]["items"][0]["app"]["path"] = "C:\\Windows\\System32\\notepad.exe";
     EXPECT(modeljson::ruleFromJson(j, r, err));
     EXPECT(err.empty());
-    EXPECT(r.applications.size() == 1);
+    EXPECT(r.applicationsOf(ChainPhase::Start).size() == 1);
     return true;
 }
 
@@ -456,7 +464,7 @@ TTEST(config_import_migrates_v1) {
         std::ofstream ofs(utils::WideToUtf8(importFile), std::ios::binary | std::ios::trunc);
         ofs << R"JSON({"version":1,"rules":[{"id":"r1","name":"迁移","conditions":{"logic":"AND",
           "conditions":[{"device":"SIM-1","name":{"mode":"regex","pattern":"["}}]},
-          "applications":[{"id":"a1","name":"x","path":"C:\\Windows\\System32\\notepad.exe"}]}]})JSON";
+          "start_chain":{"parallel":true,"items":[{"kind":"application","app":{"id":"a1","name":"x","path":"C:\\Windows\\System32\\notepad.exe"}}]}}]})JSON";
     }
     SetEnvironmentVariableW(L"HL_CONFIG_DIR", dir.c_str());
     ConfigManager& cm = ConfigManager::instance();
@@ -515,7 +523,7 @@ TTEST(config_mutate_rolls_back_on_save_failure) {
     {
         std::ofstream ofs(utils::WideToUtf8(importPath), std::ios::binary | std::ios::trunc);
         ofs << R"JSON({"version":2,"rules":[{"id":"imported","name":"导入","conditions":
-          {"logic":"AND","conditions":[]},"applications":[]}]})JSON";
+          {"logic":"AND","conditions":[]},"start_chain":{"parallel":true,"items":[]}}]})JSON";
     }
     const bool importFailed = !cm.importFrom(importPath, err);
     const bool importRolledBack = cm.snapshot().rules.size() == rulesBefore;
@@ -553,15 +561,15 @@ TTEST(config_preview_and_validate) {
     {
         std::ofstream ofs(utils::WideToUtf8(curFile), std::ios::binary | std::ios::trunc);
         ofs << R"JSON({"version":2,"settings":{"log_max_file_size_kb":1024,"log_level":2},
-          "rules":[{"id":"r1","name":"规则一","conditions":{"logic":"AND","conditions":[]},"applications":[]},
-                   {"id":"r2","name":"规则二","conditions":{"logic":"AND","conditions":[]},"applications":[]}],
+          "rules":[{"id":"r1","name":"规则一","conditions":{"logic":"AND","conditions":[]},"start_chain":{"parallel":true,"items":[]}},
+                   {"id":"r2","name":"规则二","conditions":{"logic":"AND","conditions":[]},"start_chain":{"parallel":true,"items":[]}}],
           "device_meta":[]})JSON";
     }
     {
         std::ofstream ofs(utils::WideToUtf8(impFile), std::ios::binary | std::ios::trunc);
         ofs << R"JSON({"version":2,"settings":{"log_max_file_size_kb":512,"log_level":1},
-          "rules":[{"id":"r1","name":"规则一","enabled":false,"conditions":{"logic":"AND","conditions":[]},"applications":[]},
-                   {"id":"r3","name":"规则三","conditions":{"logic":"AND","conditions":[]},"applications":[]}],
+          "rules":[{"id":"r1","name":"规则一","enabled":false,"conditions":{"logic":"AND","conditions":[]},"start_chain":{"parallel":true,"items":[]}},
+                   {"id":"r3","name":"规则三","conditions":{"logic":"AND","conditions":[]},"start_chain":{"parallel":true,"items":[]}}],
           "device_meta":[{"device_id":"D1","alias":"A1","group":"G1"}]})JSON";
     }
     {
@@ -1144,6 +1152,55 @@ TTEST(settings_empty_array_clears_hidden_types) {
     patch["hidden_device_types"] = arr;
     modeljson::settingsFromJson(patch, s);
     EXPECT(s.hiddenDeviceTypes.empty());
+    return true;
+}
+
+// v1.4：启动/停止双链统一集成程序、服务、动作与流程控制，保留 stage 与并行开关。
+TTEST(dual_chain_roundtrip_preserves_stage_and_parallel) {
+    RuleConfig r;
+    r.id = L"dual";
+    r.name = L"双链";
+    r.startChain.parallel = true;
+    r.stopChain.parallel = false;
+    ApplicationConfig app;
+    app.id = L"a1"; app.name = L"OBS"; app.path = L"C:\\obs.exe";
+    r.addApplication(app, ChainPhase::Start, 0);
+    ActionStep wait;
+    wait.kind = ActionStepKind::Wait;
+    wait.delayMs = 1500;
+    r.addAction(wait, ChainPhase::Start, 1);
+    ActionStep cmd;
+    cmd.kind = ActionStepKind::RunCommand;
+    cmd.commandLine = L"echo stop";
+    r.addAction(cmd, ChainPhase::Stop, 0);
+    ServiceActionConfig svc;
+    svc.name = L"Spooler";
+    svc.disconnectAction = ServiceActionKind::Stop;
+    r.addService(svc, ChainPhase::Stop, 1);
+
+    const Json j = modeljson::ruleToJson(r);
+    EXPECT(j.contains("start_chain"));
+    EXPECT(j.contains("stop_chain"));
+    EXPECT(j["start_chain"]["parallel"].asBool(false));
+    EXPECT(!j["stop_chain"]["parallel"].asBool(true));
+    EXPECT(!j.contains("applications"));
+    EXPECT(!j.contains("services"));
+    EXPECT(!j.contains("action_steps"));
+
+    RuleConfig back;
+    std::wstring err;
+    EXPECT(modeljson::ruleFromJson(j, back, err));
+    EXPECT(back.startChain.items.size() == 2);
+    EXPECT(back.startChain.items[0].kind == ChainItemKind::Application);
+    EXPECT(back.startChain.items[0].stage == 0);
+    EXPECT(back.startChain.items[1].kind == ChainItemKind::Action);
+    EXPECT(back.startChain.items[1].stage == 1);
+    EXPECT(back.startChain.items[1].action.delayMs == 1500);
+    EXPECT(back.stopChain.items.size() == 2);
+    EXPECT(back.stopChain.items[0].action.commandLine == L"echo stop");
+    EXPECT(back.stopChain.items[1].service.disconnectAction == ServiceActionKind::Stop);
+    EXPECT(back.applicationsOf(ChainPhase::Stop).empty());
+    EXPECT(back.actionsOf(ChainPhase::Start).size() == 1);
     return true;
 }
 

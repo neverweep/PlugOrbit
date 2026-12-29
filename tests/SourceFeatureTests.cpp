@@ -51,8 +51,8 @@ TTEST(source_process_running_by_name) {
     r = makeSourceRule(src);
 
     SourceContext ctx;
-    ctx.processes.push_back({ L"chrome.exe", L"c:\\program files\\chrome\\chrome.exe" });
-    ctx.processes.push_back({ L"explorer.exe", L"c:\\windows\\explorer.exe" });
+    ctx.MutableProcesses().push_back({ L"chrome.exe", L"c:\\program files\\chrome\\chrome.exe" });
+    ctx.MutableProcesses().push_back({ L"explorer.exe", L"c:\\windows\\explorer.exe" });
     SourceContext empty;
 
     EXPECT(EvaluateRuleConditions(r, {}, {}, ctx));
@@ -71,10 +71,11 @@ TTEST(source_process_not_running) {
     RuleConfig r = makeSourceRule(src);
 
     SourceContext ctx;
-    ctx.processes.push_back({ L"explorer.exe", L"c:\\windows\\explorer.exe" });
+    auto& procs = ctx.MutableProcesses();
+    procs.push_back({ L"explorer.exe", L"c:\\windows\\explorer.exe" });
     EXPECT(EvaluateRuleConditions(r, {}, {}, ctx));   // 未运行 → 满足
 
-    ctx.processes.push_back({ L"notepad.exe", L"c:\\windows\\system32\\notepad.exe" });
+    procs.push_back({ L"notepad.exe", L"c:\\windows\\system32\\notepad.exe" });
     EXPECT(!EvaluateRuleConditions(r, {}, {}, ctx));  // 运行中 → 不满足
     return true;
 }
@@ -86,7 +87,7 @@ TTEST(source_process_matches_full_path_and_empty_pattern) {
     any.processEvent = ProcessEventKind::Running;
     RuleConfig r = makeSourceRule(any);
     SourceContext ctx;
-    ctx.processes.push_back({ L"a.exe", L"c:\\a.exe" });
+    ctx.MutableProcesses().push_back({ L"a.exe", L"c:\\a.exe" });
     EXPECT(EvaluateRuleConditions(r, {}, {}, ctx));
     EXPECT(!EvaluateRuleConditions(r, {}, {}, SourceContext{}));
 
@@ -98,7 +99,7 @@ TTEST(source_process_matches_full_path_and_empty_pattern) {
     byPath.processEvent = ProcessEventKind::Running;
     RuleConfig r2 = makeSourceRule(byPath);
     SourceContext c2;
-    c2.processes.push_back({ L"steam.exe", L"d:\\games\\steam\\steam.exe" });
+    c2.MutableProcesses().push_back({ L"steam.exe", L"d:\\games\\steam\\steam.exe" });
     EXPECT(EvaluateRuleConditions(r2, {}, {}, c2));
     return true;
 }
@@ -114,20 +115,21 @@ TTEST(source_window_foreground_title_and_class) {
     WindowEntry w;
     w.title = L"未命名 - 记事本";
     w.className = L"Notepad";
-    ctx.windows.push_back(w);
+    auto& wins = ctx.MutableWindows();
+    wins.push_back(w);
     EXPECT(EvaluateRuleConditions(r, {}, {}, ctx));
 
     // 标题不匹配 → 不满足
-    ctx.windows[0].title = L"Chrome";
+    wins[0].title = L"Chrome";
     EXPECT(!EvaluateRuleConditions(r, {}, {}, ctx));
 
     // 标题 + 类名都要求匹配
     src.windowClass.mode = MatchMode::Exact;
     src.windowClass.pattern = L"Notepad";
     RuleConfig r3 = makeSourceRule(src);
-    ctx.windows[0].title = L"未命名 - 记事本";
+    wins[0].title = L"未命名 - 记事本";
     EXPECT(EvaluateRuleConditions(r3, {}, {}, ctx));
-    ctx.windows[0].className = L"OtherClass";
+    wins[0].className = L"OtherClass";
     EXPECT(!EvaluateRuleConditions(r3, {}, {}, ctx));
 
     // 标题与类名都不填 → 恒不成立（避免无窗口误触发）
@@ -191,7 +193,7 @@ TTEST(source_leaf_in_exclusions) {
     SourceContext idle;   // game.exe 未运行 → 排除不命中 → 规则成立
     EXPECT(EvaluateRuleConditions(r, devices, {}, idle));
     SourceContext gaming;
-    gaming.processes.push_back({ L"game.exe", L"c:\\game\\game.exe" });
+    gaming.MutableProcesses().push_back({ L"game.exe", L"c:\\game\\game.exe" });
     EXPECT(!EvaluateRuleConditions(r, devices, {}, gaming));   // 排除命中 → 否决
     return true;
 }
@@ -269,7 +271,7 @@ TTEST(action_steps_json_roundtrip) {
     RuleConfig r;
     r.id = L"json_steps";
     r.name = L"动作链";
-    auto add = [&](ActionStep s) { r.actionSteps.push_back(s); };
+    auto add = [&](ActionStep s) { r.addAction(s); };
     ActionStep wait;
     wait.kind = ActionStepKind::Wait;
     wait.delayMs = 1500;
@@ -296,25 +298,142 @@ TTEST(action_steps_json_roundtrip) {
     add(cmd);
 
     const json::Json j = modeljson::ruleToJson(r);
-    EXPECT(j.contains("action_steps"));
+    EXPECT(j.contains("start_chain"));
     RuleConfig back;
     std::wstring err;
     EXPECT(modeljson::ruleFromJson(j, back, err));
-    EXPECT(back.actionSteps.size() == 5);
-    EXPECT(back.actionSteps[0].kind == ActionStepKind::Wait);
-    EXPECT(back.actionSteps[0].delayMs == 1500);
-    EXPECT(back.actionSteps[1].kind == ActionStepKind::RunApplication);
-    EXPECT(back.actionSteps[1].targetApplicationId == L"app_1");
-    EXPECT(back.actionSteps[2].kind == ActionStepKind::RunService);
-    EXPECT(back.actionSteps[2].targetServiceName == L"Spooler");
-    EXPECT(!back.actionSteps[2].serviceStart);
-    EXPECT(back.actionSteps[2].askUser);
-    EXPECT(back.actionSteps[3].kind == ActionStepKind::TriggerRule);
-    EXPECT(back.actionSteps[3].targetRuleId == L"rule_other");
-    EXPECT(!back.actionSteps[3].enabled);
-    EXPECT(back.actionSteps[4].kind == ActionStepKind::RunCommand);
-    EXPECT(back.actionSteps[4].commandLine == L"echo hello > out.txt");
-    EXPECT(back.actionSteps[4].workingDirectory == L"C:\\Temp");
+    EXPECT(back.actionsOf(ChainPhase::Start).size() == 5);
+    EXPECT(back.actionsOf(ChainPhase::Start)[0].kind == ActionStepKind::Wait);
+    EXPECT(back.actionsOf(ChainPhase::Start)[0].delayMs == 1500);
+    EXPECT(back.actionsOf(ChainPhase::Start)[1].kind == ActionStepKind::RunApplication);
+    EXPECT(back.actionsOf(ChainPhase::Start)[1].targetApplicationId == L"app_1");
+    EXPECT(back.actionsOf(ChainPhase::Start)[2].kind == ActionStepKind::RunService);
+    EXPECT(back.actionsOf(ChainPhase::Start)[2].targetServiceName == L"Spooler");
+    EXPECT(!back.actionsOf(ChainPhase::Start)[2].serviceStart);
+    EXPECT(back.actionsOf(ChainPhase::Start)[2].askUser);
+    EXPECT(back.actionsOf(ChainPhase::Start)[3].kind == ActionStepKind::TriggerRule);
+    EXPECT(back.actionsOf(ChainPhase::Start)[3].targetRuleId == L"rule_other");
+    EXPECT(!back.actionsOf(ChainPhase::Start)[3].enabled);
+    EXPECT(back.actionsOf(ChainPhase::Start)[4].kind == ActionStepKind::RunCommand);
+    EXPECT(back.actionsOf(ChainPhase::Start)[4].commandLine == L"echo hello > out.txt");
+    EXPECT(back.actionsOf(ChainPhase::Start)[4].workingDirectory == L"C:\\Temp");
+    return true;
+}
+
+TTEST(kill_application_step_json_roundtrip) {
+    // 终止程序（v1.8.1）：kind=kill_application 序列化往返 + 字段钳制
+    RuleConfig r;
+    r.id = L"json_kill_step";
+    r.name = L"终止程序步骤";
+    ActionStep kill;
+    kill.kind = ActionStepKind::KillApplication;
+    kill.targetApplicationId = L"app_kill";
+    kill.killGraceMs = 3500;
+    kill.forceKill = false;
+    kill.askUser = true;
+    r.addAction(kill);
+
+    const json::Json j = modeljson::ruleToJson(r);
+    // 序列化键名与 daemon/UI 双侧契约一致
+    const json::Json& item = j["start_chain"]["items"][0]["action"];
+    EXPECT(item["kind"].asString() == std::string("kill_application"));
+    EXPECT(item["target_application_id"].asString() == std::string("app_kill"));
+    EXPECT(item["kill_grace_ms"].asInt(0) == 3500);
+    EXPECT(!item["force_kill"].asBool(true));
+    EXPECT(item["ask_user"].asBool(false));
+
+    RuleConfig back;
+    std::wstring err;
+    EXPECT(modeljson::ruleFromJson(j, back, err));
+    // actionsOf 按值返回临时 vector：必须存成具名变量再取元素，
+    // 直接 `const auto& x = ...[0]` 会绑到已销毁的临时对象（悬垂引用，kind 读到垃圾值）。
+    const std::vector<ActionStep> backSteps = back.actionsOf(ChainPhase::Start);
+    EXPECT(backSteps.size() == 1);
+    const ActionStep& got = backSteps[0];
+    EXPECT(got.kind == ActionStepKind::KillApplication);
+    EXPECT(got.targetApplicationId == L"app_kill");
+    EXPECT(got.killGraceMs == 3500);
+    EXPECT(!got.forceKill);
+    EXPECT(got.askUser);
+
+    // 未知 kind 回退 Wait（向前兼容：新版配置在旧 daemon 上不崩）
+    RuleConfig legacy;
+    legacy.id = L"json_kill_legacy";
+    ActionStep fallback;
+    fallback.kind = ActionStepKind::KillApplication;
+    fallback.targetApplicationId = L"x";
+    legacy.addAction(fallback);
+    json::Json j2 = modeljson::ruleToJson(legacy);
+    // 手动改坏 kind 字符串模拟旧版解析
+    // （直接构造 JSON 更直接：缺省 kind → wait）
+    std::string raw = "{\"version\":3,\"settings\":{},\"rules\":[{\"id\":\"k1\",\"name\":\"n\",\"enabled\":true,"
+        "\"priority\":0,\"conditions\":{\"logic\":\"AND\",\"conditions\":[]},"
+        "\"start_chain\":{\"parallel\":true,\"items\":[{\"kind\":\"action\",\"enabled\":true,\"stage\":0,"
+        "\"action\":{\"kind\":\"KILL_APPLICATION\",\"target_application_id\":\"app1\",\"kill_grace_ms\":999999,\"force_kill\":true}}]}}]}";
+    // 大小写不敏感解析（stringToActionStep tolower）+ 越界钳制
+    Config parsed;
+    std::wstring perr;
+    EXPECT(ConfigManager::deserialize(raw, parsed, perr));
+    EXPECT(parsed.rules.size() == 1);
+    const std::vector<ActionStep> items = parsed.rules[0].actionsOf(ChainPhase::Start);
+    EXPECT(items.size() == 1);
+    EXPECT(items[0].kind == ActionStepKind::KillApplication);
+    EXPECT(items[0].killGraceMs == 600000);   // 999999 钳制到上限
+    return true;
+}
+
+TTEST(chain_app_op_json_roundtrip) {
+    // 程序链项操作（v1.8.2）：app_op = launch/terminate 序列化往返
+    RuleConfig r;
+    r.id = L"json_app_op";
+    r.name = L"程序链项操作";
+    ApplicationConfig a;
+    a.id = L"app_op1";
+    a.name = L"Notepad";
+    a.path = L"C:\\Windows\\System32\\notepad.exe";
+    // 启动链：启动程序（缺省 launch，不写 app_op 键）
+    r.addApplication(a, ChainPhase::Start);
+    // 停止链：终止程序（写 app_op=terminate）
+    r.addApplication(a, ChainPhase::Stop);
+    r.stopChain.items[0].appOp = AppOperation::Terminate;
+
+    const json::Json j = modeljson::ruleToJson(r);
+    const json::Json& sItem = j["start_chain"]["items"][0];
+    EXPECT(sItem["app_op"].asString("") == std::string(""));      // 缺省 launch 不写
+    const json::Json& tItem = j["stop_chain"]["items"][0];
+    EXPECT(tItem["app_op"].asString("") == std::string("terminate"));
+
+    RuleConfig back;
+    std::wstring err;
+    EXPECT(modeljson::ruleFromJson(j, back, err));
+    EXPECT(back.startChain.items.size() == 1);
+    EXPECT(back.stopChain.items.size() == 1);
+    EXPECT(back.startChain.items[0].appOp == AppOperation::Launch);
+    EXPECT(back.stopChain.items[0].appOp == AppOperation::Terminate);
+
+    // 旧配置无 app_op → 缺省 launch（向后兼容）
+    std::string raw = "{\"version\":3,\"settings\":{},\"rules\":[{\"id\":\"op1\",\"name\":\"n\",\"enabled\":true,"
+        "\"priority\":0,\"conditions\":{\"logic\":\"AND\",\"conditions\":[]},"
+        "\"start_chain\":{\"parallel\":true,\"items\":[{\"kind\":\"application\",\"enabled\":true,\"stage\":0,"
+        "\"app\":{\"id\":\"a1\",\"name\":\"N\",\"path\":\"C:\\\\n.exe\"}}]}}]}";
+    Config parsed;
+    std::wstring perr;
+    EXPECT(ConfigManager::deserialize(raw, parsed, perr));
+    EXPECT(parsed.rules.size() == 1);
+    EXPECT(parsed.rules[0].startChain.items.size() == 1);
+    EXPECT(parsed.rules[0].startChain.items[0].appOp == AppOperation::Launch);
+
+    // 大小写不敏感解析（TERMINATE）
+    std::string raw2 = "{\"version\":3,\"settings\":{},\"rules\":[{\"id\":\"op2\",\"name\":\"n\",\"enabled\":true,"
+        "\"priority\":0,\"conditions\":{\"logic\":\"AND\",\"conditions\":[]},"
+        "\"stop_chain\":{\"parallel\":true,\"items\":[{\"kind\":\"application\",\"enabled\":true,\"stage\":0,"
+        "\"app_op\":\"TERMINATE\",\"app\":{\"id\":\"a1\",\"name\":\"N\",\"path\":\"C:\\\\n.exe\"}}]}}]}";
+    Config parsed2;
+    std::wstring perr2;
+    EXPECT(ConfigManager::deserialize(raw2, parsed2, perr2));
+    EXPECT(parsed2.rules.size() == 1);
+    EXPECT(parsed2.rules[0].stopChain.items.size() == 1);
+    EXPECT(parsed2.rules[0].stopChain.items[0].appOp == AppOperation::Terminate);
     return true;
 }
 
@@ -363,12 +482,12 @@ TTEST(v2_config_migrates_to_v3_without_source_fields) {
     EXPECT(ConfigManager::deserialize(v2, cfg, err));
     EXPECT(cfg.version == 2);
     EXPECT(cfg.rules.size() == 1);
-    EXPECT(cfg.rules[0].actionSteps.empty());
+    EXPECT(cfg.rules[0].actionsOf(ChainPhase::Start).empty());
     EXPECT(cfg.scenes.empty());
     ConfigManager::ApplyMigrations(cfg);
     EXPECT(cfg.version == 3);
     EXPECT(cfg.rules[0].id == L"r1");
-    EXPECT(cfg.rules[0].actionSteps.empty());
+    EXPECT(cfg.rules[0].actionsOf(ChainPhase::Start).empty());
     EXPECT(cfg.rules[0].conditions.children[0].source.type == EventSourceType::None);
     return true;
 }
@@ -486,12 +605,12 @@ TTEST(source_service_running_and_stopped) {
     src.serviceCond = ServiceConditionType::Running;
 
     SourceContext running;
-    running.services.running = {{L"w32time", true}, {L"spooler", false}};
+    running.MutableServices().running = {{L"w32time", true}, {L"spooler", false}};
     EXPECT(EvaluateRuleConditions(r, {}, {}, running));
 
     // 服务停止时「运行中」不满足
     SourceContext stopped;
-    stopped.services.running = {{L"w32time", false}};
+    stopped.MutableServices().running = {{L"w32time", false}};
     EXPECT(!EvaluateRuleConditions(r, {}, {}, stopped));
 
     // 服务名大小写不敏感
@@ -505,7 +624,7 @@ TTEST(source_service_running_and_stopped) {
 
     // 快照里没有该服务（未采集/不存在）→ 一律不满足（避免 Running 误触发）
     SourceContext missing;
-    missing.services.running = {{L"spooler", false}};
+    missing.MutableServices().running = {{L"spooler", false}};
     src.serviceName = L"w32time";
     EXPECT(!EvaluateRuleConditions(r, {}, {}, missing));
     return true;
