@@ -716,6 +716,7 @@ Json ruleToJson(const RuleConfig& r) {
     rj["description"] = utils::WideToUtf8(r.description);
     rj["enabled"] = r.enabled;
     rj["priority"] = r.priority;
+    rj["notify_on_execution"] = r.notifyOnExecution;
     rj["conditions"] = conditionGroupToJson(r.conditions);
     // v2：排除条件组（默认 OR）。空组也写出，显式表达「无排除」。
     rj["exclusions"] = conditionGroupToJson(r.exclusions);
@@ -746,6 +747,7 @@ bool ruleFromJson(const Json& rj, RuleConfig& r, std::wstring& err) {
     r.description = utils::Utf8ToWide(rj["description"].asString());
     r.enabled = rj["enabled"].asBool(true);
     r.priority = rj["priority"].asInt(0);
+    r.notifyOnExecution = rj["notify_on_execution"].asBool(false);
 
     if (!jsonToConditionGroup(rj["conditions"], r.conditions, err)) {
         err = L"Rule " + r.name + L": invalid conditions: " + err;
@@ -821,6 +823,10 @@ Json settingsToJson(const Settings& s) {
     settings["mcp_enabled"] = s.mcpEnabled;
     settings["mcp_port"] = s.mcpPort;
     settings["mcp_token"] = utils::WideToUtf8(s.mcpToken);
+    // Windows 通知（审计 1.11）：总开关 + 分项开关
+    settings["notifications_enabled"] = s.notificationsEnabled;
+    settings["notify_on_success"] = s.notifyOnSuccess;
+    settings["notify_on_failure"] = s.notifyOnFailure;
     return settings;
 }
 
@@ -902,6 +908,13 @@ void settingsFromJson(const Json& s, Settings& cfg) {
         cfg.mcpPort = std::max(1, std::min(65535, s["mcp_port"].asInt(cfg.mcpPort)));
     if (has("mcp_token"))
         cfg.mcpToken = utils::Utf8ToWide(s["mcp_token"].asString());
+    // Windows 通知（审计 1.11）：增量覆盖语义；缺键保留现值/结构体默认值
+    if (has("notifications_enabled"))
+        cfg.notificationsEnabled = s["notifications_enabled"].asBool(cfg.notificationsEnabled);
+    if (has("notify_on_success"))
+        cfg.notifyOnSuccess = s["notify_on_success"].asBool(cfg.notifyOnSuccess);
+    if (has("notify_on_failure"))
+        cfg.notifyOnFailure = s["notify_on_failure"].asBool(cfg.notifyOnFailure);
 }
 
 // ---------------------------------------------------------------- 设备

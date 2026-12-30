@@ -4714,4 +4714,97 @@
   <data name="Log.Frag. wait aborted (config reloaded)" xml:space="preserve">
     <value> 等待中止（配置已重载）</value>
   </data>
+  <data name="PlugOrbit 是硬件事件驱动的自动化工具，MCP 服务器地址是 " xml:space="preserve">
+    <value>PlugOrbit 是硬件事件驱动的自动化工具，MCP 服务器地址是 </value>
+  </data>
+  <data name="，接口 URL：http://" xml:space="preserve">
+    <value>，接口 URL：http://</value>
+  </data>
+  <data name="/，你可以使用 MCP 工具操作、编辑规则。" xml:space="preserve">
+    <value>/，你可以使用 MCP 工具操作、编辑规则。</value>
+  </data>
+  <data name="可用能力：查询设备与规则、创建/修改/删除规则、试运行与诊断、启停监控与场景切换。" xml:space="preserve">
+    <value>可用能力：查询设备与规则、创建/修改/删除规则、试运行与诊断、启停监控与场景切换。</value>
+  </data>
+  <data name="鉴权方式：Bearer Token（请在 MCP 客户端配置 Authorization 头）。" xml:space="preserve">
+    <value>鉴权方式：Bearer Token（请在 MCP 客户端配置 Authorization 头）。</value>
+  </data>
+  <data name="注意：MCP 接口当前未启用，请先在上方开启并保存设置。" xml:space="preserve">
+    <value>注意：MCP 接口当前未启用，请先在上方开启并保存设置。</value>
+  </data>
+  <data name="提示词（给 AI 代理）" xml:space="preserve">
+    <value>提示词（给 AI 代理）</value>
+  </data>
+  <data name="复制下面整段提示词发送给 AI 代理，即可让它通过 MCP 工具操作、编辑规则。地址随本页端口实时更新。" xml:space="preserve">
+    <value>复制下面整段提示词发送给 AI 代理，即可让它通过 MCP 工具操作、编辑规则。地址随本页端口实时更新。</value>
+  </data>
+  <data name="复制提示词" xml:space="preserve">
+    <value>复制提示词</value>
+  </data>
+  <data name="提示词已复制到剪贴板" xml:space="preserve">
+    <value>提示词已复制到剪贴板</value>
+  </data>
+  <data name="复制失败：" xml:space="preserve">
+    <value>复制失败：</value>
+  </data>
+  <data name="通知" xml:space="preserve">
+    <value>通知</value>
+  </data>
+  <data name="规则执行时发送 Windows 通知；需同时开启下方分项开关与单条规则内的通知开关。" xml:space="preserve">
+    <value>规则执行时发送 Windows 通知；需同时开启下方分项开关与单条规则内的通知开关。</value>
+  </data>
+  <data name="启用 Windows 通知" xml:space="preserve">
+    <value>启用 Windows 通知</value>
+  </data>
+  <data name="保存设置后生效；作用于所有已开启通知的规则的启动执行链" xml:space="preserve">
+    <value>保存设置后生效；作用于所有已开启通知的规则的启动执行链</value>
+  </data>
+  <data name="通知类型" xml:space="preserve">
+    <value>通知类型</value>
+  </data>
+  <data name="运行成功" xml:space="preserve">
+    <value>运行成功</value>
+  </data>
+  <data name="运行失败（含部分失败）" xml:space="preserve">
+    <value>运行失败（含部分失败）</value>
+  </data>
+  <data name="测试通知" xml:space="preserve">
+    <value>测试通知</value>
+  </data>
+  <data name="正在发送测试通知……" xml:space="preserve">
+    <value>正在发送测试通知……</value>
+  </data>
+  <data name="测试通知已发送" xml:space="preserve">
+    <value>测试通知已发送</value>
+  </data>
+  <data name="测试通知发送失败，请检查系统通知权限" xml:space="preserve">
+    <value>测试通知发送失败，请检查系统通知权限</value>
+  </data>
+  <data name="测试通知发送失败：" xml:space="preserve">
+    <value>测试通知发送失败：</value>
+  </data>
+  <data name="通知运行结果" xml:space="preserve">
+    <value>通知运行结果</value>
+  </data>
+  <data name="Tip.Settings.NotifyEnable" xml:space="preserve">
+    <value>总开关：允许规则执行时发送 Windows 通知；还需开启分项开关与规则内通知开关</value>
+  </data>
+  <data name="Tip.Settings.NotifySuccess" xml:space="preserve">
+    <value>规则启动执行链全部动作成功时通知</value>
+  </data>
+  <data name="Tip.Settings.NotifyFailure" xml:space="preserve">
+    <value>规则启动执行链中有动作失败时通知；部分成功部分失败也在此列</value>
+  </data>
+  <data name="Tip.Settings.NotifyTest" xml:space="preserve">
+    <value>立即发送一条测试 Windows 通知，用于验证系统通知权限（不受总开关限制）</value>
+  </data>
+  <data name="Tip.Editor.Notify" xml:space="preserve">
+    <value>规则启动执行链完成时发送 Windows 通知；需在设置页开启通知总开关与对应分项开关</value>
+  </data>
+  <data name="Tip.Mcp.Prompt" xml:space="preserve">
+    <value>可直接复制给 AI 代理的提示词，包含 MCP 服务器地址与能力说明</value>
+  </data>
+  <data name="Tip.Mcp.CopyPrompt" xml:space="preserve">
+    <value>把下方整段提示词复制到剪贴板</value>
+  </data>
 </root>

@@ -3,6 +3,9 @@
 #include "RuleStateMachine.h"
 #include "DeviceRegistry.h"
 #include "ConfigManager.h"
+#include "NotificationPolicy.h"
+#include "RunResultAggregator.h"
+#include "WindowsNotifier.h"
 #include "ModelJson.h"
 #include "StateManager.h"
 #include "ExecutionHistory.h"
@@ -47,6 +50,12 @@ RuleEngine& RuleEngine::instance() {
 }
 
 void RuleEngine::initialize(const Config& config) {
+    // 动作结果观察者：把每次 setResult 汇入按规则分组的结果聚合器（审计 1.11）。
+    // 在锁外设置，避免与正在执行的 setResult 回调互相等待。
+    StateManager::instance().setResultObserver(
+        [](const std::wstring& ruleId, bool success, const std::wstring&, const std::wstring&) {
+            RunResultAggregator::instance().record(ruleId, success);
+        });
     std::lock_guard<std::mutex> lk(mu_);
     // 设置（日志等级/防抖等）或设备元数据变化也会触发 config.onChanged，
     // 此时规则内容没变：若照旧重建状态机并递增代次，会把正在等待/延迟/已激活的
@@ -984,6 +993,9 @@ bool RuleEngine::runActionStep(const RulePtr& entry, const ActionStep& step, uin
                                             L" (exit " + std::to_wstring(cr.exitCode) + L")";
                 if (cr.exitCode == 0) {
                     HL_LOG(2, EventType::Info, L"", entry->config.id, L"Action chain", detail);
+                    // 成功也记入 setResult：既更新规则的「上次执行结果」，
+                    // 也让 Windows 通知的结果聚合（审计 1.11）能区分全成功与部分失败。
+                    StateManager::instance().setResult(entry->config.id, true, detail, L"Action chain");
                 } else {
                     HL_LOG(1, EventType::Error, L"", entry->config.id, L"Action chain", detail);
                     StateManager::instance().setResult(entry->config.id, false, detail, L"Action chain");
@@ -1219,8 +1231,31 @@ bool RuleEngine::runActionStep(const RulePtr& entry, const ActionStep& step, uin
 /// 同一 stage 内的项目默认同时执行（parallel=true），不同 stage 之间严格串行；
 /// Wait 作为显式屏障，需要「等待后再执行」的步骤放到更高 stage。
 /// </summary>
+// 一次启动链执行的结果聚合 + Windows 通知守卫（审计 1.11）：
+// 离开作用域时汇总本轮全部动作结果（含并行 stage 与失败提前返回），
+// 按「设置总开关 + 分项开关 + 规则开关」决定是否弹一条 Toast。
+struct RunNotifyGuard {
+    const RuleConfig& cfg;
+    bool active;
+    explicit RunNotifyGuard(const RuleConfig& c, bool a) : cfg(c), active(a) {
+        if (active) RunResultAggregator::instance().begin(cfg.id);
+    }
+    ~RunNotifyGuard() {
+        if (!active) return;
+        const RunOutcome outcome = RunResultAggregator::instance().finish(cfg.id);
+        const Config snap = ConfigManager::instance().snapshot();
+        const NotificationDecision decision =
+            DecideRunNotification(snap.settings, cfg.notifyOnExecution, outcome);
+        if (!decision.shouldSend) return;
+        const NotificationText text = BuildRunNotificationText(
+            cfg.name, decision.kind, snap.settings.language == L"en-US");
+        WindowsNotifier::send(text.title, text.body);
+    }
+};
+
 void RuleEngine::executeChain(const RulePtr& entry, ChainPhase phase, uint64_t gen,
                               std::vector<std::wstring> ancestors) {
+    RunNotifyGuard notifyGuard(entry->config, phase == ChainPhase::Start);
     ChainConfig chain;
     {
         std::lock_guard<std::mutex> lk(mu_);

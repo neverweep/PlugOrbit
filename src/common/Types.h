@@ -697,6 +697,7 @@ struct RuleConfig {
     std::wstring description;
     bool enabled = true;
     int priority = 0;
+    bool notifyOnExecution = false;   // 规则级 Windows 通知开关（需设置页总开关开启；审计 1.11）
     ConditionGroup conditions;        // Include 条件（AND/OR/NOT 组合）
     ConditionGroup exclusions;        // Exclude 条件（默认 OR 组；空组 = 无排除）。
                                       // 最终语义：conditions 满足 且 exclusions 不满足才触发。
@@ -800,6 +801,10 @@ struct Settings {
     bool mcpEnabled = false;
     int mcpPort = 9377;
     std::wstring mcpToken;
+    // Windows 通知（审计 1.11）：总开关 + 分项开关（运行成功 / 运行失败含部分失败）
+    bool notificationsEnabled = false;
+    bool notifyOnSuccess = true;
+    bool notifyOnFailure = true;
 };
 
 struct Config {

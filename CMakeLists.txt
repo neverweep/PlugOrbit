@@ -60,6 +60,8 @@ set(HL_ENGINE
     src/engine/RuleEngine.cpp
     src/engine/SourceNeeds.cpp
     src/engine/StateManager.cpp
+    src/engine/WindowsNotifier.cpp
+    src/engine/RunResultAggregator.cpp
 )
 set(HL_PROCESS
     src/process/ProcessDetector.cpp
@@ -230,6 +232,7 @@ if(HL_BUILD_TESTS)
         tests/PriorityTests.cpp
         tests/StateManagerPersistTests.cpp
         tests/ResourceSnapshotTests.cpp
+        tests/NotificationTests.cpp
         src/common/Utils.cpp
         src/config/ConfigManager.cpp
         src/config/ModelJson.cpp
@@ -243,6 +246,7 @@ if(HL_BUILD_TESTS)
         src/engine/ExecutionHistory.cpp
         src/engine/StateManager.cpp
         src/engine/ResourceSnapshot.cpp
+        src/engine/RunResultAggregator.cpp
         src/common/Logger.cpp
         src/hardware/StorageMonitor.cpp
         src/hardware/PnpMonitor.cpp

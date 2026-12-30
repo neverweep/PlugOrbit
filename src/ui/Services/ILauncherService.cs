@@ -85,6 +85,9 @@ public interface ILauncherService
 
     void SaveSettings(Settings settings);
 
+    /// <summary>发送一条测试 Windows 通知（对应 notification.test，绕过总开关）。</summary>
+    bool TestNotification();
+
     /// <summary>暂停或恢复 daemon 的硬件监控与规则求值（对应托盘「暂停监控」）。</summary>
     void SetMonitoringPaused(bool paused);
 

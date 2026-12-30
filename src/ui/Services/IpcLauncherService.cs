@@ -1384,6 +1384,7 @@ public sealed class IpcLauncherService : ILauncherService
             Description = j.GetProperty("description").GetString() ?? "",
             Enabled = j.GetProperty("enabled").GetBoolean(),
             Priority = j.GetProperty("priority").GetInt32(),
+            NotifyOnExecution = j.TryGetProperty("notify_on_execution", out var noe) && noe.ValueKind == System.Text.Json.JsonValueKind.True,
             Conditions = ParseConditions(j.GetProperty("conditions")),
         };
         if (j.TryGetProperty("exclusions", out var exc) && exc.ValueKind == System.Text.Json.JsonValueKind.Object)
@@ -1535,6 +1536,7 @@ public sealed class IpcLauncherService : ILauncherService
             ["description"] = r.Description,
             ["enabled"] = r.Enabled,
             ["priority"] = r.Priority,
+            ["notify_on_execution"] = r.NotifyOnExecution,
             ["conditions"] = GroupToJson(r.Conditions),
             ["exclusions"] = GroupToJson(r.Exclusions),
             ["start_chain"] = ChainToJson(r.StartChain),
@@ -1601,6 +1603,9 @@ public sealed class IpcLauncherService : ILauncherService
             McpEnabled = s.TryGetProperty("mcp_enabled", out var mcpE) && mcpE.GetBoolean(),
             McpPort = s.TryGetProperty("mcp_port", out var mcpP) ? mcpP.GetInt32() : 9377,
             McpToken = s.TryGetProperty("mcp_token", out var mcpT) ? (mcpT.GetString() ?? "") : "",
+            NotificationsEnabled = s.TryGetProperty("notifications_enabled", out var ne) && ne.ValueKind == System.Text.Json.JsonValueKind.True,
+            NotifyOnSuccess = !s.TryGetProperty("notify_on_success", out var ns) || ns.ValueKind != System.Text.Json.JsonValueKind.False,
+            NotifyOnFailure = !s.TryGetProperty("notify_on_failure", out var nf) || nf.ValueKind != System.Text.Json.JsonValueKind.False,
         };
         if (s.TryGetProperty("hidden_device_types", out var hdt) &&
             hdt.ValueKind == System.Text.Json.JsonValueKind.Array)
@@ -1639,6 +1644,9 @@ public sealed class IpcLauncherService : ILauncherService
             ["mcp_enabled"] = s.McpEnabled,
             ["mcp_port"] = s.McpPort,
             ["mcp_token"] = s.McpToken,
+            ["notifications_enabled"] = s.NotificationsEnabled,
+            ["notify_on_success"] = s.NotifyOnSuccess,
+            ["notify_on_failure"] = s.NotifyOnFailure,
         };
         var hdtArr = new System.Text.Json.Nodes.JsonArray();
         foreach (var t in s.HiddenDeviceTypes) hdtArr.Add(t);
@@ -1967,6 +1975,13 @@ public sealed class IpcLauncherService : ILauncherService
         _settingsCache = null;
         LocalCapabilities.ApplyAutoStart(settings);   // 自启动注册表仍由 UI 侧维护（v1 协议未覆盖）
         NotifyNow();
+    }
+
+    public bool TestNotification()
+    {
+        var resp = Request("notification.test", Payload(o => { }));
+        return resp.GetProperty("payload").TryGetProperty("ok", out var ok) &&
+               ok.ValueKind == System.Text.Json.JsonValueKind.True;
     }
 
     public void SetMonitoringPaused(bool paused)

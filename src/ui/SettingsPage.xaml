@@ -66,6 +66,50 @@
                     </StackPanel>
                 </Expander>
 
+                <!-- 通知：Windows Toast 总开关 + 分项开关 + 测试通知（审计 1.11） -->
+                <Expander Header="通知" Style="{StaticResource HlExpander}" IsExpanded="True">
+                    <StackPanel Spacing="12" Margin="4,12">
+                        <TextBlock Text="规则执行时发送 Windows 通知；需同时开启下方分项开关与单条规则内的通知开关。"
+                                   Style="{StaticResource HlCaption}" TextWrapping="Wrap" />
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="启用 Windows 通知" Style="{StaticResource HlBody}" TextWrapping="NoWrap" />
+                                <TextBlock Text="保存设置后生效；作用于所有已开启通知的规则的启动执行链"
+                                           Style="{StaticResource HlCaption}" TextWrapping="NoWrap" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" x:Name="TglNotifications"
+                                          loc:Localize.Tip="Tip.Settings.NotifyEnable|总开关：允许规则执行时发送 Windows 通知；还需开启分项开关与规则内通知开关"
+                                          OnContent="开" OffContent="关"
+                                          HorizontalAlignment="Right" Margin="0,-6,0,0"
+                                          Toggled="TglNotifications_Toggled" />
+                        </Grid>
+                        <Rectangle Style="{StaticResource HlDivider}" Margin="0,4,0,4" />
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="通知类型" Style="{StaticResource HlCardTitle}" />
+                            <CheckBox x:Name="ChkNotifySuccess" Content="运行成功"
+                                      loc:Localize.Tip="Tip.Settings.NotifySuccess|规则启动执行链全部动作成功时通知" />
+                            <CheckBox x:Name="ChkNotifyFailure" Content="运行失败（含部分失败）"
+                                      loc:Localize.Tip="Tip.Settings.NotifyFailure|规则启动执行链中有动作失败时通知；部分成功部分失败也在此列" />
+                        </StackPanel>
+                        <Grid ColumnSpacing="12" MaxWidth="640" HorizontalAlignment="Left">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" x:Name="BtnTestNotification" Content="测试通知"
+                                    Click="BtnTestNotification_Click"
+                                    loc:Localize.Tip="Tip.Settings.NotifyTest|立即发送一条测试 Windows 通知，用于验证系统通知权限（不受总开关限制）"
+                                    Style="{StaticResource HlCompactButton}" />
+                            <TextBlock Grid.Column="1" x:Name="TxtNotifyStatus" VerticalAlignment="Center"
+                                       Style="{StaticResource HlCaption}" TextWrapping="Wrap" />
+                        </Grid>
+                    </StackPanel>
+                </Expander>
+
                 <!-- 外观：语言与主题（每项独占一行：标题左 / 控件右） -->
                 <Expander Header="外观" Style="{StaticResource HlExpander}" IsExpanded="True">
                     <StackPanel Spacing="12" Margin="4,12">

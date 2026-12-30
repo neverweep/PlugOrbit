@@ -4720,4 +4720,97 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   <data name="Log.Frag. wait aborted (config reloaded)" xml:space="preserve">
     <value> wait aborted (config reloaded)</value>
   </data>
+  <data name="PlugOrbit 是硬件事件驱动的自动化工具，MCP 服务器地址是 " xml:space="preserve">
+    <value>PlugOrbit is a hardware-event-driven automation tool. The MCP server address is </value>
+  </data>
+  <data name="，接口 URL：http://" xml:space="preserve">
+    <value>, endpoint URL: http://</value>
+  </data>
+  <data name="/，你可以使用 MCP 工具操作、编辑规则。" xml:space="preserve">
+    <value>/. You can use MCP tools to operate and edit rules.</value>
+  </data>
+  <data name="可用能力：查询设备与规则、创建/修改/删除规则、试运行与诊断、启停监控与场景切换。" xml:space="preserve">
+    <value>Capabilities: query devices and rules, create/update/delete rules, dry-run and diagnose, pause/resume monitoring and switch scenes.</value>
+  </data>
+  <data name="鉴权方式：Bearer Token（请在 MCP 客户端配置 Authorization 头）。" xml:space="preserve">
+    <value>Auth: Bearer Token (configure the Authorization header in your MCP client).</value>
+  </data>
+  <data name="注意：MCP 接口当前未启用，请先在上方开启并保存设置。" xml:space="preserve">
+    <value>Note: the MCP interface is currently disabled. Enable it above and save settings first.</value>
+  </data>
+  <data name="提示词（给 AI 代理）" xml:space="preserve">
+    <value>Prompt (for AI agents)</value>
+  </data>
+  <data name="复制下面整段提示词发送给 AI 代理，即可让它通过 MCP 工具操作、编辑规则。地址随本页端口实时更新。" xml:space="preserve">
+    <value>Copy the entire prompt below to an AI agent so it can operate and edit rules through MCP tools. The address updates with the port on this page.</value>
+  </data>
+  <data name="复制提示词" xml:space="preserve">
+    <value>Copy prompt</value>
+  </data>
+  <data name="提示词已复制到剪贴板" xml:space="preserve">
+    <value>Prompt copied to clipboard</value>
+  </data>
+  <data name="复制失败：" xml:space="preserve">
+    <value>Copy failed: </value>
+  </data>
+  <data name="通知" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="规则执行时发送 Windows 通知；需同时开启下方分项开关与单条规则内的通知开关。" xml:space="preserve">
+    <value>Send Windows notifications when rules run. Requires the category toggles below and the per-rule notification toggle.</value>
+  </data>
+  <data name="启用 Windows 通知" xml:space="preserve">
+    <value>Enable Windows notifications</value>
+  </data>
+  <data name="保存设置后生效；作用于所有已开启通知的规则的启动执行链" xml:space="preserve">
+    <value>Takes effect after saving settings; applies to the start chain of rules with notifications enabled</value>
+  </data>
+  <data name="通知类型" xml:space="preserve">
+    <value>Notification types</value>
+  </data>
+  <data name="运行成功" xml:space="preserve">
+    <value>Run succeeded</value>
+  </data>
+  <data name="运行失败（含部分失败）" xml:space="preserve">
+    <value>Run failed (including partial failure)</value>
+  </data>
+  <data name="测试通知" xml:space="preserve">
+    <value>Send test notification</value>
+  </data>
+  <data name="正在发送测试通知……" xml:space="preserve">
+    <value>Sending test notification...</value>
+  </data>
+  <data name="测试通知已发送" xml:space="preserve">
+    <value>Test notification sent</value>
+  </data>
+  <data name="测试通知发送失败，请检查系统通知权限" xml:space="preserve">
+    <value>Failed to send test notification; check Windows notification permissions</value>
+  </data>
+  <data name="测试通知发送失败：" xml:space="preserve">
+    <value>Failed to send test notification: </value>
+  </data>
+  <data name="通知运行结果" xml:space="preserve">
+    <value>Notify on run</value>
+  </data>
+  <data name="Tip.Settings.NotifyEnable" xml:space="preserve">
+    <value>Master switch: allow Windows notifications when rules run; category toggles and per-rule toggle must also be on</value>
+  </data>
+  <data name="Tip.Settings.NotifySuccess" xml:space="preserve">
+    <value>Notify when all actions in a rule's start chain succeed</value>
+  </data>
+  <data name="Tip.Settings.NotifyFailure" xml:space="preserve">
+    <value>Notify when any action in a rule's start chain fails; partial success + failure is included</value>
+  </data>
+  <data name="Tip.Settings.NotifyTest" xml:space="preserve">
+    <value>Send a test Windows notification immediately to verify OS notification permissions (bypasses the master switch)</value>
+  </data>
+  <data name="Tip.Editor.Notify" xml:space="preserve">
+    <value>Send a Windows notification when this rule's start chain finishes; requires the master switch and category toggle in Settings</value>
+  </data>
+  <data name="Tip.Mcp.Prompt" xml:space="preserve">
+    <value>Ready-to-copy prompt for AI agents, including the MCP server address and capabilities</value>
+  </data>
+  <data name="Tip.Mcp.CopyPrompt" xml:space="preserve">
+    <value>Copy the entire prompt below to the clipboard</value>
+  </data>
 </root>

@@ -359,6 +359,8 @@ public class RuleConfig
     public string Description { get; set; } = "";
     public bool Enabled { get; set; } = true;
     public int Priority { get; set; }
+    /// <summary>规则级 Windows 通知开关（需设置页总开关开启）。</summary>
+    public bool NotifyOnExecution { get; set; }
     public ConditionGroup Conditions { get; set; } = new();
 
     /// <summary>Exclude 条件组（daemon 侧默认 OR 组；最终语义：Include 满足且 Exclude 不命中）。</summary>
@@ -767,6 +769,10 @@ public class Settings
     public int McpPort { get; set; } = 9377;
     /// <summary>MCP Bearer Token；为空 = 不鉴权（仅本机回环可达）。</summary>
     public string McpToken { get; set; } = "";
+    /// <summary>Windows 通知总开关 + 分项开关（运行成功 / 运行失败含部分失败）。</summary>
+    public bool NotificationsEnabled { get; set; }
+    public bool NotifyOnSuccess { get; set; } = true;
+    public bool NotifyOnFailure { get; set; } = true;
 }
 
 public class LogEntry

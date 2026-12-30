@@ -1,6 +1,7 @@
 #pragma once
 // 运行状态管理：规则状态、最近执行结果、监控暂停状态。
 #include "Types.h"
+#include <functional>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -38,6 +39,10 @@ public:
     /// 写入执行历史记录；message 为结果详情。</summary>
     void setResult(const std::wstring& ruleId, bool success, const std::wstring& message,
                    const std::wstring& action = L"");
+    /// <summary>动作结果观察者（审计 1.11）：每次 setResult 触发，供通知聚合器统计。</summary>
+    using ResultObserver = std::function<void(const std::wstring&, bool,
+                                              const std::wstring&, const std::wstring&)>;
+    void setResultObserver(ResultObserver cb);
     void clear();
 
     bool monitoringPaused() const { return paused_; }
@@ -59,6 +64,7 @@ private:
     std::unordered_map<std::wstring, uint64_t> triggerCounts_;
     bool paused_ = false;
     std::wstring persistDir_;         // 空 = 不持久化
+    ResultObserver resultObserver_;   // 动作结果观察者（锁内拷贝，锁外调用）
 };
 
 } // namespace hl

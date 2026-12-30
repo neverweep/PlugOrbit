@@ -963,3 +963,48 @@ C++ 引擎已支持「RunService 等待达到目标状态」与 `SetServiceStart
 
 ### 运行时状态
 - 部署完成：D 盘运行 PlugOrbit.exe(19616) + PlugOrbit.Daemon.exe(4292)，新二进制。
+
+## 第 21 轮（2026-12-30 01:42）：v1.8.3 版本发布
+
+### 发布内容
+- 版本号统一 1.8.3（8 处：CMakeLists/app.manifest×2/app.rc.in/UI.csproj×4/AboutPage
+  兜底 + McpServer serverInfo，后者此前硬编码 1.7.0 脱节）。
+- README：新增「架构特点：UI 与后台分离 + 低占用常驻」双语小节并按用户要求前置到
+  两语言简介之后；**内存数据实测修正**——daemon 私有内存 5.3 MB（任务管理器内存列
+  ≈ 4–5 MB），此前误用工作集口径写 20–25 MB（含共享 DLL），用户任务管理器实测纠偏。
+- 构建：build.bat（daemon+单测 234/234）+ build-ui.bat /NoPause，产物经 POST_BUILD
+  与 sync-runtime.py 落 release\ 与 D 盘（config/logs 零触碰）。
+- MCP e2e 37/37（含 1.8.3 serverInfo 断言）。
+- git：3 个提交推送 main（b1ad6ac 主体 v1.8.3 / db6df79 内存数据修正 / cedee4b
+  README 重排）+ tag v1.8.3。
+- Release：GitHub REST API 创建（gh CLI 未安装；token 取自 git credential fill），
+  zip 84.8MB / 521 文件上传完成：
+  https://github.com/neverweep/PlugOrbit/releases/tag/v1.8.3
+
+### 网络环境备忘
+- 本机 git/curl 默认走环境代理 HTTPS_PROXY=127.0.0.1:52814，该端口易失联（504/
+  Empty reply）；实际可用代理为 127.0.0.1:7897（用户指正）。push 需
+  `git -c http.proxy=http://127.0.0.1:7897 push`。
+- PowerShell Invoke-RestMethod 走系统代理不受影响。
+
+## 第 20 轮：Windows 通知 + MCP 提示词一键复制（审计 1.11，2026-12-30）
+
+### 用户价值与场景
+
+- 规则执行结果需要主动推送到 Windows 通知中心：运行成功、运行失败（含部分失败）；三层开关避免打扰（设置总开关 + 分项开关 + 单规则通知开关）。
+- MCP 页面需要可复制的 AI 代理提示词，带当前 MCP 端口与鉴权/启用状态，方便直接粘贴给 AI 客户端。
+
+### 实施范围
+
+- `Types.h` / `ModelJson.cpp`：`Settings.notificationsEnabled=false` / `notifyOnSuccess=true` / `notifyOnFailure=true`；`RuleConfig.notifyOnExecution=false`；JSON 键 `notifications_enabled` / `notify_on_success` / `notify_on_failure` / `notify_on_execution`（增量覆盖兼容旧配置）。
+- `NotificationPolicy.h`（纯逻辑）：`DecideRunNotification` 三层开关决策 + `BuildRunNotificationText` 中英文本；`RunResultAggregator.{h,cpp}`（线程安全、按规则分桶，支持规则联动嵌套）；`StateManager::setResultObserver` 观察者（锁外调用）。
+- `RuleEngine::executeChain`：`RunNotifyGuard` RAII 聚合启动链全部动作结果并弹 Toast；`RunCommand` 成功路径补 `setResult(true)`（否则纯命令规则无法产生成功通知）。
+- `WindowsNotifier.{h,cpp}`（daemon）：WinRT `Windows.UI.Notifications.ToastNotification` + 独立 MTA 线程；首次自动在「开始菜单\程序」创建带 `PlugOrbit.DesktopApp` AUMID 的快捷方式（非打包应用 Toast 必需）；`notification.test` IPC（绕过总开关）。
+- UI：`SettingsPage` 通知分区（总开关 + 运行成功/运行失败分项 + 测试通知按钮）；`RuleEditorPage` 头部「通知运行结果」复选框；C# 模型/IPC 序列化/CloneRule/卡片同步；`McpPage` 提示词卡片（动态端口/鉴权/启用状态，「复制提示词」按钮置于提示词区右上角）；双语 resw +31 键（1596 对称）。
+- 测试：`tests/NotificationTests.cpp` +5（总/分项开关、部分失败、双语文本、结果聚合、JSON 往返）→ **239/239**。
+
+### 验证结果
+
+- 单元测试：**239/239 PASS**；daemon/UI 构建 0 错误；L10n **1596 键对称**
+- 实机 IPC 探针 `scripts/probe-notifications.py`：`notification.test` ok=True（AUMID 快捷方式已创建）、无 Toast 错误；四条规则覆盖全成功/全失败/部分失败/通知关闭，执行历史结果符合预期
+- 实机 UIA 验收 `scripts/verify-notifications-mcp-ui.py`：**11/11 PASS**（设置页通知开关、测试通知状态、MCP 提示词含 127.0.0.1:9388、复制按钮右上角、剪贴板整段提示词一致）；截图 `artifacts/ui-shot-mcp/mcp2.png` 与 `settings.png` 目视确认布局

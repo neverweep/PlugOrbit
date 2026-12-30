@@ -94,6 +94,8 @@ constexpr char kServiceList[] = "service.get_list";
 constexpr char kServiceControl[] = "service.control";
 constexpr char kSettingsGet[] = "settings.get";
 constexpr char kSettingsUpdate[] = "settings.update";
+// Windows 通知测试（审计 1.11）：绕过总开关发一条测试 Toast，供用户验证系统权限
+constexpr char kNotificationTest[] = "notification.test";
 constexpr char kLogGet[] = "log.get";
 constexpr char kLogClear[] = "log.clear";
 // 结构化执行历史（只读查询）：payload.count 缺省 200，返回旧→新的 JSONL 记录数组

@@ -164,6 +164,8 @@ public class DemoLauncherService : ILauncherService
         AddLog(EventType.Info, "设置", "保存设置", "成功");
     }
 
+    public bool TestNotification() => false;
+
     public bool IsApplicationRunning(string path) => LocalCapabilities.IsApplicationRunning(path);
 
     public bool IsApplicationRunningCached(string path) => LocalCapabilities.IsApplicationRunning(path);

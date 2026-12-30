@@ -68,6 +68,33 @@
                                    Foreground="{ThemeResource HlSecondaryTextBrush}" TextWrapping="Wrap" />
                     </StackPanel>
                 </Expander>
+
+                <!-- 提示词（给 AI 代理）：按当前端口/鉴权/启用状态生成，一键复制整段 -->
+                <Expander Header="提示词（给 AI 代理）" Style="{StaticResource HlExpander}" IsExpanded="True">
+                    <StackPanel Spacing="12" Margin="4,12">
+                        <!-- 右上角：复制按钮与说明/状态同行，按钮贴提示词区右上 -->
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Spacing="4">
+                                <TextBlock Text="复制下面整段提示词发送给 AI 代理，即可让它通过 MCP 工具操作、编辑规则。地址随本页端口实时更新。"
+                                           Style="{StaticResource HlCaption}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="TxtCopyStatus" Style="{StaticResource HlCaption}"
+                                           Foreground="{ThemeResource HlSecondaryTextBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" x:Name="BtnCopyPrompt" Content="复制提示词"
+                                    Click="BtnCopyPrompt_Click" VerticalAlignment="Top"
+                                    loc:Localize.Tip="Tip.Mcp.CopyPrompt|把下方整段提示词复制到剪贴板"
+                                    Style="{StaticResource HlPrimaryButton}" />
+                        </Grid>
+                        <TextBox x:Name="TxtMcpPrompt" IsReadOnly="True" AcceptsReturn="True"
+                                 TextWrapping="Wrap" MinHeight="140" MaxHeight="260"
+                                 loc:Localize.Tip="Tip.Mcp.Prompt|可直接复制给 AI 代理的提示词，包含 MCP 服务器地址与能力说明"
+                                 Style="{StaticResource HlTextBox}" />
+                    </StackPanel>
+                </Expander>
             </StackPanel>
         </ScrollViewer>
 

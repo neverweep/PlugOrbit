@@ -177,6 +177,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="110" />
                         </Grid.ColumnDefinitions>
                         <TextBox Grid.Column="0" x:Name="TxtName"
@@ -186,7 +187,10 @@
                         <CheckBox Grid.Column="1" x:Name="ChkEnabled" Content="启用此规则"
                                   loc:Localize.Tip="Tip.Editor.Enabled|取消勾选后本规则保存但仍不参与触发"
                                   VerticalAlignment="Bottom" MinHeight="36" />
-                        <TextBox Grid.Column="2" x:Name="TxtPriority" Header="优先级"
+                        <CheckBox Grid.Column="2" x:Name="ChkNotify" Content="通知运行结果"
+                                  loc:Localize.Tip="Tip.Editor.Notify|规则启动执行链完成时发送 Windows 通知；需在设置页开启通知总开关与对应分项开关"
+                                  VerticalAlignment="Bottom" MinHeight="36" />
+                        <TextBox Grid.Column="3" x:Name="TxtPriority" Header="优先级"
                                  PlaceholderText="0" loc:Localize.Tip="Tip.Editor.Priority|多条规则同时命中时的执行次序，数值越小越先执行"
                                  Style="{StaticResource HlTextBox}" />
                     </Grid>

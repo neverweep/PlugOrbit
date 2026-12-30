@@ -652,6 +652,7 @@ public sealed partial class RulePage : Page
             Description = rule.Description,
             Enabled = rule.Enabled,
             Priority = rule.Priority,
+            NotifyOnExecution = rule.NotifyOnExecution,
             Conditions = CloneGroup(rule.Conditions),
             Exclusions = CloneGroup(rule.Exclusions),
             Disconnect = CloneDisconnect(rule.Disconnect),
@@ -839,6 +840,7 @@ public class RuleCardViewModel : INotifyPropertyChanged
         Rule.Name = s.Name;
         Rule.Description = s.Description;
         Rule.Priority = s.Priority;
+        Rule.NotifyOnExecution = s.NotifyOnExecution;
         Rule.Conditions = s.Conditions;
         Rule.Exclusions = s.Exclusions;
         Rule.StartChain = s.StartChain;

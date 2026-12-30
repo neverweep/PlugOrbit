@@ -162,6 +162,7 @@ void StateManager::setStatus(const std::wstring& ruleId, RuleStatus status) {
 
 void StateManager::setResult(const std::wstring& ruleId, bool success, const std::wstring& message,
                              const std::wstring& action) {
+    ResultObserver observer;
     {
         std::lock_guard<std::mutex> lk(mu_);
         auto& s = states_[ruleId];
@@ -169,6 +170,10 @@ void StateManager::setResult(const std::wstring& ruleId, bool success, const std
         s.lastResultMessage = message;
         s.lastExecuted = utils::Now();
         ++s.executeCount;
+        observer = resultObserver_;
+    }
+    if (observer) {
+        try { observer(ruleId, success, message, action); } catch (...) { /* 观察者异常不得影响引擎 */ }
     }
     // 结构化执行历史（尽力而为，失败不影响引擎）：
     // setResult 是引擎全部动作结果的汇聚点，在此伴随写入可覆盖启动程序、
@@ -184,6 +189,11 @@ void StateManager::setResult(const std::wstring& ruleId, bool success, const std
     ExecutionHistory::instance().record(rec);
     // R4：结果变化落盘（文件很小，调用频度低；写失败静默）
     saveToDisk();
+}
+
+void StateManager::setResultObserver(ResultObserver cb) {
+    std::lock_guard<std::mutex> lk(mu_);
+    resultObserver_ = std::move(cb);
 }
 
 void StateManager::clear() {

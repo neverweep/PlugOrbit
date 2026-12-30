@@ -20,6 +20,7 @@
 #include "ProcessManager.h"
 #include "ProcessDetector.h"
 #include "Utils.h"
+#include "WindowsNotifier.h"
 
 #include <windows.h>
 #include <algorithm>
@@ -878,6 +879,15 @@ bool handleSystem(const Message& req, Message& resp, std::wstring& err) {
         if (!cm.applySettings(s, err)) return true;
         resp.type = msg::kSettingsUpdate;
         resp.payload["ok"] = true;
+        return true;
+    }
+
+    if (req.type == msg::kNotificationTest) {
+        // 绕过总开关：让用户即使尚未启用通知也能验证系统通知权限/快捷方式注册。
+        const auto& st = cm.snapshot().settings;
+        const bool ok = WindowsNotifier::sendTest(st.language == L"en-US");
+        resp.type = msg::kNotificationTest;
+        resp.payload["ok"] = ok;
         return true;
     }
 

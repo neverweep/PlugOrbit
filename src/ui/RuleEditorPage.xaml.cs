@@ -642,6 +642,7 @@ public sealed partial class RuleEditorPage : Page
         TxtName.Text = _draft.Name;
         TxtDescription.Text = _draft.Description;
         ChkEnabled.IsChecked = _draft.Enabled;
+        ChkNotify.IsChecked = _draft.NotifyOnExecution;
         TxtPriority.Text = _draft.Priority.ToString();
 
         var ex = _draft.Execution ??= new ExecutionPolicy();
@@ -3777,6 +3778,7 @@ public sealed partial class RuleEditorPage : Page
         _draft.Name = TxtName.Text.Trim();
         _draft.Description = TxtDescription.Text.Trim();
         _draft.Enabled = ChkEnabled.IsChecked == true;
+        _draft.NotifyOnExecution = ChkNotify.IsChecked == true;
         _draft.Priority = int.TryParse(TxtPriority.Text, out int p) ? p : 0;
 
         static int Nonneg(string? s, int def) =>

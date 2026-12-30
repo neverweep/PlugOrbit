@@ -105,13 +105,14 @@
 | 剩余空间阈值 | **完整（第 4 轮续）** | `StorageMonitor` 两处 `GetDiskFreeSpaceExW` 已读 freeBytes → 新增属性 `free_bytes`/`free_text`；`ConditionEval` 属性匹配新增 `free_capacity`（复用 `MatchCapacity`，支持 >=/<=/</>/= 与 GB/MB 单位）；UI 属性下拉加「剩余容量」选项（L10n 1268 对称）；2 项条件单测（阈值语义 + 与 capacity 不串用）通过；**实机限制**：存储监控只收可移动盘（USB/SD），本机无可移动盘无法实机验证卷属性 |
 | 文件复制/移动/备份动作 | **完整（第 7 轮，审计 1.10）** | `src/process/FileAction.{h,cpp}`（复制文件 / 递归复制目录 / 移动文件 / 创建目录；支持 `%USERPROFILE%` 等环境变量、默认不覆盖、自动建目标父目录；拒绝盘根/通配符/目标位于源内，支持取消；**不做任何删除**）；`ActionStepKind::FileOperation=8` + `file_op`/`file_source`/`file_destination`/`file_overwrite`/`file_create_dirs` 全链路（C++ JSON ↔ C# IPC ↔ 规则编辑器动作链表单 ↔ 试运行摘要 ↔ 规则执行日志）；`tests/FileActionTests.cpp` 8 项单测；实机探针 `scripts/probe-file-action.py` 与 UIA 表单探针 `scripts/probe-file-action-ui.py` 均 PASS |
 
-### 1.11 通知 / 交互（5.11）—— `部分`
+### 1.11 通知 / 交互（5.11）—— `部分`（Windows 通知已实现；声音提示 / 免打扰时段未做）
 
 | 能力 | 状态 | 证据 |
 | --- | --- | --- |
 | 执行前询问（独立 Prompt.exe，双语+主题+60s 超时+退出取消） | 完整 | `UserPrompt.cpp`、`PromptMain.cpp`；动作链/服务/程序各入口均接入 |
 | 托盘快速操作（暂停/恢复、场景切换） | 完整 | `TrayIcon.cpp`（owner-draw、双语、kSceneMenuBase）；`DaemonMain.cpp:295-299` 暂停四联动 |
-| Windows 通知 / 声音提示 / 免打扰时段 | 未实现 | daemon 明确不发气泡（注释「用户要求：daemon 不发通知」）；无 Toast API |
+| Windows 通知（运行成功 / 运行失败含部分失败） | **完整（第 20 轮）** | `WindowsNotifier.{h,cpp}`（WinRT `Windows.UI.Notifications.ToastNotification` + 自动注册带 `PlugOrbit.DesktopApp` AUMID 的开始菜单快捷方式）；`NotificationPolicy.h` 三层开关（设置总开关 `notifications_enabled` + 分项 `notify_on_success`/`notify_on_failure` + 单规则 `notify_on_execution`）；`RunResultAggregator` + `StateManager::setResult` 观察者 + `RuleEngine::executeChain` RAII 聚合（全成功 / 全失败 / 部分失败）；`notification.test` IPC + 设置页「测试通知」按钮；`RunCommand` 成功路径补记 `setResult(true)`；实机 UIA 11/11 PASS |
+| 声音提示 / 免打扰时段 | 未实现 | 无相关实现（本轮仅做 Windows Toast 通知） |
 
 ### 1.12 自定义命令与外部集成（5.13）—— `完整`（命令执行器 + 等待 + 输出捕获 + PowerShell 步骤已交付；外部事件 API 未实现）
 
@@ -167,7 +168,7 @@
 | 规则编辑器（条件树/程序/服务/动作链/执行策略五页签 + 撤销重做 + 批量操作） | 完整 | `RuleEditorPage.xaml:169-199`；Ctrl+Z/Y `:105-112` |
 | 试运行（草稿+全部）/ 诊断 / 规则导入导出 | 完整 | `DryRunView.cs`、`RuleDiagnoseView.cs`；导出含 action_steps |
 | 设备页（分类/搜索/别名/分组/忽略/隐藏/从设备建规则） | 完整 | `DevicePage.xaml.cs` |
-| 双语（zh-CN/en-US 1311 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
+| 双语（zh-CN/en-US 1596 键对称 + 构建期校验）+ 主题 + 托盘/Prompt 同步 | 完整 | `L10n.cs`；`check_l10n.py`（键集对称 + en 无 CJK + 源码覆盖三重校验） |
 | 数据自包含（exe\config + exe\logs）+ 设置页一键卸载 | 完整 | `AppPaths.cs`/`UiSettings.h`/`Uninstaller.cs`（commit c32b935） |
 | 试运行动作链摘要 UI 渲染 | **完整（第 2 轮闭环）** | C# `ParseDryRunRule` 解析 `action_steps`（旧 daemon 无字段 → 空列表不渲染）；`DryRunView` 增「动作链步骤」小节 |
 | 编辑器「恢复与异常处理」分区 / 动作风险与权限标注 / 冲突提示 | **完整（第 4 轮续）** | ① 执行策略卡片内新增「恢复与异常处理」分组（hint 条说明重连宽限/次数上限/周期重执行语义）；② 程序控制页（管理员启动/强制结束/关闭程序）、服务控制页（UAC 权限）、动作链页（执行命令原样字符串）三处 `HlWarningBrush` 风险与权限提示条；③ 规则列表页冲突提示：同一 exe 被多条启用规则绑定时卡片显示「程序「X」还与规则「Y」绑定」（禁用规则不参与；`ComputeAppConflicts`+`RuleCardViewModel.ConflictText`+第 6 行警示条）；UIA 探针 `verify-conflict-hint-ui.py` 验证渲染（PASS×2）；L10n 1276 键对称 |
@@ -200,10 +201,10 @@
 
 ## 4. 测试基线
 
-- C++ 单元测试 **231 项**（192 基线 + 第 6 轮 A 新增 20 项 `SourceNeeds` + 第 5/6 轮 11 项服务状态/步骤 + 第 7 轮 8 项文件操作）。
-  本机 MSVC（VS2026）实测：`build-vs\Release\PlugOrbitTests.exe` → **231 passed / 0 failed**；
+- C++ 单元测试 **239 项**（234 基线 + 5 项 Windows 通知决策/聚合/JSON 往返；`build-vs\Release\PlugOrbitTests.exe` 本机 239/239 PASS）。
+  本机 MSVC（VS2026）实测：`build-vs\Release\PlugOrbitTests.exe` → **239 passed / 0 failed**；
   MinGW 基线对照见 `docs/PERF_REPORT.md`。
-- `check_l10n.py`：1360 键对称、en-US 无 CJK、源码字符串全覆盖。
+- `check_l10n.py`：1596 键对称、en-US 无 CJK、源码字符串全覆盖。
 - daemon 资源实测：`scripts/probe-daemon-idle.py`（空闲 CPU / WS / Private / 句柄 / 线程，
   `--config-dir` 可切换配置场景）+ `tests/BenchCollection.cpp`（采集层 micro-benchmark）。
   第 6 轮 A 的优化前后对照见 `docs/PERF_REPORT.md`（空配置 CPU **1.43% → 0.47% 单核，−67%**）。

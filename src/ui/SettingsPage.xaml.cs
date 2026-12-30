@@ -59,6 +59,10 @@ public sealed partial class SettingsPage : Page
         ChkMinTrayClose.Unchecked += MarkDirty;
         ChkEnableLogging.Checked += MarkDirty;
         ChkEnableLogging.Unchecked += MarkDirty;
+        ChkNotifySuccess.Checked += MarkDirty;
+        ChkNotifySuccess.Unchecked += MarkDirty;
+        ChkNotifyFailure.Checked += MarkDirty;
+        ChkNotifyFailure.Unchecked += MarkDirty;
         CmbLogLevel.SelectionChanged += (s, e) => MarkDirty(s, e);
         CmbTheme.SelectionChanged += (s, e) => { /* 主题单独处理（即时预览） */ };
         // 「以管理员运行」不属于 daemon 配置草稿：计划任务的存在就是状态，
@@ -110,6 +114,9 @@ public sealed partial class SettingsPage : Page
         TxtStableCount.Text = _draft.StateStableCount.ToString();
         TxtDupSuppress.Text = _draft.DuplicateSuppressMs.ToString();
         ChkEnableLogging.IsChecked = _draft.EnableLogging;
+        TglNotifications.IsOn = _draft.NotificationsEnabled;
+        ChkNotifySuccess.IsChecked = _draft.NotifyOnSuccess;
+        ChkNotifyFailure.IsChecked = _draft.NotifyOnFailure;
         CmbLogLevel.SelectedIndex = Math.Clamp(_draft.LogLevel, 0, 3);
         TxtLogRetention.Text = _draft.LogRetentionDays.ToString();
         TxtLogMaxSize.Text = _draft.LogMaxFileSizeKb.ToString();
@@ -154,6 +161,9 @@ public sealed partial class SettingsPage : Page
         _draft.StateStableCount = Parse(TxtStableCount.Text, 2);
         _draft.DuplicateSuppressMs = Parse(TxtDupSuppress.Text, 2000);
         _draft.EnableLogging = ChkEnableLogging.IsChecked == true;
+        _draft.NotificationsEnabled = TglNotifications.IsOn;
+        _draft.NotifyOnSuccess = ChkNotifySuccess.IsChecked == true;
+        _draft.NotifyOnFailure = ChkNotifyFailure.IsChecked == true;
         _draft.LogLevel = CmbLogLevel.SelectedIndex;
         _draft.LogRetentionDays = Parse(TxtLogRetention.Text, 30);
         _draft.LogMaxFileSizeKb = Parse(TxtLogMaxSize.Text, 1024);
@@ -210,6 +220,9 @@ public sealed partial class SettingsPage : Page
         a.McpEnabled == b.McpEnabled &&
         a.McpPort == b.McpPort &&
         a.McpToken == b.McpToken &&
+        a.NotificationsEnabled == b.NotificationsEnabled &&
+        a.NotifyOnSuccess == b.NotifyOnSuccess &&
+        a.NotifyOnFailure == b.NotifyOnFailure &&
         a.HiddenDeviceTypes.Count == b.HiddenDeviceTypes.Count &&
         a.HiddenDeviceTypes.OrderBy(x => x, StringComparer.Ordinal)
             .SequenceEqual(b.HiddenDeviceTypes.OrderBy(x => x, StringComparer.Ordinal), StringComparer.Ordinal);
@@ -242,8 +255,39 @@ public sealed partial class SettingsPage : Page
         McpEnabled = s.McpEnabled,
         McpPort = s.McpPort,
         McpToken = s.McpToken,
+        NotificationsEnabled = s.NotificationsEnabled,
+        NotifyOnSuccess = s.NotifyOnSuccess,
+        NotifyOnFailure = s.NotifyOnFailure,
         HiddenDeviceTypes = new List<string>(s.HiddenDeviceTypes),
     };
+
+    /// <summary>通知总开关切换：进草稿，随「保存设置」落盘生效。</summary>
+    private void TglNotifications_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncing) return;
+        ReadControlsIntoDraft();
+        SetDirty(true);
+    }
+
+    /// <summary>测试通知：绕过总开关，由 daemon 直接发一条 Windows Toast。</summary>
+    private async void BtnTestNotification_Click(object sender, RoutedEventArgs e)
+    {
+        BtnTestNotification.IsEnabled = false;
+        TxtNotifyStatus.Text = L10n.Translate("正在发送测试通知……");
+        try
+        {
+            bool ok = await Task.Run(() => _service.TestNotification());
+            TxtNotifyStatus.Text = L10n.Translate(ok ? "测试通知已发送" : "测试通知发送失败，请检查系统通知权限");
+        }
+        catch (Exception ex)
+        {
+            TxtNotifyStatus.Text = L10n.Translate("测试通知发送失败：") + ex.Message;
+        }
+        finally
+        {
+            BtnTestNotification.IsEnabled = true;
+        }
+    }
 
     // ---------------------------------------------------------------- 保存 / 放弃 / 主题预览
 

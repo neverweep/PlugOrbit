@@ -76,6 +76,7 @@ Daemon 与 UI 通过 **Windows Named Pipe** 通信，不使用 TCP/HTTP/本地 W
 | `service.get_list` | 列举 Win32 服务（name/display_name/state/start_type，查询无需管理员） | 已实现（v3 服务动作） |
 | `service.control` | 启停单个服务（payload: name/action）；权限不足时 daemon 侧经一次 UAC 提权兜底 | 已实现（v3 服务动作） |
 | `settings.get` / `settings.update` | 设置；`settings.get` 支持字段级查询（见 4.3）；`settings.update` 为增量覆盖 | 已实现 |
+| `notification.test` | 发送一条测试 Windows Toast（绕过总开关），`payload.ok` 表示 WinRT 投递成功 | 已实现 |
 | `log.get` / `log.clear` | 日志 | 阶段二已实现 |
 | `config.export` / `config.import` | 完整配置（规则 + 设置 + 设备元数据）导入导出；UI 导出走 `config.export`，导入前应先调 `config.preview` 预览差异，两者格式对称 | 已实现 |
 | `config.preview` / `config.validate` | 只读导入差异预览 / 配置文件校验（见 4.4） | 已实现 |

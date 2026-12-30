@@ -38,6 +38,7 @@ public sealed partial class McpPage : Page
         if (_syncing) return;
         ReadControlsIntoDraft();
         SetDirty(true);
+        UpdatePrompt();
     }
 
     private void SetDirty(bool dirty)
@@ -56,6 +57,7 @@ public sealed partial class McpPage : Page
         TxtMcpPort.Text = _draft.McpPort.ToString();
         TxtMcpToken.Text = _draft.McpToken;
         UpdateMcpStatus();
+        UpdatePrompt();
         _syncing = false;
         SetDirty(false);
     }
@@ -83,6 +85,7 @@ public sealed partial class McpPage : Page
         ReadControlsIntoDraft();
         SetDirty(true);
         UpdateMcpStatus();
+        UpdatePrompt();
     }
 
     private async void BtnSave_Click(object sender, RoutedEventArgs e)
@@ -131,6 +134,48 @@ public sealed partial class McpPage : Page
         finally
         {
             BtnMcpTest.IsEnabled = true;
+        }
+    }
+
+    /// <summary>按当前端口/Token/启用状态生成给 AI 代理的完整提示词（草稿即时同步）。</summary>
+    private void UpdatePrompt()
+    {
+        var port = int.TryParse(TxtMcpPort.Text.Trim(), out int p) ? p : 9377;
+        var addr = "127.0.0.1:" + port;
+        var sb = new System.Text.StringBuilder();
+        sb.Append(L10n.Translate("PlugOrbit 是硬件事件驱动的自动化工具，MCP 服务器地址是 "));
+        sb.Append(addr);
+        sb.Append(L10n.Translate("，接口 URL：http://"));
+        sb.Append(addr);
+        sb.Append(L10n.Translate("/，你可以使用 MCP 工具操作、编辑规则。"));
+        sb.Append('\n');
+        sb.Append(L10n.Translate("可用能力：查询设备与规则、创建/修改/删除规则、试运行与诊断、启停监控与场景切换。"));
+        if (!string.IsNullOrWhiteSpace(TxtMcpToken.Text))
+        {
+            sb.Append('\n');
+            sb.Append(L10n.Translate("鉴权方式：Bearer Token（请在 MCP 客户端配置 Authorization 头）。"));
+        }
+        if (!TglMcp.IsOn)
+        {
+            sb.Append('\n');
+            sb.Append(L10n.Translate("注意：MCP 接口当前未启用，请先在上方开启并保存设置。"));
+        }
+        TxtMcpPrompt.Text = sb.ToString();
+    }
+
+    /// <summary>一键复制整段提示词到剪贴板。</summary>
+    private void BtnCopyPrompt_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            dp.SetText(TxtMcpPrompt.Text);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+            TxtCopyStatus.Text = L10n.Translate("提示词已复制到剪贴板");
+        }
+        catch (Exception ex)
+        {
+            TxtCopyStatus.Text = L10n.Translate("复制失败：") + ex.Message;
         }
     }
 
