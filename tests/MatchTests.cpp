@@ -27,6 +27,31 @@ TTEST(MatchContainsCaseInsensitive)
     return true;
 }
 
+TTEST(MatchNotContainsNegative)
+{
+    // 负向排除：值不含 pattern 才成立（典型用途：卷名不含读卡器盘名）
+    MatchPattern p;
+    p.mode = MatchMode::NotContains;
+    p.pattern = L"Generic MassStorageClass";
+    EXPECT(matcher::MatchText(L"15613117874 (Samsung Flash Drive)", p));
+    EXPECT(!matcher::MatchText(L"备份卡 (Generic MassStorageClass USB)", p));
+    // 空值视为「不含」→ 成立（空名设备不会被误排除）
+    EXPECT(matcher::MatchText(L"", p));
+    // 大小写不敏感
+    p.pattern = L"generic massstorageclass";
+    EXPECT(!matcher::MatchText(L"X (GENERIC MASSSTORAGECLASS USB)", p));
+    return true;
+}
+
+TTEST(MatchNotContainsEmptyPatternMeansAny)
+{
+    MatchPattern p;
+    p.mode = MatchMode::NotContains;     // 空 pattern 与其他模式一致 = 不限
+    p.pattern = L"";
+    EXPECT(matcher::MatchText(L"任意内容", p));
+    return true;
+}
+
 TTEST(MatchExactCaseInsensitive)
 {
     MatchPattern p;

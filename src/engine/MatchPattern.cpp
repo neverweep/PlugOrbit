@@ -109,6 +109,11 @@ bool MatchText(const std::wstring& value, const MatchPattern& p) {
     case MatchMode::Contains:
         return utils::ContainsI(value, p.pattern);
 
+    case MatchMode::NotContains:
+        // 负向排除：值不含 pattern 才成立（不区分大小写）。
+        // 空 pattern 已在函数入口按「不限」处理（恒成立），不会走到这里。
+        return !utils::ContainsI(value, p.pattern);
+
     case MatchMode::Wildcard:
         // 通配符 * ?；PathMatchSpecW 天然不区分大小写
         return PathMatchSpecW(value.c_str(), p.pattern.c_str()) == TRUE;

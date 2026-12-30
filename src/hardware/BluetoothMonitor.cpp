@@ -43,6 +43,7 @@ static const GUID BT_DEVICE_INTERFACE_GUID =
 #if HL_BLUETOOTH_WINRT
 #include <condition_variable>
 #include <deque>
+#include <memory>
 
 namespace {
 
@@ -55,12 +56,16 @@ struct WinrtProbeQueue {
     // 同步探测：提交任务并等待结果（2 秒超时，超时按未连接处理）。
     // 返回值语义与旧实现一致：true=已连接。
     bool probe(uint64_t addr) {
-        std::promise<bool> prom;
-        auto fut = prom.get_future();
+        // promise 必须堆上托管（shared_ptr）而非栈对象：
+        // 调用方 2 秒超时返回后栈帧即销毁，若把栈上 promise 的指针入队，
+        // 探测线程完成后的 set_value 会写已释放的栈内存（use-after-free，
+        // 实测表现为 daemon 随机 0xc0000005 崩溃、与界面操作无关）。
+        auto prom = std::make_shared<std::promise<bool>>();
+        auto fut = prom->get_future();
         {
             std::lock_guard<std::mutex> lk(mu_);
             if (!running_) return false;   // 线程已退出（析构后误用防御）
-            pending_.push_back({addr, &prom});
+            pending_.push_back({addr, std::move(prom)});
         }
         cv_.notify_one();
         // 等待结果；探测线程挂死时按未连接放行（与旧超时语义一致）
@@ -72,7 +77,9 @@ struct WinrtProbeQueue {
 private:
     struct Task {
         uint64_t addr;
-        std::promise<bool>* prom;
+        // shared_ptr 托管 promise 生命周期：调用方超时提前返回后，
+        // 探测线程 set_value 时对象仍然有效（堆上，无人持有即释放）
+        std::shared_ptr<std::promise<bool>> prom;
     };
 
     void run() {

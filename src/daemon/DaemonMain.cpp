@@ -26,6 +26,11 @@
 #include <windows.h>
 #include <wtsapi32.h>
 #include <shellapi.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <exception>
 #include <string>
 #include <fstream>
 #include <filesystem>
@@ -817,7 +822,81 @@ void shutdownDaemon() {
 
 } // namespace
 
+// ---------------------------------------------------------------- 崩溃现场诊断
+// daemon 是无人值守后台进程：未捕获 C++ 异常 / std::terminate / CRT 非法参数
+// 会以 ucrtbase abort (0xc0000409 subcode 7) 直接终止，不留任何日志。
+// 终止前把异常类别与调用栈（模块基址 + RVA）追加写入 logs\daemon-crash.log；
+// 配合 Release 构建的 PDB/MAP 即可符号化定位具体函数。
+void writeCrashNote(const char* kind, const char* detail,
+                    void** frames, USHORT count) {
+    const std::wstring path = hl::uiprefs::diagPath(L"daemon-crash.log");
+    HANDLE h = ::CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr,
+                             OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return;
+
+    SYSTEMTIME st{};
+    ::GetLocalTime(&st);
+    char line[512];
+    int n = std::snprintf(line, sizeof(line),
+        "[%04u-%02u-%02u %02u:%02u:%02u.%03u] %s: %s\n",
+        st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
+        st.wMilliseconds, kind, detail ? detail : "");
+    DWORD written = 0;
+    ::WriteFile(h, line, static_cast<DWORD>(n), &written, nullptr);
+
+    for (USHORT i = 0; i < count; ++i) {
+        HMODULE mod = nullptr;
+        if (!::GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                  GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                  reinterpret_cast<LPCSTR>(frames[i]), &mod)) continue;
+        char modPath[MAX_PATH]{};
+        ::GetModuleFileNameA(mod, modPath, MAX_PATH);
+        const char* slash = std::strrchr(modPath, '\\');
+        const char* base = slash ? slash + 1 : modPath;
+        const auto rva = reinterpret_cast<uintptr_t>(frames[i]) -
+                         reinterpret_cast<uintptr_t>(mod);
+        n = std::snprintf(line, sizeof(line), "  #%02u %s+0x%llx\n",
+                          i, base, static_cast<unsigned long long>(rva));
+        ::WriteFile(h, line, static_cast<DWORD>(n), &written, nullptr);
+    }
+    ::WriteFile(h, "\n", 1, &written, nullptr);
+    ::CloseHandle(h);
+}
+
+void captureCrashStack(const char* kind, const char* detail, USHORT skip = 0) {
+    void* frames[32]{};
+    const USHORT count = ::RtlCaptureStackBackTrace(skip, 32, frames, nullptr);
+    writeCrashNote(kind, detail, frames, count);
+}
+
+void installCrashDiagnostics() {
+    std::set_terminate([] {
+        captureCrashStack("std::terminate",
+                          "uncaught C++ exception or joinable std::thread destructor", 1);
+        ::abort();
+    });
+    ::_set_invalid_parameter_handler([](const wchar_t*, const wchar_t*, const wchar_t*,
+                                        unsigned int, uintptr_t) {
+        captureCrashStack("crt_invalid_parameter", "invalid CRT argument", 1);
+        ::abort();
+    });
+    ::SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* ep) -> LONG {
+        void* frames[32]{};
+        USHORT count = 0;
+        char detail[96]{};
+        if (ep && ep->ExceptionRecord) {
+            frames[count++] = ep->ExceptionRecord->ExceptionAddress;
+            std::snprintf(detail, sizeof(detail), "SEH 0x%08lx",
+                          static_cast<unsigned long>(ep->ExceptionRecord->ExceptionCode));
+        }
+        count += ::RtlCaptureStackBackTrace(1, 31, frames + count, nullptr);
+        writeCrashNote("unhandled_seh", detail, frames, count);
+        return EXCEPTION_EXECUTE_HANDLER;
+    });
+}
+
 int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
+    installCrashDiagnostics();
     // daemon 单实例（与 UI 主程序的互斥相互独立；HL_IPC_PIPE 隔离时互斥名带后缀）
     HANDLE mutex = CreateMutexW(nullptr, TRUE, hl::ipc::IpcMutexName().c_str());
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -825,17 +904,29 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
         return 0;   // 已有 daemon 在跑，静默退出
     }
 
-    clearStopMarker();   // 正常启动即撤销上一次的主动退出标记
-    if (!initDaemon(hInst)) {
+    try {
+        clearStopMarker();   // 正常启动即撤销上一次的主动退出标记
+        if (!initDaemon(hInst)) {
+            shutdownDaemon();
+            if (mutex) CloseHandle(mutex);
+            return 1;
+        }
+
+        MSG msg{};
+        while (!g_exiting && GetMessageW(&msg, nullptr, 0, 0)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    } catch (const std::exception& e) {
+        captureCrashStack("std::exception", e.what(), 1);
         shutdownDaemon();
         if (mutex) CloseHandle(mutex);
         return 1;
-    }
-
-    MSG msg{};
-    while (!g_exiting && GetMessageW(&msg, nullptr, 0, 0)) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+    } catch (...) {
+        captureCrashStack("unknown_exception", "", 1);
+        shutdownDaemon();
+        if (mutex) CloseHandle(mutex);
+        return 1;
     }
 
     shutdownDaemon();

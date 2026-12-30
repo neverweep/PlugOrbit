@@ -668,7 +668,7 @@
     <value>规则名称，用于在规则列表和日志中识别</value>
   </data>
   <data name="Tip.Editor.NameMode" xml:space="preserve">
-    <value>名称匹配方式：包含 / 精确 / 通配符 / 正则（默认不区分大小写）</value>
+    <value>名称匹配方式：包含 / 精确 / 通配符 / 正则 / 不包含（默认不区分大小写）</value>
   </data>
   <data name="Tip.Editor.Priority" xml:space="preserve">
     <value>多条规则同时命中时的执行次序，数值越小越先执行</value>
@@ -677,7 +677,10 @@
     <value>选择要比较的设备属性（卷标 / SSID / 盘符 / 容量 / 型号 / IP 等）</value>
   </data>
   <data name="Tip.Editor.PropertyMode" xml:space="preserve">
-    <value>属性值匹配方式：包含 / 精确 / 通配符 / 正则</value>
+    <value>属性值匹配方式：包含 / 精确 / 通配符 / 正则 / 不包含</value>
+  </data>
+  <data name="Tip.Editor.PropertyValue" xml:space="preserve">
+    <value>属性值；常用取值（media=volume、mounted=1 等）提供候选，也可手动输入任意文本</value>
   </data>
   <data name="Tip.Editor.RestoreStartup" xml:space="preserve">
     <value>把被本规则接管/禁用的自启动项恢复为系统默认</value>
@@ -716,7 +719,7 @@
     <value>按设备类型附加专有条件：有线网卡连接/未连接、WiFi 连接到或断开指定 SSID、所有分类均支持的「同类设备接入数量」比较（按物理设备去重）；选「无」则按上方设备状态逐台判断</value>
   </data>
   <data name="Tip.Editor.SsidMode" xml:space="preserve">
-    <value>SSID 匹配方式：精确 / 包含 / 通配符 / 正则（默认不区分大小写）</value>
+    <value>SSID 匹配方式：精确 / 包含 / 不包含 / 通配符 / 正则（默认不区分大小写）</value>
   </data>
   <data name="Tip.Editor.SsidPattern" xml:space="preserve">
     <value>要匹配 SSID 的文本；留空时「连接到指定」等价于「连接到任意」，「断开指定」等价于「未连接任何」</value>
@@ -1951,20 +1954,20 @@
   <data name="提示：一条规则可绑定多个程序，按列表顺序依次启动。勾选多项可批量禁用/启用/删除；按住行尾把手拖动可调整启动顺序；行尾「⋯」提供单条操作；点「编辑所选」进入编辑页。" xml:space="preserve">
     <value>提示：一条规则可绑定多个程序，按列表顺序依次启动。勾选多项可批量禁用/启用/删除；按住行尾把手拖动可调整启动顺序；行尾「⋯」提供单条操作；点「编辑所选」进入编辑页。</value>
   </data>
-  <data name="提示：新增的设备（扫描到的 U盘/网络/外设）以属性匹配，无需具体设备 Id；卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。" xml:space="preserve">
-    <value>提示：新增的设备（扫描到的 U盘/网络/外设）以属性匹配，无需具体设备 Id；卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。</value>
+  <data name="提示：新增的设备（扫描到的 U盘/网络/外设）以属性匹配，无需具体设备 Id；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。" xml:space="preserve">
+    <value>提示：新增的设备（扫描到的 U盘/网络/外设）以属性匹配，无需具体设备 Id；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。</value>
   </data>
   <data name="提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入）。" xml:space="preserve">
     <value>提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入）。</value>
   </data>
-  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。名称/SSID 支持包含、精确、通配符、正则四种模式。" xml:space="preserve">
-    <value>提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。名称/SSID 支持包含、精确、通配符、正则四种模式。</value>
+  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。名称/SSID 支持包含、精确、通配符、正则、不包含五种模式。" xml:space="preserve">
+    <value>提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。名称/SSID 支持包含、精确、通配符、正则、不包含五种模式。</value>
   </data>
   <data name="提示：点右上角「保存」写入列表，「取消编辑」放弃本次改动并返回列表。" xml:space="preserve">
     <value>提示：点右上角「保存」写入列表，「取消编辑」放弃本次改动并返回列表。</value>
   </data>
-  <data name="提示：选择一级分类后可选属性与专有设置随之变化；卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。" xml:space="preserve">
-    <value>提示：选择一级分类后可选属性与专有设置随之变化；卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。</value>
+  <data name="提示：选择一级分类后可选属性与专有设置随之变化；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。" xml:space="preserve">
+    <value>提示：选择一级分类后可选属性与专有设置随之变化；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。</value>
   </data>
   <data name="提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数。" xml:space="preserve">
     <value>提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数。</value>
@@ -2941,6 +2944,12 @@
   <data name="通配符" xml:space="preserve">
     <value>通配符</value>
   </data>
+  <data name="不包含" xml:space="preserve">
+    <value>不包含</value>
+  </data>
+  <data name="不含 " xml:space="preserve">
+    <value>不含 </value>
+  </data>
   <data name="逻辑" xml:space="preserve">
     <value>逻辑</value>
   </data>
@@ -3109,11 +3118,11 @@
   <data name="提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入，按物理设备去重）。" xml:space="preserve">
     <value>提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入，按物理设备去重）。</value>
   </data>
-  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则四种模式。" xml:space="preserve">
-    <value>提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则四种模式。</value>
+  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则、不包含五种模式。" xml:space="preserve">
+    <value>提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则、不包含五种模式。</value>
   </data>
-  <data name="提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。" xml:space="preserve">
-    <value>提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。</value>
+  <data name="提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。" xml:space="preserve">
+    <value>提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。</value>
   </data>
   <data name="提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数（按物理设备去重）。" xml:space="preserve">
     <value>提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数（按物理设备去重）。</value>
@@ -4576,6 +4585,30 @@
   <data name="Log.Txt.Timeout: physical disk arrived but no volume mount detected" xml:space="preserve">
     <value>超时：物理磁盘已到达但未检测到卷挂载</value>
   </data>
+  <data name="Log.Txt.rule.triggered" xml:space="preserve">
+    <value>规则触发</value>
+  </data>
+  <data name="Log.Txt.Rule triggered" xml:space="preserve">
+    <value>规则触发</value>
+  </data>
+  <data name="Log.Txt.action.result" xml:space="preserve">
+    <value>动作结果</value>
+  </data>
+  <data name="Log.Txt.Run command" xml:space="preserve">
+    <value>运行命令</value>
+  </data>
+  <data name="Log.Txt.Volume enumerate" xml:space="preserve">
+    <value>卷枚举探查</value>
+  </data>
+  <data name="Log.Frag.Trigger count " xml:space="preserve">
+    <value>触发次数 </value>
+  </data>
+  <data name="Log.Frag.Probe: " xml:space="preserve">
+    <value>探查：</value>
+  </data>
+  <data name="Log.Frag. volumes, dev=[" xml:space="preserve">
+    <value> 个卷, 盘符=[</value>
+  </data>
   <data name="Log.Frag.Device connected. " xml:space="preserve">
     <value>设备已连接。</value>
   </data>
@@ -4800,5 +4833,11 @@
   </data>
   <data name="条件校验错误" xml:space="preserve">
     <value>条件校验错误</value>
+  </data>
+  <data name="1 或 0" xml:space="preserve">
+    <value>1 或 0</value>
+  </data>
+  <data name="留空不限" xml:space="preserve">
+    <value>留空不限</value>
   </data>
 </root>

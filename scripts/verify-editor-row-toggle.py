@@ -27,6 +27,7 @@ v1.8.2.2 验收：启用状态列表化管理 + 拔出链文案统一 + 批量�
   A22 两条链的批量工具条位于列表上方（勾选后立即可见）
   A23 日志页/规则编辑页卸载时停止 Toast 定时器与动画
   A24 反射属性缓存 / 求值零拷贝 / 事件去重上界
+  A25 规则总览展开箭头按状态切换 MDL2 字形并在按钮内居中（不用 Rotation）
 运行：python scripts/verify-editor-row-toggle.py
 通过标准：全部断言通过，退出码 0。
 """
@@ -211,6 +212,12 @@ check("A24c 规则求值零拷贝(仅 initial 过滤时构造副本)",
       "std::unordered_set<std::wstring> out;" in ENGINE
       and "const std::vector<DeviceInfo>* evalDevices = &devices;" in ENGINE)
 check("A24d 事件去重表上界清理", "kMaxTrackedKeys = 2048" in DISPATCHER)
+
+# A25：规则总览展开箭头——直接切换 E70D/E76C 字形，不用 Rotation（默认 CenterPoint=(0,0) 会甩出按钮）
+check("A25a 展开箭头按状态切换字形",
+      'public string ExpandGlyph => IsExpanded ? "\\uE70D" : "\\uE76C";' in ROW
+      and 'Glyph="{x:Bind ExpandGlyph}"' in XAML)
+check("A25b 展开箭头不再使用 Rotation", "ExpandGlyphAngle" not in ROW and "Rotation=" not in XAML)
 
 print("\n==== %d passed, %d failed ====" % (PASS, FAIL))
 sys.exit(0 if FAIL == 0 else 1)

@@ -164,6 +164,7 @@ const wchar_t* MatchModeSymbol(MatchMode m) {
     case MatchMode::Exact: return L"=";
     case MatchMode::Wildcard: return L"wildcard ";
     case MatchMode::Regex: return L"regex ";
+    case MatchMode::NotContains: return L"not contains ";
     default: return L"contains ";
     }
 }

@@ -64,7 +64,7 @@ PlugOrbit 采用「**双进程**」架构：WinUI 3 前端（`PlugOrbit.exe`）�
 
 - **指定设备**：选中某台具体设备，判断「已连接 / 已断开 / 已禁用」；也可手动输入设备标识，方便为尚未插上的设备预先建规则。
 - **按设备类型**：不绑定某一台设备，而是按「USB / 蓝牙 / 显示器 / 有线网络 / 无线网络 / U 盘 / 移动硬盘 / SD 卡 / 逻辑卷 / 摄像头 / 麦克风 / 键盘 / 鼠标 / 通用 PnP」等类别判断连接状态。
-- **按名称或属性匹配**：按设备名、网卡名、别名、卷标、SSID 或设备属性匹配，支持「包含 / 精确 / 通配符 / 正则」四种方式（默认不区分大小写）。新插入的 U 盘、网络等无需记住设备 ID 也能匹配。
+- **按名称或属性匹配**：按设备名、网卡名、别名、卷标、SSID 或设备属性匹配，支持「包含 / 精确 / 通配符 / 正则 / 不包含」五种方式（默认不区分大小写；不包含为负向排除）。新插入的 U 盘、网络等无需记住设备 ID 也能匹配。
 - **同类设备接入数量**：例如「显示器 大于 1」表示接上了外接屏；也支持「大于 / 大于等于 / 小于 / 小于等于 / 等于」。
 - **按分组**：引用设备页建立的分组，一条条件覆盖整组设备。
 - **事件源（进程 / 窗口 / 定时）**：不依赖设备接入的触发方式——检测某个进程是否在运行 / 是否已启动；检测前台窗口的标题或窗口类；或每天指定时刻触发（可选择星期）。事件源条件同样支持 AND/OR/NOT 组合与排除条件。
@@ -79,6 +79,21 @@ PlugOrbit 采用「**双进程**」架构：WinUI 3 前端（`PlugOrbit.exe`）�
 - 多条条件可用「**全部满足**（AND）/ **任一满足**（OR）/ **取反**（NOT）」组合，并支持嵌套**条件组**。
 - **排除条件**：满足包含条件但命中任一排除条件时不触发（例如「接上显示器，但排除某个特定设备」）。
 - 条件组是逻辑判断容器，与设备页的「设备组」不是一回事。
+
+### 存储设备场景：U 盘、移动硬盘与读卡器
+
+存储规则的推荐写法是「按设备类型 + 属性筛选 + 同类设备接入数量」，统计的是**已挂载的逻辑卷**：
+
+| 场景 | 判定结果 |
+| --- | --- |
+| 读卡器已插但没插卡，插入 U 盘 | ✅ 触发（空槽位不产生卷，天然被排除） |
+| 没插读卡器，插入 U 盘 | ✅ 触发 |
+| 读卡器里插入卡 | ✅ 触发（卡挂载后也是一个逻辑卷） |
+
+- **空读卡器不会干扰规则**：没有介质的槽位查询不到卷标和容量，不会注册为卷实体，计数里根本没有它，无需任何额外排除。
+- **区分 U 盘与读卡器里的卡**：卷实体名包含来源盘名（如 `备份卡 (Generic MassStorageClass USB)`）。给计数条件加「**不包含**」匹配即可负向排除——例如名称填 `Generic MassStorageClass`、模式选「不包含」，读卡器里的卡就不再触发，只有真正的 U 盘会触发。
+- **属性筛选下拉**：`media = volume`（属性值下拉可直接选）只统计已挂载卷；`mounted = 1` 可进一步限定已挂载标记；卷标、盘符等自由文本属性仍可手动输入。
+- **反复触发**：默认只在条件「假 → 真」跳变时触发一次；需要条件持续满足期间周期执行时，在执行策略里设置「重新触发间隔」。
 
 ### 执行策略（什么时候触发）
 
@@ -219,7 +234,7 @@ You can toggle individual rules on the list at any time, or use **Dry run all** 
 
 - **Specific device**: pick a device and check `Connected` / `Disconnected` / `Disabled`; you can also type a device ID manually to prepare a rule before the device is ever plugged in.
 - **Device type**: match a whole category instead of one device — USB, Bluetooth, Display, Wired network, Wi-Fi, USB flash drive, Portable hard drive, SD card, Logical volume, Camera, Microphone, Keyboard, Mouse, Generic PnP, and more.
-- **Name or property match**: match by device name, adapter name, alias, volume label, SSID or device property, using `Contains` / `Exact` / `Wildcard` / `Regex` (case-insensitive by default). Newly plugged-in drives or networks can be matched without knowing their device ID.
+- **Name or property match**: match by device name, adapter name, alias, volume label, SSID or device property, using `Contains` / `Exact` / `Wildcard` / `Regex` / `Not contains` (case-insensitive by default; `Not contains` is a negative/exclusion match). Newly plugged-in drives or networks can be matched without knowing their device ID.
 - **Connected count of a device type**: for example, `Displays > 1` means an external monitor is attached; supports greater than, greater or equal, less than, less or equal, and equals.
 - **By group**: reference a device group created on the Devices page so one condition covers the whole group.
 - **Event sources (process / window / schedule)**: triggers independent of hardware — whether a process is running or just started; the foreground window title or class; or a daily time (pick the weekdays). Event-source conditions combine with AND/OR/NOT and exclusions like any other condition.
@@ -234,6 +249,21 @@ You can toggle individual rules on the list at any time, or use **Dry run all** 
 - Combine conditions with **All met (AND)** / **Any met (OR)** / **Negate (NOT)**, with nested **condition groups**.
 - **Exclusion conditions**: if inclusion conditions match but any exclusion also matches, the rule does not trigger (for example, "monitor connected, except this specific display").
 - A condition group is a logic container, distinct from a "device group" on the Devices page.
+
+### Storage Scenarios: USB Drives, Portable Disks and Card Readers
+
+The recommended way to write storage rules is "device type + property filter + connected count", counting **mounted logical volumes**:
+
+| Scenario | Result |
+| --- | --- |
+| Card reader attached without a card, then a USB drive is plugged in | ✅ Triggers (empty slots produce no volumes and are excluded naturally) |
+| No card reader attached, a USB drive is plugged in | ✅ Triggers |
+| A card is inserted into the attached reader | ✅ Triggers (the card mounts as a logical volume too) |
+
+- **Empty card readers never interfere**: a slot without media exposes no label or capacity, so it never registers as a volume entity — no extra exclusion needed.
+- **Telling a USB drive from a card in the reader**: a volume's name embeds its source disk name (e.g. `backup card (Generic MassStorageClass USB)`). Add a `Not contains` match to the count condition — for example, name `Generic MassStorageClass` with mode `Not contains` — and cards in the reader stop triggering while real USB drives still do.
+- **Property dropdown**: `media = volume` (pickable directly from the value dropdown) counts mounted volumes only; `mounted = 1` further restricts to mounted media; free-text attributes such as volume label and drive letter can still be typed manually.
+- **Repeated triggering**: by default a rule fires once per false→true edge; set the **Rearm interval** in the execution policy to re-run periodically while conditions stay met.
 
 ### Execution Policies (When It Triggers)
 

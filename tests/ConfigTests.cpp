@@ -492,6 +492,52 @@ TTEST(config_import_migrates_v1) {
     return true;
 }
 
+// 负向排除模式（not_contains）经配置导入/导出往返后必须保真，不能退化成 contains。
+TTEST(config_not_contains_roundtrip) {
+    wchar_t oldDir[1024]{};
+    DWORD oldLen = GetEnvironmentVariableW(L"HL_CONFIG_DIR", oldDir, 1024);
+    wchar_t tmpDir[1024]{};
+    GetTempPathW(1024, tmpDir);
+    const std::wstring dir = std::wstring(tmpDir) + L"HL_import_notcontains_" +
+                             std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(dir.c_str(), nullptr);
+    const std::wstring importFile = dir + L"\\nc.json";
+    {
+        std::ofstream ofs(utils::WideToUtf8(importFile), std::ios::binary | std::ios::trunc);
+        ofs << R"JSON({"version":3,"rules":[{"id":"r1","name":"排除读卡器","conditions":{"logic":"AND",
+          "conditions":[{"category":2,"type":7,"state":"connected",
+            "name":{"mode":"not_contains","pattern":"Generic MassStorageClass"},
+            "property_key":"media","property":{"mode":"exact","pattern":"volume"},
+            "specific_kind":3,"count_op":2,"count_value":1}]},
+          "start_chain":{"parallel":true,"items":[{"kind":"application","app":{"id":"a1","name":"x","path":"C:\\Windows\\System32\\notepad.exe"}}]}}]})JSON";
+    }
+    SetEnvironmentVariableW(L"HL_CONFIG_DIR", dir.c_str());
+    ConfigManager& cm = ConfigManager::instance();
+    std::wstring err;
+    const bool ok = cm.importFrom(importFile, err);
+    const Config after = cm.snapshot();
+    if (oldLen > 0 && oldLen < 1024) SetEnvironmentVariableW(L"HL_CONFIG_DIR", oldDir);
+    else SetEnvironmentVariableW(L"HL_CONFIG_DIR", nullptr);
+    DeleteFileW(importFile.c_str());
+    DeleteFileW((dir + L"\\rules.json").c_str());
+    DeleteFileW((dir + L"\\rules.json.bak").c_str());
+    DeleteFileW((dir + L"\\rules.json.tmp").c_str());
+    RemoveDirectoryW(dir.c_str());
+
+    EXPECT(ok);
+    if (!ok) std::cerr << "    import failed: " << utils::WideToUtf8(err) << "\n";
+    EXPECT(after.rules.size() == 1);
+    EXPECT(after.rules[0].conditions.children[0].name.mode == MatchMode::NotContains);
+    EXPECT(after.rules[0].conditions.children[0].name.pattern == L"Generic MassStorageClass");
+    EXPECT(after.rules[0].conditions.children[0].property.mode == MatchMode::Exact);
+    // 导出侧：not_contains 必须原样写出（供 UI/MCP 往返）
+    const auto exported = modeljson::ruleToJson(after.rules[0]);
+    EXPECT(exported["conditions"]["conditions"][0]["name"]["mode"].asString() == "not_contains");
+    EXPECT(exported["conditions"]["conditions"][0]["name"]["pattern"].asString() == "Generic MassStorageClass");
+    cm.resetToDefault();
+    return true;
+}
+
 // 规则/设备元数据写盘失败必须回滚内存，不能把未落盘改动留给下一次保存。
 TTEST(config_mutate_rolls_back_on_save_failure) {
     wchar_t oldDir[1024]{};

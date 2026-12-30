@@ -60,7 +60,8 @@ private:
 
     EventCallback callback_;
 
-    // 已知卷集合：volume guid -> 挂载状态；用于卷上线的差分判断。
+    // 已知卷集合：卷实体 id（"VOL\\H:" 盘符形态）-> 挂载状态；用于卷上线的差分判断。
+    // 注：卷枚举按盘符驱动（部分环境 \\?\Volume{guid} 符号链接无法解析），见 cpp。
     std::set<std::wstring> knownVolumes_;
 
     // 卷挂载等待中的物理盘：deviceNumber -> 已重试次数。

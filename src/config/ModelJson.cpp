@@ -55,6 +55,7 @@ static std::string matchModeToString(MatchMode m) {
     case MatchMode::Exact: return "exact";
     case MatchMode::Wildcard: return "wildcard";
     case MatchMode::Regex: return "regex";
+    case MatchMode::NotContains: return "not_contains";
     case MatchMode::Contains: return "contains";
     }
     return "contains";
@@ -65,6 +66,7 @@ static MatchMode stringToMatchMode(const std::string& s) {
     if (u == "exact") return MatchMode::Exact;
     if (u == "wildcard") return MatchMode::Wildcard;
     if (u == "regex") return MatchMode::Regex;
+    if (u == "not_contains" || u == "not-contains") return MatchMode::NotContains;
     return MatchMode::Contains;
 }
 

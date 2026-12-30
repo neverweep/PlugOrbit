@@ -64,6 +64,7 @@ public static class EnumText
         MatchMode.Exact => "精确",
         MatchMode.Wildcard => "通配符",
         MatchMode.Regex => "正则",
+        MatchMode.NotContains => "不包含",
         _ => "包含",
     });
 
@@ -72,6 +73,7 @@ public static class EnumText
         "精确" or "Exact" => MatchMode.Exact,
         "通配符" or "Wildcard" => MatchMode.Wildcard,
         "正则" or "Regex" => MatchMode.Regex,
+        "不包含" or "NotContains" or "Not contains" => MatchMode.NotContains,
         _ => MatchMode.Contains,
     };
 

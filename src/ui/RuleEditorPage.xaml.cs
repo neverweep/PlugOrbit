@@ -389,6 +389,11 @@ public sealed partial class RuleEditorPage : Page
         // P0-2：页签写入 EditorState.SetSection（内部完成旧 Tag 兼容解析与投影同步）。
         EditorState.SetSection(tag);
         var resolved = EditorState.CurrentTab;
+        // 代码路径跳转（总览行点击、启动分组等）时同步横向页签条选中项，
+        // 否则导航条停留在旧页签、内容区却已换页。设置 SelectedItem 会再入本方法一次，幂等。
+        var navItem = FindNavTag(resolved);
+        if (navItem is not null && !ReferenceEquals(EditorNav.SelectedItem, navItem))
+            EditorNav.SelectedItem = navItem;
         PanelOverview.Visibility = resolved == "overview" ? Visibility.Visible : Visibility.Collapsed;
         PanelConditions.Visibility = resolved == "conditions" ? Visibility.Visible : Visibility.Collapsed;
         PanelStart.Visibility = resolved == "start" ? Visibility.Visible : Visibility.Collapsed;
@@ -723,7 +728,7 @@ public sealed partial class RuleEditorPage : Page
         CmbCategory.ItemsSource = EnumText.CategoryValues.Select(EnumText.Category)
             .Prepend("任意分类").ToList();
         FillSubTypes(DeviceCategory.Unknown);
-        CmbNameMode.ItemsSource = new[] { MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex }
+        CmbNameMode.ItemsSource = new[] { MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex, MatchMode.NotContains }
             .Select(EnumText.MatchModeText).ToList();
         CmbPropertyMode.ItemsSource = CmbNameMode.ItemsSource;
         // v3 事件源表单：进程/窗口的匹配模式下拉同用匹配模式文案；事件源类型默认「进程」
@@ -942,20 +947,20 @@ public sealed partial class RuleEditorPage : Page
         TxtSourceProcess.Text = s.Process.Pattern;
         CmbSourceProcessMode.SelectedIndex = IndexOf(new[]
         {
-            MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex,
+            MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex, MatchMode.NotContains,
         }, s.Process.Mode);
         if (CmbSourceProcessMode.SelectedIndex < 0) CmbSourceProcessMode.SelectedIndex = 0;
         CmbSourceProcessEvent.SelectedIndex = s.ProcessEvent == ProcessEventKind.NotRunning ? 1 : 0;
         TxtSourceWindowTitle.Text = s.WindowTitle.Pattern;
         CmbSourceWindowTitleMode.SelectedIndex = IndexOf(new[]
         {
-            MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex,
+            MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex, MatchMode.NotContains,
         }, s.WindowTitle.Mode);
         if (CmbSourceWindowTitleMode.SelectedIndex < 0) CmbSourceWindowTitleMode.SelectedIndex = 0;
         TxtSourceWindowClass.Text = s.WindowClass.Pattern;
         CmbSourceWindowClassMode.SelectedIndex = IndexOf(new[]
         {
-            MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex,
+            MatchMode.Contains, MatchMode.Exact, MatchMode.Wildcard, MatchMode.Regex, MatchMode.NotContains,
         }, s.WindowClass.Mode);
         if (CmbSourceWindowClassMode.SelectedIndex < 0) CmbSourceWindowClassMode.SelectedIndex = 0;
         TxtSourceTime.Text = s.ScheduleTimeText;
@@ -1028,10 +1033,11 @@ public sealed partial class RuleEditorPage : Page
         CmbPropertyKey.ItemsSource = options.Select(k => k.Label).ToList();
         int keyIdx = IndexOf(options.Select(k => k.Key).ToList(), n.PropertyKey);
         CmbPropertyKey.SelectedIndex = Math.Clamp(Math.Max(0, keyIdx), 0, CmbPropertyKey.Items.Count - 1);
-        TxtPropertyPattern.Text = n.Property.Pattern;
-        TxtPropertyPattern.IsEnabled = n.PropertyKey.Length > 0;
+        CmbPropertyValue.Text = n.Property.Pattern;
+        CmbPropertyValue.IsEnabled = n.PropertyKey.Length > 0;
         CmbPropertyMode.IsEnabled = n.PropertyKey.Length > 0;
         CmbPropertyMode.SelectedItem = EnumText.MatchModeText(n.Property.Mode);
+        FillPropertyValueSuggestions(n.PropertyKey);
 
         // 设备类型专有设置回填（索引与 SpecificCondition 一致）
         CmbSpecificKind.SelectedIndex = (int)n.Specific;
@@ -1040,7 +1046,7 @@ public sealed partial class RuleEditorPage : Page
         CmbSsidMode.SelectedIndex = n.Ssid.Mode switch
         {
             MatchMode.Exact => 0, MatchMode.Contains => 1,
-            MatchMode.Wildcard => 2, MatchMode.Regex => 3, _ => 0,
+            MatchMode.NotContains => 2, MatchMode.Wildcard => 3, MatchMode.Regex => 4, _ => 0,
         };
         TxtSsid.Text = n.Ssid.Pattern;
         CmbKnownSsid.Text = n.Ssid.Pattern;
@@ -1102,7 +1108,7 @@ public sealed partial class RuleEditorPage : Page
         var category = SelectedCategory();
         FillSubTypes(category);
         CmbPropertyKey.ItemsSource = PropertyKeyOptions(category).Select(k => k.Label).ToList();
-        TxtPropertyPattern.IsEnabled = CmbPropertyMode.IsEnabled = false;
+        CmbPropertyValue.IsEnabled = CmbPropertyMode.IsEnabled = false;
         TxtAttrHint.Text = HintFor(category);
         RefreshSpecificPanel();
     }
@@ -1115,14 +1121,47 @@ public sealed partial class RuleEditorPage : Page
         RefreshSpecificPanel();
     }
 
-    /// <summary>属性键变化：选中「（不限属性）」时禁用属性值/模式输入。</summary>
+    /// <summary>属性键变化：选中「（不限属性）」时禁用属性值/模式输入，并按键刷新常用值候选。</summary>
     private void CmbPropertyKey_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        // XAML 里 SelectedIndex="0" 在解析期间触发，TxtPropertyPattern 尚未创建
-        if (_syncing || TxtPropertyPattern is null || CmbPropertyMode is null) return;
-        bool hasKey = SelectedPropertyKey().Length > 0;
-        TxtPropertyPattern.IsEnabled = hasKey;
+        // XAML 里 SelectedIndex="0" 在解析期间触发，CmbPropertyValue 尚未创建
+        if (_syncing || CmbPropertyValue is null || CmbPropertyMode is null) return;
+        string key = SelectedPropertyKey();
+        bool hasKey = key.Length > 0;
+        CmbPropertyValue.IsEnabled = hasKey;
         CmbPropertyMode.IsEnabled = hasKey;
+        FillPropertyValueSuggestions(key);
+        // 用户手动换键时清掉旧值：旧值大概率与新属性键不匹配（如 media 的 volume 对盘符无意义）
+        if (CmbPropertyValue.Text.Length > 0) CmbPropertyValue.Text = "";
+    }
+
+    /// <summary>属性键 -> 常用取值候选（可编辑下拉仍允许任意输入）。</summary>
+    private static IReadOnlyList<string> PropertyValueSuggestions(string key) => key switch
+    {
+        "media" => new[] { "volume" },                       // 卷实体；物理盘不带 media 属性
+        "mounted" => new[] { "1", "0" },                     // 卷挂载标记
+        "link" => new[] { "connected", "disconnected" },     // 网卡链路状态
+        _ => Array.Empty<string>(),                          // 卷标/盘符/容量等自由文本
+    };
+
+    /// <summary>属性键 -> 示例占位符（提示该键的典型取值；留空类键给中性提示）。
+    /// volume/connected 是属性字面值不翻译；提示语走 resw。</summary>
+    private static string PropertyValuePlaceholder(string key) => key switch
+    {
+        "media" => "volume",
+        "mounted" => L10n.Translate("1 或 0"),
+        "link" => "connected",
+        _ => L10n.Translate("留空不限"),
+    };
+
+    /// <summary>把当前属性键的常用取值填入可编辑下拉（不覆盖用户已输入的文本）。</summary>
+    private void FillPropertyValueSuggestions(string key)
+    {
+        var suggestions = PropertyValueSuggestions(key);
+        _syncing = true;
+        CmbPropertyValue!.ItemsSource = suggestions.Count > 0 ? suggestions : null;
+        CmbPropertyValue.PlaceholderText = PropertyValuePlaceholder(key);
+        _syncing = false;
     }
 
     /// <summary>一级分类下拉的当前值（索引 0 = 「任意分类」→ Unknown）。</summary>
@@ -1157,10 +1196,10 @@ public sealed partial class RuleEditorPage : Page
     private static string HintFor(DeviceCategory category) => category switch
     {
         DeviceCategory.Storage => "提示：U盘/移动硬盘/SD 卡以卷标、盘符、容量匹配；卷实体继承物理盘分类，插入后等待挂载完成再匹配卷标。下方「接入数量」按物理设备去重统计同类台数（同一 U 盘的接口与卷只计 1 台）。",
-        DeviceCategory.Network => "提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则四种模式。",
+        DeviceCategory.Network => "提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则、不包含五种模式。",
         DeviceCategory.Display => "提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入，按物理设备去重）。",
         DeviceCategory.Peripheral => "提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数（按物理设备去重）。",
-        _ => "提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。",
+        _ => "提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。",
     };
 
     // ---- 设备类型专有设置（按分类/类型启用适用项，回填与提交）----
@@ -1590,7 +1629,7 @@ public sealed partial class RuleEditorPage : Page
             TxtNamePattern.Text = "";
             CmbNameMode.SelectedIndex = 0;
             CmbPropertyKey.SelectedIndex = 0;
-            TxtPropertyPattern.Text = "";
+            CmbPropertyValue.Text = "";
             CmbPropertyMode.SelectedIndex = 0;
             TxtAttrHint.Text = HintFor(DeviceCategory.Unknown);
             CmbSpecificKind.SelectedIndex = 0;
@@ -1723,7 +1762,7 @@ public sealed partial class RuleEditorPage : Page
             node.PropertyKey = key;
             node.Property = new MatchPattern(
                 EnumText.ParseMatchMode(CmbPropertyMode.SelectedItem?.ToString() ?? ""),
-                TxtPropertyPattern.Text.Trim());
+                CmbPropertyValue.Text.Trim());
         }
         // 设备类型专有设置：按下拉读取并校验参数
         node.Specific = (SpecificCondition)Math.Clamp(CmbSpecificKind.SelectedIndex, 0, 3);
@@ -1738,7 +1777,7 @@ public sealed partial class RuleEditorPage : Page
                 CmbSsidMode.SelectedIndex switch
                 {
                     0 => MatchMode.Exact, 1 => MatchMode.Contains,
-                    2 => MatchMode.Wildcard, 3 => MatchMode.Regex, _ => MatchMode.Exact,
+                    2 => MatchMode.NotContains, 3 => MatchMode.Wildcard, 4 => MatchMode.Regex, _ => MatchMode.Exact,
                 },
                 TxtSsid.Text.Trim());
         }
@@ -1897,12 +1936,13 @@ public sealed partial class RuleEditorPage : Page
         return node;
     }
 
-    /// <summary>按匹配模式下拉索引取值（0=包含 1=精确 2=通配 3=正则）。</summary>
+    /// <summary>按匹配模式下拉索引取值（0=包含 1=精确 2=通配 3=正则 4=不包含）。</summary>
     private static MatchMode ParseMatchModeByIndex(int idx) => idx switch
     {
         1 => MatchMode.Exact,
         2 => MatchMode.Wildcard,
         3 => MatchMode.Regex,
+        4 => MatchMode.NotContains,
         _ => MatchMode.Contains,
     };
 

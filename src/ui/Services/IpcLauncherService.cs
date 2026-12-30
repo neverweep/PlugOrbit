@@ -1143,6 +1143,7 @@ public sealed class IpcLauncherService : ILauncherService
         "exact" => MatchMode.Exact,
         "wildcard" => MatchMode.Wildcard,
         "regex" => MatchMode.Regex,
+        "not_contains" or "not-contains" => MatchMode.NotContains,
         _ => MatchMode.Contains,
     };
 
@@ -1151,6 +1152,7 @@ public sealed class IpcLauncherService : ILauncherService
         MatchMode.Exact => "exact",
         MatchMode.Wildcard => "wildcard",
         MatchMode.Regex => "regex",
+        MatchMode.NotContains => "not_contains",
         _ => "contains",
     };
 

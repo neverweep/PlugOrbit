@@ -21,7 +21,7 @@ public sealed partial class AboutPage : Page
         // 版本号从程序集读取，避免 XAML 硬编码与 CMake / manifest / rc 不同步；
         // 「版本 」前缀取自双语资源，英文界面显示「Version 」。
         var ver = Assembly.GetExecutingAssembly().GetName().Version;
-        TxtVersion.Text = L10n.T("版本 ") + (ver is null ? "1.9.0" : ver.ToString(3));
+        TxtVersion.Text = L10n.T("版本 ") + (ver is null ? "1.10.0" : ver.ToString(3));
         LoadAppIcon();
         UpdateStatus();
         _service.StateChanged += OnStateChanged;

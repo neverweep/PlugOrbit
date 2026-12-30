@@ -672,7 +672,7 @@ Unsaved setting changes will be lost.</value>
     <value>Rule name shown in the rule list and logs</value>
   </data>
   <data name="Tip.Editor.NameMode" xml:space="preserve">
-    <value>How the name is matched: contains / exact / wildcard / regex (case-insensitive by default)</value>
+    <value>How the name is matched: contains / exact / wildcard / regex / not contains (case-insensitive by default)</value>
   </data>
   <data name="Tip.Editor.Priority" xml:space="preserve">
     <value>Execution order when several rules match; smaller runs first</value>
@@ -681,7 +681,10 @@ Unsaved setting changes will be lost.</value>
     <value>Device attribute to compare (label / SSID / drive letter / capacity / model / IP…)</value>
   </data>
   <data name="Tip.Editor.PropertyMode" xml:space="preserve">
-    <value>How the attribute value is matched: contains / exact / wildcard / regex</value>
+    <value>How the attribute value is matched: contains / exact / wildcard / regex / not contains</value>
+  </data>
+  <data name="Tip.Editor.PropertyValue" xml:space="preserve">
+    <value>Attribute value; common values (media=volume, mounted=1…) are offered as candidates, free text also allowed</value>
   </data>
   <data name="Tip.Editor.RestoreStartup" xml:space="preserve">
     <value>Restore startup entries taken over or disabled by this rule back to the Windows default</value>
@@ -720,7 +723,7 @@ Unsaved setting changes will be lost.</value>
     <value>Device-type specific condition: wired link up/down, Wi-Fi connected to/disconnected from an SSID, or count of connected physical devices of the same type (available for every device category). Choose "None" to evaluate each device's state individually</value>
   </data>
   <data name="Tip.Editor.SsidMode" xml:space="preserve">
-    <value>SSID match mode: exact / contains / wildcard / regex (case-insensitive by default)</value>
+    <value>SSID match mode: exact / contains / not-contains / wildcard / regex (case-insensitive by default)</value>
   </data>
   <data name="Tip.Editor.SsidPattern" xml:space="preserve">
     <value>SSID text to match; if empty, connected-to behaves as any SSID and disconnected-from as none</value>
@@ -1959,20 +1962,20 @@ Unsaved setting changes will be lost.</value>
   <data name="提示：一条规则可绑定多个程序，按列表顺序依次启动。勾选多项可批量禁用/启用/删除；按住行尾把手拖动可调整启动顺序；行尾「⋯」提供单条操作；点「编辑所选」进入编辑页。" xml:space="preserve">
     <value>Tip: a rule can bind multiple programs, launched in list order. Select multiple rows for batch disable/enable/delete; drag the handle at the end of a row to reorder; "..." offers per-row actions; click "Edit selected" to open the editor.</value>
   </data>
-  <data name="提示：新增的设备（扫描到的 U盘/网络/外设）以属性匹配，无需具体设备 Id；卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。" xml:space="preserve">
+  <data name="提示：新增的设备（扫描到的 U盘/网络/外设）以属性匹配，无需具体设备 Id；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。" xml:space="preserve">
     <value>Tip: newly detected devices (USB drives, networks, peripherals) are matched by property rather than a specific device ID; volume labels and SSIDs support Contains, Exact, Wildcard and Regex modes (case-insensitive by default).</value>
   </data>
   <data name="提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入）。" xml:space="preserve">
     <value>Tip: displays match by model or device ID; "same-type connected count" below can be set e.g. "greater than 1" (external display attached).</value>
   </data>
-  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。名称/SSID 支持包含、精确、通配符、正则四种模式。" xml:space="preserve">
-    <value>Tip: wired adapters offer a connected/disconnected link condition; Wi-Fi adapters offer connect to / disconnect from a specific or any SSID. Name/SSID support contains, exact, wildcard and regex modes.</value>
+  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。名称/SSID 支持包含、精确、通配符、正则、不包含五种模式。" xml:space="preserve">
+    <value>Tip: wired adapters offer a connected/disconnected link condition; Wi-Fi adapters offer connect to / disconnect from a specific or any SSID. Name/SSID support contains, exact, wildcard, not-contains and regex modes.</value>
   </data>
   <data name="提示：点右上角「保存」写入列表，「取消编辑」放弃本次改动并返回列表。" xml:space="preserve">
     <value>Tip: click Save in the top right to commit to the list, or Cancel editing to discard and return.</value>
   </data>
-  <data name="提示：选择一级分类后可选属性与专有设置随之变化；卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。" xml:space="preserve">
-    <value>Tip: available properties and specific settings change with the top-level category; volume label/SSID support contains, exact, wildcard and regex modes (case-insensitive by default).</value>
+  <data name="提示：选择一级分类后可选属性与专有设置随之变化；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。" xml:space="preserve">
+    <value>Tip: available properties and specific settings change with the top-level category; volume label/SSID support contains, exact, wildcard, not-contains and regex modes (case-insensitive by default).</value>
   </data>
   <data name="提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数。" xml:space="preserve">
     <value>Tip: mouse/keyboard/camera/microphone match by device name or device ID; "connected count" below limits how many such peripherals are attached.</value>
@@ -2949,6 +2952,12 @@ Unsaved setting changes will be lost.</value>
   <data name="通配符" xml:space="preserve">
     <value>Wildcard</value>
   </data>
+  <data name="不包含" xml:space="preserve">
+    <value>Not contains</value>
+  </data>
+  <data name="不含 " xml:space="preserve">
+    <value>not contains </value>
+  </data>
   <data name="逻辑" xml:space="preserve">
     <value>Logic</value>
   </data>
@@ -3117,11 +3126,11 @@ Unsaved setting changes will be lost.</value>
   <data name="提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入，按物理设备去重）。" xml:space="preserve">
     <value>Tip: Match displays by model or device ID; set "Connected count of same type" below to e.g. "greater than 1" (external monitor attached, deduplicated by physical device).</value>
   </data>
-  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则四种模式。" xml:space="preserve">
-    <value>Tip: Wired adapters support "link connected / disconnected"; wireless adapters support "connected to / disconnected from a specified or any SSID". All network types also support "connected count of same type". Name/SSID supports contains, exact, wildcard, and regex modes.</value>
+  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则、不包含五种模式。" xml:space="preserve">
+    <value>Tip: Wired adapters support "link connected / disconnected"; wireless adapters support "connected to / disconnected from a specified or any SSID". All network types also support "connected count of same type". Name/SSID supports contains, exact, wildcard, not-contains, and regex modes.</value>
   </data>
-  <data name="提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则四种模式（默认不区分大小写）。" xml:space="preserve">
-    <value>Tip: Available properties and specific conditions follow the selected category; every category supports "connected count of same type" (deduplicated by physical device), and volume label / SSID support contains, exact, wildcard, and regex modes (case-insensitive by default).</value>
+  <data name="提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。" xml:space="preserve">
+    <value>Tip: Available properties and specific conditions follow the selected category; every category supports "connected count of same type" (deduplicated by physical device), and volume label / SSID support contains, exact, wildcard, not-contains, and regex modes (case-insensitive by default).</value>
   </data>
   <data name="提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数（按物理设备去重）。" xml:space="preserve">
     <value>Tip: Match mice / keyboards / cameras / microphones by device name or device ID; "Connected count" below limits the number of connected peripherals of the same type (deduplicated by physical device).</value>
@@ -4582,6 +4591,30 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   <data name="Log.Txt.Timeout: physical disk arrived but no volume mount detected" xml:space="preserve">
     <value>Timeout: physical disk arrived but no volume mount detected</value>
   </data>
+  <data name="Log.Txt.rule.triggered" xml:space="preserve">
+    <value>Rule triggered</value>
+  </data>
+  <data name="Log.Txt.Rule triggered" xml:space="preserve">
+    <value>Rule triggered</value>
+  </data>
+  <data name="Log.Txt.action.result" xml:space="preserve">
+    <value>Action result</value>
+  </data>
+  <data name="Log.Txt.Run command" xml:space="preserve">
+    <value>Run command</value>
+  </data>
+  <data name="Log.Txt.Volume enumerate" xml:space="preserve">
+    <value>Volume enumerate</value>
+  </data>
+  <data name="Log.Frag.Trigger count " xml:space="preserve">
+    <value>Trigger count </value>
+  </data>
+  <data name="Log.Frag.Probe: " xml:space="preserve">
+    <value>Probe: </value>
+  </data>
+  <data name="Log.Frag. volumes, dev=[" xml:space="preserve">
+    <value> volumes, dev=[</value>
+  </data>
   <data name="Log.Frag.Device connected. " xml:space="preserve">
     <value>Device connected. </value>
   </data>
@@ -4806,5 +4839,11 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   </data>
   <data name="条件校验错误" xml:space="preserve">
     <value>Condition validation error</value>
+  </data>
+  <data name="1 或 0" xml:space="preserve">
+    <value>1 or 0</value>
+  </data>
+  <data name="留空不限" xml:space="preserve">
+    <value>Leave empty for no limit</value>
   </data>
 </root>

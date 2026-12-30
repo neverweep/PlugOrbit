@@ -169,7 +169,7 @@ def main() -> int:
         uia("combo", "CmbMatchKind|" + b64("按属性匹配"), pid); time.sleep(0.5)
         uia("expand", "ExpCondAdvancedAttr", pid); time.sleep(0.5)
         check("property value disabled without property key",
-              (info("TxtPropertyPattern") or {}).get("EN") == "False")
+              (info("CmbPropertyValue") or {}).get("EN") == "False")
         uia("expand", "ExpCondAdvancedAttr", pid); time.sleep(0.6)
         check("advanced attr content visible", visible("CmbPropertyKey"))
         check("specific kind visible", visible("CmbSpecificKind"))

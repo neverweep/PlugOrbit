@@ -146,6 +146,8 @@ def main():
         sp.uia("invoke", "BtnNew", pid); time.sleep(1.5)
 
         # 切到「启动执行链」页签（EditorNav 索引 2）
+        # editor_nav 走真实鼠标点击，必须先置前验收窗口，否则点击落到前台其它窗口导致全篇误报
+        sp.uia("focus", "", pid); time.sleep(0.4)
         print("  editor_nav start(2):", sp.uia("editor_nav", 2, pid), flush=True)
         time.sleep(1.2)
 
@@ -193,6 +195,7 @@ def main():
         check("A5 back to start chain list after cancel", vis_start)
 
         # 停止链（EditorNav 索引 3）
+        sp.uia("focus", "", pid); time.sleep(0.4)
         print("  editor_nav stop(3):", sp.uia("editor_nav", 3, pid), flush=True)
         time.sleep(1.2)
         for btn in ("BtnStopStepAdd", "BtnStopStepEdit", "BtnStopStepDelete", "BtnStopStepUp", "BtnStopStepDown"):

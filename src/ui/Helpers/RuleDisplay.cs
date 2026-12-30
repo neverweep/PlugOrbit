@@ -252,6 +252,7 @@ public static class RuleDisplay
             Models.MatchMode.Exact => "=",
             Models.MatchMode.Wildcard => "通配 ",
             Models.MatchMode.Regex => "正则 ",
+            Models.MatchMode.NotContains => "不含 ",
             _ => "含 ",
         };
         static string Op(Models.CountCompare op) => op switch

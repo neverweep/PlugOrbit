@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(PlugOrbit VERSION 1.9.0 LANGUAGES CXX RC)
+project(PlugOrbit VERSION 1.10.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,9 +19,10 @@ add_compile_definitions(
 
 if(MSVC)
     add_compile_options(/W4 /permissive- /utf-8 /EHsc)
-    # Release 优化：速度优先 + 关闭运行时错误检查以降低体积
-    set(CMAKE_CXX_FLAGS_RELEASE "/O2 /Oi /GL /DNDEBUG")
-    set(CMAKE_EXE_LINKER_FLAGS_RELEASE "/LTCG /INCREMENTAL:NO /OPT:REF /OPT:ICF")
+    # Release 优化：速度优先 + 关闭运行时错误检查以降低体积；
+    # 保留 /Zi + /DEBUG + /MAP 以便崩溃栈（logs\daemon-crash.log 中的模块+RVA）符号化
+    set(CMAKE_CXX_FLAGS_RELEASE "/O2 /Oi /GL /Zi /DNDEBUG")
+    set(CMAKE_EXE_LINKER_FLAGS_RELEASE "/LTCG /DEBUG /MAP /INCREMENTAL:NO /OPT:REF /OPT:ICF")
 else() # MinGW / GCC (例如 w64devkit)
     add_compile_options(-Wall -Wextra -municode)
     add_link_options(-municode)

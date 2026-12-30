@@ -1071,3 +1071,30 @@ C++ 引擎已支持「RunService 等待达到目标状态」与 `SetServiceStart
 - 验证：单测 239/239、静态 51/51、l10n 1594 对称、MCP e2e 37/37（serverInfo 1.9.0）、UIA 8/8 + 8/8 + 24/24。
 - 部署：杀进程 → build.bat + build-ui.bat /NoPause → D 盘 1.9.0 单实例运行（PlugOrbit 27988 + Daemon 20632），config/logs 零触碰。
 - 打包：`artifacts/PlugOrbit-1.9.0.zip`（581 项，88.35 MB）。
+
+## v1.10.0（2026-12-30）
+
+### 匹配与条件
+- **匹配模式新增「不包含」（NotContains）**：第五种文本匹配模式，不区分大小写，空值视为「不含」；全链路 C++ 引擎 / ModelJson `not_contains` 往返 / MCP / UI 下拉 / 规则摘要「不含 ×××」。用于排除读卡器卷等场景（卷实体名含来源盘名）。
+- SSID 匹配模式补「不包含」选项；修复事件源匹配模式下拉选「不包含」保存被写成「包含」的索引映射 bug。
+- 属性值输入改为**可编辑下拉**：候选随属性键动态切换（media→volume、mounted→1/0、link→connected/disconnected），换键清空残留旧值，占位符随键变化；三种匹配模式照常可用。
+
+### daemon 修复
+- **卷枚举改盘符驱动**（StorageMonitor）：本机 `\\?\Volume{...}` GUID 符号链接全部失效（err=3/21）导致卷实体恒为 0；改 `GetLogicalDrives` + `\\.\X:` + IOCTL 盘号归属，`mounted` 判定要求卷标或容量至少一项可查（过滤空读卡器槽位）。
+- **盘到达时失效同盘号残留卷并补发卸载事件**：修复拔盘广播丢失后重插不产出挂载事件、规则引擎错过假→真边沿的问题；拔盘匹配改大小写不敏感并加失配诊断。
+- **修复 WinrtProbeQueue 栈上 promise 悬空指针 UAF**（BluetoothMonitor，daemon 反复崩溃 0xc0000005 根因）：任务改 `shared_ptr<std::promise<bool>>` 堆托管。
+- daemon 崩溃诊断基础设施：`std::set_terminate` / invalid parameter / SEH 三钩子写 `logs/daemon-crash.log`（模块+RVA 栈），Release 加 `/Zi /DEBUG /MAP`（符号不进发布 zip）。
+
+### 规则编辑器 UI
+- 条件「高级设置」默认展开；执行策略字段随显。
+- 全编辑器宽度/对齐自查：Grid 成对行 ComboBox 统一 `HorizontalAlignment="Stretch"`（WinUI ComboBox 默认 Left 不填列宽），属性行三列均匀分布。
+- 条件组卡片：逻辑下拉左对齐置顶、提示文字移至下拉下方；排除条件去卡片化，与基础设置同层。
+- **修复跳转后导航条不同步**：SelectTab 同步 EditorNav 选中项。
+
+### 文档与 l10n
+- README 双语新增「存储设备场景」：三场景判定表、空读卡器天然排除、`不包含` 用法、属性下拉说明。
+- 执行历史等日志双语补键；l10n 1607 键对称。
+
+### 验证与发布
+- 单测 242/242（含 NotContains 匹配与序列化往返新用例）、MCP e2e 37/37（隔离 daemon：HL_CONFIG_DIR + HL_IPC_PIPE 双环境变量）、静态验收 53/53、l10n 1607 对称。
+- 版本号同步 8 处 → 1.10.0；`artifacts/PlugOrbit-1.10.0.zip`（581 文件，88.05 MB）。

@@ -8,6 +8,7 @@
 #include <winioctl.h>
 #include <dbt.h>
 #include <algorithm>
+#include <atomic>
 
 #ifndef MAX_DEVICE_ID_LEN
 #define MAX_DEVICE_ID_LEN 200
@@ -75,13 +76,19 @@ struct DiskProps {
     DWORD deviceNumber = DWORD(-1);
     uint64_t capacityBytes = 0;
     bool ok = false;
+    bool opened = false;   // CreateFileW 是否成功（区分「打不开」与「IOCTL 失败」）
+    DWORD openErr = 0;     // 打开失败时的 GetLastError（诊断用）
 };
 
 // 查询磁盘/卷的属性。path 可以是磁盘接口路径或 "\\.\X:" 卷路径。
 DiskProps QueryDiskProps(const std::wstring& path) {
     DiskProps out;
     HANDLE h = OpenDevice(path);
-    if (h == INVALID_HANDLE_VALUE) return out;
+    if (h == INVALID_HANDLE_VALUE) {
+        out.openErr = ::GetLastError();
+        return out;
+    }
+    out.opened = true;
 
     // 1) 设备号：把卷/分区归属到物理盘的关键
     STORAGE_DEVICE_NUMBER number{};
@@ -152,43 +159,42 @@ DeviceInfo MakePhysicalDisk(const DiskProps& p, const std::wstring& interfacePat
     return info;
 }
 
-// 枚举所有已挂载卷，返回 (guid, props, letters) 列表；filterDisk 为 -1 时不筛
+// 枚举已挂载卷（按盘符驱动），返回 (盘符根, props) 列表；filterDisk 为 -1 时不筛。
+// 实测部分系统环境 \\?\Volume{...} 卷 GUID 符号链接无法解析（CreateFileW err=3，
+// 挂载管理器符号链接缺失），而 \\.\X: 盘符设备路径稳定可开且
+// IOCTL_STORAGE_GET_DEVICE_NUMBER 盘号正确 —— 因此卷枚举一律走盘符路径。
+// 附带收益：无介质的空读卡器槽位（err=21 NOT_READY）天然被 opened 过滤掉。
 struct VolumeEntry {
-    std::wstring guid;              // 形如 \\?\Volume{...}（不含末尾反斜杠）
+    std::wstring letterRoot;        // 形如 "H:"（文件系统根 = letterRoot + "\\"）
     DiskProps props;
-    std::wstring letters;           // "D:F:" 风格盘符串
+    bool mounted = false;           // 盘符下有文件系统（卷标或容量至少一项可查询）
 };
 
 std::vector<VolumeEntry> EnumerateVolumes(int filterDiskNumber) {
     std::vector<VolumeEntry> out;
-    wchar_t volName[MAX_PATH]{};
-    HANDLE find = ::FindFirstVolumeW(volName, MAX_PATH);
-    if (find == INVALID_HANDLE_VALUE) return out;
-    do {
-        std::wstring guid = volName;
+    const DWORD mask = ::GetLogicalDrives();
+    for (int i = 0; i < 26; ++i) {
+        if (!(mask & (1u << i))) continue;
         VolumeEntry e;
-        e.guid = guid;
-        e.props = QueryDiskProps(guid);
+        e.letterRoot = std::wstring(1, static_cast<wchar_t>(L'A' + i)) + L":";
+        e.props = QueryDiskProps(L"\\\\.\\" + e.letterRoot);
+        if (!e.props.opened) continue;   // 打不开 = 无介质/未就绪/网络断开，跳过
+        // 盘符存在但无文件系统 = 空读卡器槽位/BitLocker 锁定盘：不算已挂载卷，
+        // 否则会伪装成 mounted=1 实体干扰「已挂载」类条件的真假边沿。
+        const std::wstring rootProbe = e.letterRoot + L"\\";
+        wchar_t probeLabel[64]{};
+        ULARGE_INTEGER probeTotal{};
+        e.mounted = ::GetVolumeInformationW(rootProbe.c_str(), probeLabel, 64,
+                                            nullptr, nullptr, nullptr, nullptr, 0) ||
+                    ::GetDiskFreeSpaceExW(rootProbe.c_str(), nullptr, &probeTotal, nullptr);
+        if (!e.mounted) continue;
         if (filterDiskNumber >= 0 &&
             (e.props.deviceNumber == DWORD(-1) ||
              static_cast<int>(e.props.deviceNumber) != filterDiskNumber)) {
             continue;
         }
-
-        // 挂载点（盘符）
-        DWORD letterBytes = 0;
-        ::GetVolumePathNamesForVolumeNameW(guid.c_str(), nullptr, 0, &letterBytes);
-        std::vector<wchar_t> letters(letterBytes > 0 ? letterBytes : 4, L'\0');
-        if (::GetVolumePathNamesForVolumeNameW(guid.c_str(), letters.data(),
-                                               letterBytes, &letterBytes)) {
-            for (const wchar_t* p = letters.data(); p && *p; p += wcslen(p) + 1) {
-                if (!e.letters.empty()) e.letters += L";";
-                e.letters += p;
-            }
-        }
         out.push_back(std::move(e));
-    } while (::FindNextVolumeW(find, volName, MAX_PATH));
-    ::FindVolumeClose(find);
+    }
     return out;
 }
 
@@ -254,16 +260,50 @@ bool StorageMonitor::processBroadcast(DWORD eventType, DEV_BROADCAST_HDR* hdr, D
         HL_LOG(2, EventType::DeviceArrival, disk.identity.friendlyName, L"", L"Storage device arrival",
                DeviceTypeText(disk.identity.type));
 
+        // 重插失效化：盘重新到达即意味着其旧卷必经卸载。若 remove 广播丢失或
+        // interface_path 匹配失败，旧卷会残留 Connected，导致两个后果：
+        //   1) waitForVolumes 把重插的卷当「已存在」→ 超时且不产出 VolumeMounted；
+        //   2) 规则引擎错过 false 边沿 → 重挂载的 true 无跳变，边沿触发失效。
+        // 此处主动失效同盘号残留卷并补发 VolumeUnmounted，保证事件边沿完整。
+        {
+            int invalidated = 0;
+            const std::wstring devNumAttr = std::to_wstring(props.deviceNumber);
+            for (const auto& v : DeviceRegistry::instance().list()) {
+                if (v.identity.type != DeviceType::Volume) continue;
+                auto it = v.attributes.find(L"device_number");
+                if (it == v.attributes.end() || it->second != devNumAttr) continue;
+                if (v.state != DeviceState::Connected) continue;
+                DeviceRegistry::instance().setConnected(v.identity, false);
+                ++invalidated;
+                DeviceEvent ev;
+                ev.type = EventType::VolumeUnmounted;
+                ev.deviceId = v.identity.id;
+                ev.physicalId = v.identity.physicalId;
+                ev.deviceType = v.identity.type;
+                ev.connected = false;
+                ev.timestamp = utils::Now();
+                emit(ev);
+            }
+            if (invalidated > 0) {
+                HL_LOG(1, EventType::Warning, disk.identity.friendlyName, L"", L"Storage re-arrival",
+                       L"Invalidated " + std::to_wstring(invalidated) +
+                       L" stale volume(s) before mount wait");
+            }
+        }
+
         waitForVolumes(props.deviceNumber);
         return true;
     }
 
     if (isDisk && remove) {
-        // 移除时设备已不在，无法查询设备号：按接口路径反查注册表里的物理盘
+        // 移除时设备已不在，无法查询设备号：按接口路径反查注册表里的物理盘。
+        // 大小写不敏感比对：dbcc_name 与 SetupAPI DevicePath 的大小写不保证一致。
+        bool matched = false;
         for (const auto& d : DeviceRegistry::instance().list()) {
             if (d.identity.type == DeviceType::Volume) continue;
             auto it = d.attributes.find(L"interface_path");
-            if (it == d.attributes.end() || it->second != path) continue;
+            if (it == d.attributes.end() || _wcsicmp(it->second.c_str(), path.c_str()) != 0) continue;
+            matched = true;
 
             DeviceRegistry::instance().setConnected(d.identity, false);
             out.type = EventType::DeviceRemove;
@@ -288,6 +328,13 @@ bool StorageMonitor::processBroadcast(DWORD eventType, DEV_BROADCAST_HDR* hdr, D
                 emit(ev);
             }
             return true;
+        }
+        if (!matched) {
+            // 诊断：remove 广播未匹配到任何注册盘。卷失效化由到达侧兜底，
+            // 此日志用于确认 remove 路径是否真的失配（路径形态/大小写问题）。
+            HL_LOG(1, EventType::Warning, L"", L"", L"Disk remove unmatched",
+                   L"remove broadcast len=" + std::to_wstring(path.size()) +
+                   L", no registry disk with matching interface_path");
         }
         return false;
     }
@@ -321,32 +368,27 @@ void StorageMonitor::waitForVolumes(DWORD deviceNumber) {
     // 枚举该盘的卷，找尚未登记的
     std::vector<DeviceInfo> newVolumes;
     for (const auto& e : EnumerateVolumes(static_cast<int>(deviceNumber))) {
-        std::wstring guid = e.guid;
-        // 统一 GUID 形态：去掉 \\?\ 前缀与末尾反斜杠
-        if (guid.compare(0, 4, L"\\\\?\\") == 0) guid = guid.substr(4);
-        if (!guid.empty() && guid.back() == L'\\') guid.pop_back();
-
         DeviceInfo info;
         info.identity.type = disk.identity.type;    // 卷与物理盘同一二级分类
-        info.identity.instanceId = guid;
+        info.identity.instanceId = e.letterRoot;
         info.identity.friendlyName = disk.identity.friendlyName;
         info.identity.description = L"Logical volume";
         info.identity.serial = disk.identity.serial;
-        info.identity.id = L"VOL\\" + guid;
+        info.identity.id = L"VOL\\" + e.letterRoot;
         info.identity.physicalId = diskId;
         info.state = DeviceState::Connected;
         info.lastSeen = utils::Now();
 
         info.attributes[L"device_number"] = std::to_wstring(deviceNumber);
         info.attributes[L"media"] = L"volume";
-        info.attributes[L"mounted"] = e.letters.empty() ? L"0" : L"1";
-        if (!e.letters.empty()) {
-            info.attributes[L"drive_letter"] = e.letters;
-            // 卷标/容量只在有盘符时有效
+        info.attributes[L"mounted"] = L"1";
+        info.attributes[L"drive_letter"] = e.letterRoot;
+        // 卷标/容量在挂载完成后查询（盘符存在即已挂载）
+        {
             wchar_t label[256]{};
             wchar_t fs[64]{};
             DWORD serialNum = 0, flags = 0, maxLen = 0;
-            const std::wstring root = e.letters.substr(0, e.letters.find(L';'));
+            const std::wstring root = e.letterRoot + L"\\";
             if (::GetVolumeInformationW(root.c_str(), label, 256, &serialNum,
                                         &maxLen, &flags, fs, 64)) {
                 info.attributes[L"volume_label"] = label;
@@ -379,11 +421,28 @@ void StorageMonitor::waitForVolumes(DWORD deviceNumber) {
         return;
     }
 
-    // 没等到卷：重试，最多 15 次 x 600ms ≈ 9 秒，超时放弃
+    // 没等到卷：重试，最多 15 次 x 600ms ≈ 9 秒。部分设备（安全软件扫描、
+    // 慢速挂载管理器）挂载可能远超 9 秒：超时后再以 5 秒间隔补探 3 次，
+    // 仍无卷才放弃，避免「挂载晚于放弃点」导致卷永远不注册。
     int& tries = pendingDiskWaits_[deviceNumber];
     if (++tries > 15) {
+        if (tries <= 18) {   // 迟挂载补探：5s x 3
+            Debouncer::instance().schedule(5000, [this, deviceNumber] {
+                waitForVolumes(deviceNumber);
+            });
+            return;
+        }
+        // 终止诊断：全量枚举当前可见卷（不过滤盘号），输出盘符清单辅助定位。
+        const auto probe = EnumerateVolumes(-1);
+        std::wstring devs;
+        for (size_t i = 0; i < probe.size() && i < 12; ++i) {
+            if (i) devs += L",";
+            devs += probe[i].letterRoot;
+        }
         HL_LOG(1, EventType::Warning, disk.identity.friendlyName, L"", L"Volume mount wait",
                L"Timeout: physical disk arrived but no volume mount detected");
+        HL_LOG(1, EventType::Warning, disk.identity.friendlyName, L"", L"Volume mount wait",
+               L"Probe: " + std::to_wstring(probe.size()) + L" volumes, dev=[" + devs + L"]");
         pendingDiskWaits_.erase(deviceNumber);
         return;
     }
@@ -442,7 +501,7 @@ std::vector<DeviceInfo> StorageMonitor::enumerate() {
         ::SetupDiDestroyDeviceInfoList(set);
     }
 
-    // 2) 卷：按设备号挂到对应物理盘下
+    // 2) 卷：按设备号挂到对应物理盘下（盘符驱动，见 EnumerateVolumes 注释）
     std::map<std::wstring, DeviceInfo> diskById;
     for (const auto& d : out) diskById[d.identity.id] = d;
     for (const auto& e : EnumerateVolumes(-1)) {
@@ -451,27 +510,24 @@ std::vector<DeviceInfo> StorageMonitor::enumerate() {
         auto it = diskById.find(diskId);
         if (it == diskById.end()) continue;   // 不是我们跟踪的可移动盘
 
-        std::wstring guid = e.guid;
-        if (guid.compare(0, 4, L"\\\\?\\") == 0) guid = guid.substr(4);
-        if (!guid.empty() && guid.back() == L'\\') guid.pop_back();
         DeviceInfo info;
         info.identity.type = it->second.identity.type;
-        info.identity.instanceId = guid;
+        info.identity.instanceId = e.letterRoot;
         info.identity.friendlyName = it->second.identity.friendlyName;
         info.identity.description = L"Logical volume";
         info.identity.serial = it->second.identity.serial;
-        info.identity.id = L"VOL\\" + guid;
+        info.identity.id = L"VOL\\" + e.letterRoot;
         info.identity.physicalId = diskId;
-        info.state = e.letters.empty() ? DeviceState::Disconnected : DeviceState::Connected;
+        info.state = DeviceState::Connected;
         info.lastSeen = utils::Now();
         info.attributes[L"device_number"] = std::to_wstring(e.props.deviceNumber);
         info.attributes[L"media"] = L"volume";
-        info.attributes[L"mounted"] = e.letters.empty() ? L"0" : L"1";
-        if (!e.letters.empty()) {
-            info.attributes[L"drive_letter"] = e.letters;
+        info.attributes[L"mounted"] = L"1";
+        info.attributes[L"drive_letter"] = e.letterRoot;
+        const std::wstring root = e.letterRoot + L"\\";
+        {
             wchar_t label[256]{};
             DWORD serialNum = 0, flags = 0, maxLen = 0;
-            const std::wstring root = e.letters.substr(0, e.letters.find(L';'));
             if (::GetVolumeInformationW(root.c_str(), label, 256, &serialNum,
                                         &maxLen, &flags, nullptr, 0)) {
                 if (wcslen(label) > 0) {
@@ -491,6 +547,22 @@ std::vector<DeviceInfo> StorageMonitor::enumerate() {
         }
         knownVolumes_.insert(info.identity.id);
         out.push_back(std::move(info));
+    }
+
+    // 一次性诊断（每次会话仅首轮）：卷枚举概览（盘符驱动）。dev=-1 或缺号 =
+    // IOCTL 查盘号失败，无法归属物理盘；正常应显示各盘符与其物理盘号。
+    static std::atomic<bool> volumeDiagLogged{ false };
+    if (!volumeDiagLogged.exchange(true)) {
+        const auto probe = EnumerateVolumes(-1);
+        std::wstring detail;
+        for (size_t i = 0; i < probe.size() && i < 16; ++i) {
+            if (i) detail += L";";
+            detail += probe[i].letterRoot +
+                      L",dev=" + std::to_wstring(probe[i].props.deviceNumber) +
+                      L",ok=" + std::to_wstring(probe[i].props.ok ? 1 : 0);
+        }
+        HL_LOG(1, EventType::Warning, L"", L"", L"Volume enumerate",
+               L"count=" + std::to_wstring(probe.size()) + (detail.empty() ? L"" : L" [" + detail + L"]"));
     }
     return out;
 }

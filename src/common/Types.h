@@ -198,7 +198,8 @@ struct DeviceInfo {
 // ---------------------------------------------------------------- 匹配模式
 
 // 文本匹配模式。默认不区分大小写；regex 走 ECMAScript 语法。
-enum class MatchMode { Contains = 0, Exact, Wildcard, Regex };
+// NotContains（不包含）用于负向排除：值中不含 pattern 才成立（如排除读卡器卷）。
+enum class MatchMode { Contains = 0, Exact, Wildcard, Regex, NotContains };
 
 struct MatchPattern {
     MatchMode mode = MatchMode::Contains;
