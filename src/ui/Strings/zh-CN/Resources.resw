@@ -4729,14 +4729,8 @@
   <data name="鉴权方式：Bearer Token（请在 MCP 客户端配置 Authorization 头）。" xml:space="preserve">
     <value>鉴权方式：Bearer Token（请在 MCP 客户端配置 Authorization 头）。</value>
   </data>
-  <data name="注意：MCP 接口当前未启用，请先在上方开启并保存设置。" xml:space="preserve">
-    <value>注意：MCP 接口当前未启用，请先在上方开启并保存设置。</value>
-  </data>
   <data name="提示词（给 AI 代理）" xml:space="preserve">
     <value>提示词（给 AI 代理）</value>
-  </data>
-  <data name="复制下面整段提示词发送给 AI 代理，即可让它通过 MCP 工具操作、编辑规则。地址随本页端口实时更新。" xml:space="preserve">
-    <value>复制下面整段提示词发送给 AI 代理，即可让它通过 MCP 工具操作、编辑规则。地址随本页端口实时更新。</value>
   </data>
   <data name="复制提示词" xml:space="preserve">
     <value>复制提示词</value>
@@ -4805,6 +4799,6 @@
     <value>可直接复制给 AI 代理的提示词，包含 MCP 服务器地址与能力说明</value>
   </data>
   <data name="Tip.Mcp.CopyPrompt" xml:space="preserve">
-    <value>把下方整段提示词复制到剪贴板</value>
+    <value>把提示词复制到剪贴板</value>
   </data>
 </root>

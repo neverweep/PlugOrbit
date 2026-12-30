@@ -7,6 +7,7 @@
   A3 MCP 页出现「提示词（给 AI 代理）」与「复制提示词」按钮
   A4 提示词含当前端口 127.0.0.1:9388 与用户要求的说明文本
   A5 点击「复制提示词」→ 剪贴板内容与提示词一致
+  A6 页面无「复制下面整段」说明、提示词无「注意：」、复制按钮位于提示词左侧
 """
 import base64
 import ctypes
@@ -66,6 +67,16 @@ for ($i = 0; $i -lt $all.Count; $i++) {
             }
         } catch {}
         continue
+    }
+    if ($mode -eq 'rect') {
+        $v = ''
+        if ($e.Current.Name -cne $want) {
+            try { $v = $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value } catch {}
+            if ($v -notlike ('*' + $want + '*')) { continue }
+        }
+        $r = $e.Current.BoundingRectangle
+        Write-Output ('RECT ' + [int]$r.X + ',' + [int]$r.Y + ',' + [int]$r.Width + ',' + [int]$r.Height)
+        exit 0
     }
     if ($e.Current.Name -cne $want) { continue }
     if ($mode -eq 'scrollclick') {
@@ -213,6 +224,19 @@ def main():
                               capture_output=True, text=True, encoding="utf-8", errors="replace").stdout or ""
         check("A5 clipboard contains prompt", "127.0.0.1:9388" in clip and "MCP 工具" in clip,
               clip[:140].replace("\n", " "))
+        check("A6 no '复制下面整段' caption", uia(pid, "contains", "复制下面整段") == "NONE")
+        check("A6 no '注意：' in prompt", "注意：" not in clip, clip[:140].replace("\n", " "))
+        rbtn = uia(pid, "rect", "复制提示词")
+        rprompt = uia(pid, "rect", "PlugOrbit 是硬件事件驱动的自动化工具")
+        def rect_xywh(s):
+            parts = s.replace("RECT ", "").split(",")
+            return tuple(int(v) for v in parts) if len(parts) == 4 else None
+        rb, rp = rect_xywh(rbtn), rect_xywh(rprompt)
+        # 按钮左边缘与提示词文本框左对齐（不再贴右侧），且按钮右侧远未到文本框右边缘
+        check("A6 copy button left of prompt",
+              rb is not None and rp is not None and
+              abs(rb[0] - rp[0]) <= 20 and rb[0] + rb[2] < rp[0] + rp[2] - 200,
+              "btn=%s prompt=%s" % (rbtn, rprompt))
     finally:
         for p in (ui, daemon):
             try:

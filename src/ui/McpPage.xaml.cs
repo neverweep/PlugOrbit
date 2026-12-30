@@ -155,11 +155,6 @@ public sealed partial class McpPage : Page
             sb.Append('\n');
             sb.Append(L10n.Translate("鉴权方式：Bearer Token（请在 MCP 客户端配置 Authorization 头）。"));
         }
-        if (!TglMcp.IsOn)
-        {
-            sb.Append('\n');
-            sb.Append(L10n.Translate("注意：MCP 接口当前未启用，请先在上方开启并保存设置。"));
-        }
         TxtMcpPrompt.Text = sb.ToString();
     }
 

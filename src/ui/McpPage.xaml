@@ -72,22 +72,19 @@
                 <!-- 提示词（给 AI 代理）：按当前端口/鉴权/启用状态生成，一键复制整段 -->
                 <Expander Header="提示词（给 AI 代理）" Style="{StaticResource HlExpander}" IsExpanded="True">
                     <StackPanel Spacing="12" Margin="4,12">
-                        <!-- 右上角：复制按钮与说明/状态同行，按钮贴提示词区右上 -->
+                        <!-- 左侧：复制按钮，右侧：复制状态 -->
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Spacing="4">
-                                <TextBlock Text="复制下面整段提示词发送给 AI 代理，即可让它通过 MCP 工具操作、编辑规则。地址随本页端口实时更新。"
-                                           Style="{StaticResource HlCaption}" TextWrapping="Wrap" />
-                                <TextBlock x:Name="TxtCopyStatus" Style="{StaticResource HlCaption}"
-                                           Foreground="{ThemeResource HlSecondaryTextBrush}" TextWrapping="Wrap" />
-                            </StackPanel>
-                            <Button Grid.Column="1" x:Name="BtnCopyPrompt" Content="复制提示词"
-                                    Click="BtnCopyPrompt_Click" VerticalAlignment="Top"
-                                    loc:Localize.Tip="Tip.Mcp.CopyPrompt|把下方整段提示词复制到剪贴板"
+                            <Button Grid.Column="0" x:Name="BtnCopyPrompt" Content="复制提示词"
+                                    Click="BtnCopyPrompt_Click" VerticalAlignment="Center"
+                                    loc:Localize.Tip="Tip.Mcp.CopyPrompt|把提示词复制到剪贴板"
                                     Style="{StaticResource HlPrimaryButton}" />
+                            <TextBlock Grid.Column="1" x:Name="TxtCopyStatus" Style="{StaticResource HlCaption}"
+                                       Foreground="{ThemeResource HlSecondaryTextBrush}" TextWrapping="Wrap"
+                                       VerticalAlignment="Center" />
                         </Grid>
                         <TextBox x:Name="TxtMcpPrompt" IsReadOnly="True" AcceptsReturn="True"
                                  TextWrapping="Wrap" MinHeight="140" MaxHeight="260"
