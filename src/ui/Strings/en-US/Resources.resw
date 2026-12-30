@@ -4807,4 +4807,31 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   <data name="Tip.Mcp.CopyPrompt" xml:space="preserve">
     <value>Copy the prompt to the clipboard</value>
   </data>
+  <data name="草稿已修改，保存后立即生效" xml:space="preserve">
+    <value>Draft modified; changes apply after saving</value>
+  </data>
+  <data name="配置触发条件与执行链，保存后立即生效" xml:space="preserve">
+    <value>Configure trigger conditions and execution chains; changes apply after saving</value>
+  </data>
+  <data name="添加为排除条件" xml:space="preserve">
+    <value>Add as exclusion condition</value>
+  </data>
+  <data name="满足包含条件但命中任一排除条件时，规则不触发。" xml:space="preserve">
+    <value>The rule triggers only when inclusion conditions match and no exclusion condition matches.</value>
+  </data>
+  <data name="属性匹配条件" xml:space="preserve">
+    <value>Property match criteria</value>
+  </data>
+  <data name="统计范围 / 专有条件" xml:space="preserve">
+    <value>Scope / device-specific condition</value>
+  </data>
+  <data name="SSID 连接方式" xml:space="preserve">
+    <value>SSID connection mode</value>
+  </data>
+  <data name="已知 SSID（可选）" xml:space="preserve">
+    <value>Known SSID (optional)</value>
+  </data>
+  <data name="SSID 名称" xml:space="preserve">
+    <value>SSID name</value>
+  </data>
 </root>

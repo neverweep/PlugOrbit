@@ -4801,4 +4801,31 @@
   <data name="Tip.Mcp.CopyPrompt" xml:space="preserve">
     <value>把提示词复制到剪贴板</value>
   </data>
+  <data name="草稿已修改，保存后立即生效" xml:space="preserve">
+    <value>草稿已修改，保存后立即生效</value>
+  </data>
+  <data name="配置触发条件与执行链，保存后立即生效" xml:space="preserve">
+    <value>配置触发条件与执行链，保存后立即生效</value>
+  </data>
+  <data name="添加为排除条件" xml:space="preserve">
+    <value>添加为排除条件</value>
+  </data>
+  <data name="满足包含条件但命中任一排除条件时，规则不触发。" xml:space="preserve">
+    <value>满足包含条件但命中任一排除条件时，规则不触发。</value>
+  </data>
+  <data name="属性匹配条件" xml:space="preserve">
+    <value>属性匹配条件</value>
+  </data>
+  <data name="统计范围 / 专有条件" xml:space="preserve">
+    <value>统计范围 / 专有条件</value>
+  </data>
+  <data name="SSID 连接方式" xml:space="preserve">
+    <value>SSID 连接方式</value>
+  </data>
+  <data name="已知 SSID（可选）" xml:space="preserve">
+    <value>已知 SSID（可选）</value>
+  </data>
+  <data name="SSID 名称" xml:space="preserve">
+    <value>SSID 名称</value>
+  </data>
 </root>

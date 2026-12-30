@@ -1497,6 +1497,8 @@ public sealed partial class RuleEditorPage : Page
 
         // 启动策略随条件保存：进入编辑页时清空目标缓存，由 RefreshDevicePolicyPanel 回填
         _policyTargetForForm = "";
+        CondFormErrorBox.Visibility = Visibility.Collapsed;
+        TxtCondFormError.Text = "";
 
         TxtCondFormTitle.Text = L10n.Translate(
             kind switch
@@ -1940,6 +1942,13 @@ public sealed partial class RuleEditorPage : Page
     private void ShowError(string msg)
     {
         _condLastError = msg;
+        // 条件表单打开时同时给出内联校验提示，避免只靠底部短暂 Toast
+        if (CondEditView is not null && CondEditView.Visibility == Visibility.Visible &&
+            CondFormErrorBox is not null)
+        {
+            TxtCondFormError.Text = msg;
+            CondFormErrorBox.Visibility = Visibility.Visible;
+        }
         ShowToast(msg, ToastKind.Error);
     }
 
@@ -2091,7 +2100,7 @@ public sealed partial class RuleEditorPage : Page
         _ => StartChainList,
     };
 
-    private (Grid Bar, TextBlock Count) BarOf(string kind) => kind switch
+    private (FrameworkElement Bar, TextBlock Count) BarOf(string kind) => kind switch
     {
         "condition" => (CondSelectionBar, TxtCondSelCount),
         "exclude" => (ExclSelectionBar, TxtExclSelCount),

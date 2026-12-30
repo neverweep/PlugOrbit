@@ -85,4 +85,12 @@
         <Setter Property="Foreground" Value="{ThemeResource HlSecondaryTextBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+
+    <!-- 表单辅助说明：比 HlCaption 更易读，贴近对应字段显示 -->
+    <Style x:Key="HlFormHint" TargetType="TextBlock"
+           BasedOn="{StaticResource CaptionTextBlockStyle}">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{ThemeResource HlSecondaryTextBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
 </ResourceDictionary>

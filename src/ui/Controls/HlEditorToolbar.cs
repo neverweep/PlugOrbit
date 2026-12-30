@@ -42,6 +42,9 @@ public sealed partial class HlEditorToolbar : UserControl
     public void SetDirty(bool dirty)
     {
         DirtyBadge.Visibility = dirty ? Visibility.Visible : Visibility.Collapsed;
+        TxtToolbarStatus.Text = L10n.Translate(dirty
+            ? "草稿已修改，保存后立即生效"
+            : "配置触发条件与执行链，保存后立即生效");
         BtnSave.IsEnabled = dirty;
     }
 

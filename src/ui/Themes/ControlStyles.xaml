@@ -145,6 +145,35 @@
         <Setter Property="Margin" Value="0,0,0,16" />
     </Style>
 
+    <!-- 表单内的独立折叠区：与卡片间距一致，不自带额外底边距 -->
+    <Style x:Key="HlFormExpander" TargetType="Expander" BasedOn="{StaticResource HlExpander}">
+        <Setter Property="Margin" Value="0" />
+    </Style>
+
+    <!-- 表单内的逻辑子卡片：比外层卡片轻一级，用于分组而非无限嵌套 -->
+    <Style x:Key="HlFormSubCard" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource HlContentBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource HlCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+        <Setter Property="Padding" Value="12" />
+    </Style>
+
+    <!-- 表单信息/警示提示条 -->
+    <Style x:Key="HlFormInfoBox" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource HlInfoSubtleBrush}" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12,10" />
+    </Style>
+
+    <Style x:Key="HlFormWarningBox" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource HlWarningSubtleBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource HlWarningBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12,10" />
+    </Style>
+
     <!-- ===== InfoBar 提示条 ===== -->
     <Style x:Key="HlInfoBar" TargetType="InfoBar">
         <Setter Property="IsOpen" Value="False" />
