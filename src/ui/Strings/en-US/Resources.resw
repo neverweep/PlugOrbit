@@ -4834,4 +4834,7 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   <data name="SSID 名称" xml:space="preserve">
     <value>SSID name</value>
   </data>
+  <data name="条件校验错误" xml:space="preserve">
+    <value>Condition validation error</value>
+  </data>
 </root>

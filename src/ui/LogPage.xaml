@@ -33,11 +33,19 @@
             <TextBlock Text="硬件事件与规则执行记录" Style="{StaticResource HlPageSubtitle}" />
         </StackPanel>
 
-        <!-- 页签：事件日志 / 执行历史 -->
+        <!-- 页签：事件日志 / 执行历史（带图标，与图标语义对应） -->
         <SelectorBar Grid.Row="1" x:Name="ViewBar" Margin="0,24,0,0"
                      SelectionChanged="ViewBar_SelectionChanged">
-            <SelectorBarItem x:Name="TabLogs" Text="事件日志" IsSelected="True" />
-            <SelectorBarItem x:Name="TabHistory" Text="执行历史" />
+            <SelectorBarItem x:Name="TabLogs" Text="事件日志" IsSelected="True">
+                <SelectorBarItem.Icon>
+                    <FontIcon Glyph="&#xE9F9;" FontSize="14" />
+                </SelectorBarItem.Icon>
+            </SelectorBarItem>
+            <SelectorBarItem x:Name="TabHistory" Text="执行历史">
+                <SelectorBarItem.Icon>
+                    <FontIcon Glyph="&#xE81C;" FontSize="14" />
+                </SelectorBarItem.Icon>
+            </SelectorBarItem>
         </SelectorBar>
 
         <!-- 工具卡：筛选（等级 + 搜索，占满剩余宽度）｜计数｜操作（导出 / 清空） -->

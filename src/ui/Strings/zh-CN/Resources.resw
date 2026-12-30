@@ -4828,4 +4828,7 @@
   <data name="SSID 名称" xml:space="preserve">
     <value>SSID 名称</value>
   </data>
+  <data name="条件校验错误" xml:space="preserve">
+    <value>条件校验错误</value>
+  </data>
 </root>

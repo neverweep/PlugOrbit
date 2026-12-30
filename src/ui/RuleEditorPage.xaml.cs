@@ -350,27 +350,20 @@ public sealed partial class RuleEditorPage : Page
         _toastTimer.Start();
     }
 
-    /// <summary>在导航菜单中按 Tag 查找页签（保留递归，兼容后续分组扩展）。</summary>
-    private NavigationViewItem? FindNavTag(string tag)
+    /// <summary>在横向页签条中按 Tag 查找页签（与日志页 SelectorBar 同构）。</summary>
+    private SelectorBarItem? FindNavTag(string tag)
     {
-        static NavigationViewItem? Walk(IEnumerable<object> items, string target)
+        foreach (var o in EditorNav.Items)
         {
-            foreach (var o in items)
-            {
-                if (o is not NavigationViewItem nvi) continue;
-                if (nvi.Tag is string t && t == target) return nvi;
-                var found = Walk(nvi.MenuItems, target);
-                if (found is not null) return found;
-            }
-            return null;
+            if (o is SelectorBarItem item && item.Tag is string t && t == tag) return item;
         }
-        return Walk(EditorNav.MenuItems, tag);
+        return null;
     }
 
-    /// <summary>垂直选项卡切换：仅显示对应内容面板。</summary>
-    private void EditorNav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    /// <summary>横向页签切换：仅显示对应内容面板。</summary>
+    private void EditorNav_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (args.SelectedItem is NavigationViewItem item && item.Tag is string tag)
+        if (sender.SelectedItem is SelectorBarItem item && item.Tag is string tag)
         {
             SelectTab(tag);
         }

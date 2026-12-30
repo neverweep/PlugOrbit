@@ -21,7 +21,7 @@ public sealed class WrapPanel : Panel
     {
         // 无限宽度时（如放在水平滚动容器里）按单行排布
         double maxWidth = double.IsInfinity(availableSize.Width) ? double.PositiveInfinity : availableSize.Width;
-        double lineWidth = 0, lineHeight = 0, totalHeight = 0;
+        double lineWidth = 0, lineHeight = 0, totalHeight = 0, widest = 0;
         bool anyLine = false;
 
         foreach (var child in Children)
@@ -32,6 +32,7 @@ public sealed class WrapPanel : Panel
 
             if (anyLine && lineWidth > 0 && lineWidth + HorizontalSpacing + desired.Width > maxWidth)
             {
+                widest = Math.Max(widest, lineWidth);
                 totalHeight += lineHeight + VerticalSpacing;
                 lineWidth = 0;
                 lineHeight = 0;
@@ -44,7 +45,10 @@ public sealed class WrapPanel : Panel
         }
         if (anyLine) totalHeight += lineHeight;
 
-        return new Size(double.IsInfinity(maxWidth) ? lineWidth : maxWidth, totalHeight);
+        // 返回实际内容宽度（多行取最宽行），而非可用全宽：
+        // 之前恒返回全宽导致 HorizontalAlignment=Right / Left 失效（按钮无法贴右）。
+        double contentWidth = Math.Max(widest, lineWidth);
+        return new Size(double.IsInfinity(maxWidth) ? lineWidth : Math.Min(contentWidth, maxWidth), totalHeight);
     }
 
     protected override Size ArrangeOverride(Size finalSize)

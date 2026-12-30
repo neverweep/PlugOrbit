@@ -44,6 +44,9 @@ public sealed class EditorRow : INotifyPropertyChanged
     /// <summary>树形总览：展开按钮是否显示（仅可展开父节点显示）。</summary>
     public Visibility ExpandButtonVisibility => IsExpandable ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>树形总览：展开/折叠箭头旋转角（展开 90° 朝下、折叠 0° 朝右），图标文字不变但状态可辨。</summary>
+    public float ExpandGlyphAngle => IsExpanded ? 90f : 0f;
+
     private bool _isSelected;
 
     /// <summary>
