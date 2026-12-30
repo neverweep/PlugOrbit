@@ -1008,3 +1008,66 @@ C++ 引擎已支持「RunService 等待达到目标状态」与 `SetServiceStart
 - 单元测试：**239/239 PASS**；daemon/UI 构建 0 错误；L10n **1596 键对称**
 - 实机 IPC 探针 `scripts/probe-notifications.py`：`notification.test` ok=True（AUMID 快捷方式已创建）、无 Toast 错误；四条规则覆盖全成功/全失败/部分失败/通知关闭，执行历史结果符合预期
 - 实机 UIA 验收 `scripts/verify-notifications-mcp-ui.py`：**11/11 PASS**（设置页通知开关、测试通知状态、MCP 提示词含 127.0.0.1:9388、复制按钮右上角、剪贴板整段提示词一致）；截图 `artifacts/ui-shot-mcp/mcp2.png` 与 `settings.png` 目视确认布局
+
+## 第 22 轮（2026-12-30 12:15）：深度查 bug + 性能优化 + 死代码清理 + SelectorBar 指示条加宽
+
+### 性能优化（daemon / UI 热路径）
+- `RuleEngine::evaluateFiltered`：常规求值不再每条规则深拷贝整份 `devices`（含每台设备
+  多个 wstring），改为共享 const 引用；仅 `initial` 且确需启动策略抑制时构造过滤副本；
+  抑制集合 `vector + std::find` 改 `unordered_set`，锁内复杂度 O(R×D²) → O(R×D)。
+- `L10n`：可视化树遍历每次对上千控件反射 `GetProperties()`，改按 Type 缓存
+  `ConcurrentDictionary<Type, CachedProps>`（字符串可写属性 / FlyoutBase 属性分类缓存）。
+- `DeviceDisplay`：LogRowViewModel 的 ActionText/ResultText/ResultDisplay/EventTitle/
+  DeviceText/RuleText 与 HistoryRowViewModel.SubText 由绑定期计算属性（每次读取遍历
+  LogPhrases 片段表）改为构造时预计算只读属性；500 行日志刷新不再重复翻译。
+- `EventDispatcher::lastProcessed_`：加 2048 键上界，触顶时清理 60s 前记录（远大于
+  重复抑制窗口，不影响语义），极端情况淘汰最旧一半，阻止长期插拔产生的无界驻留。
+
+### Bug 修复与 UX 回归
+- Toast 生命周期：LogPage 与 RuleEditorPage 卸载时未停止 `_toastTimer`/`_toastAnimation`，
+  会持有已卸载控件子树并在切页后继续触发；两页补 `Unloaded` 清理。
+- 规则编辑器两条链的批量工具条（ChainSelectionBar / StopSelectionBar）原位于列表卡片下方，
+  拔出链页因上方多出投影区卡片，勾选后工具条被挤出滚动视口（UIA `OFFSCREEN`）——
+  统一移到列表上方，与条件/排除列表一致，勾选后立即可见。
+- 可访问性/自动化回归：d3729dd 换 SelectorBar 后 `verify-startup-policy-ui.py` 的
+  `editor_nav` 仍找旧 NavigationView 的 `MenuItemsHost`，且 WinUI 3 SelectorBar 不向 UIA
+  暴露 `AutomationId=EditorNav`、Invoke/Select 不触发 SelectionChanged。改为按导航标签
+  base64 客户端过滤 + 真实鼠标点击；`RuleEditorPage.xaml` 补 `AutomationId="EditorNav"`。
+- UIA 脚本修正：`verify-editor-row-toggle-e2e.py` 的 namefind 改 TrueCondition 全量遍历
+  + 客户端精确过滤（NamePropertyCondition 对 Button 漏检），toggle off 不限 IsOffscreen。
+
+### 界面调整（用户指定）
+- 「横向 tab 下面的导航条增大宽度」（日志页 + 规则编辑页）：WinUI 官方资源
+  `SelectorBarItemPillWidth` 默认 4，选中态 ScaleX=4 → 仅 16px；在 `ControlStyles.xaml`
+  全局覆写为 12 → 约 48px，仅改 ThemeResource，不覆写控件模板。截图目视确认两页生效。
+
+### 死代码清理（已执行）
+- resw 18 个确认无源码/脚本/文档引用的标识符键（11 Tip.* + 3 Overview.RuleActivity.* +
+  Log.CountFmt/Log.Hist.CountFmt + EditorTitleEdit/EditorTitleNew），双语各删 18 条；
+  `check_l10n.py` 1594 键对称。中文原文裸键未动（可能用于动态日志/文案翻译）。
+- 删除 `LogRowViewModel.ContainsAny` 未调用私有方法。
+- 无用文件（旧发布 zip 85MB×2、历史截图目录、2 个未引用脚本等）只列清单，待用户确认后处理。
+
+### 验证
+- 单测 239/239；静态 51/51（新增 A21–A24）；l10n 1594 键对称
+- UIA：verify-editor-row-toggle-e2e 8/8、verify-disc-policy-l10n-e2e 8/8、
+  verify-chain-item-edit-ui 24/24；MCP e2e 37/37
+- 部署：杀进程 → build.bat + build-ui.bat /NoPause → D 盘拉起（config/logs 零触碰）
+- 运行态：PlugOrbit(12092) + Daemon(5304, 私有 5.6 MB)
+
+## 第 23 轮（12:30）：无用文件清理 + README 捐赠 + 关于页垂直居中 + v1.9.0 发布
+
+### 清理
+- 按上轮清单删除 39 项共 95.23 MB（旧版 v1.2.0 zip、12 个历史截图目录、13 个 ui-autotest 隔离档案、probe 目录、临时 pid/log、2 个无引用脚本）。
+- 保留 `artifacts/PlugOrbit-1.8.3.zip`（当前版离线备份）；`更多功能自动化规则显示中文.miora` 经核查为当前 WorkBuddy 会话画布文件，未删除。
+
+### README 与关于页
+- 双语新增「捐赠 / Donation」小节：Ko-fi `https://ko-fi.com/xiao_xia` + 收款码 `resources/wechat-reward.png`，不含其他插件相关描述。
+- `AboutPage.xaml` 应用图标 `VerticalAlignment="Top"` → `"Center"`，与右侧标题/说明/版本三行中心线对齐；改前/改后截图目视确认。
+
+### 版本与发布
+- 按版本规则升 minor 至 **1.9.0**（v1.8.3 后含 Windows 运行通知、MCP 提示词复制、规则编辑器卡片重排与横向 SelectorBar 导航等新功能）。
+- 版本号同步：CMakeLists.txt、app.manifest、resources/app.manifest、resources/app.rc.in、PlugOrbit.UI.csproj（4 处）、AboutPage.xaml.cs、McpServer.cpp serverInfo.version、mcp_e2e.py 版本断言。
+- 验证：单测 239/239、静态 51/51、l10n 1594 对称、MCP e2e 37/37（serverInfo 1.9.0）、UIA 8/8 + 8/8 + 24/24。
+- 部署：杀进程 → build.bat + build-ui.bat /NoPause → D 盘 1.9.0 单实例运行（PlugOrbit 27988 + Daemon 20632），config/logs 零触碰。
+- 打包：`artifacts/PlugOrbit-1.9.0.zip`（581 项，88.35 MB）。

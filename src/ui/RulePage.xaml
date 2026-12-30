@@ -15,6 +15,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:loc="using:PlugOrbit.Helpers"
+    xmlns:helpers="using:PlugOrbit.Helpers"
     mc:Ignorable="d">
 
     <Grid Padding="{StaticResource HlPageMargin}">
@@ -53,7 +54,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
                     <Button Grid.Column="0" x:Name="BtnSceneApply" Content="应用场景"
@@ -68,8 +69,8 @@
                               SelectionChanged="Scene_SelectionChanged"
                               HorizontalAlignment="Stretch" MinWidth="180" />
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
-                                VerticalAlignment="Center">
+                    <helpers:WrapPanel Grid.Column="2" HorizontalSpacing="8" VerticalSpacing="8"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button x:Name="BtnSceneNew" Content="新建场景" Click="BtnSceneNew_Click"
                                 loc:Localize.Tip="Tip.Scene.New|把当前所有「已启用」的规则保存为一个新场景；若要精确挑选规则，可先新建场景再用「编辑规则」勾选。"
                                 Style="{StaticResource HlButton}" />
@@ -82,7 +83,7 @@
                         <Button x:Name="BtnSceneDelete" Content="删除场景" Click="BtnSceneDelete_Click"
                                 loc:Localize.Tip="Tip.Scene.Delete|仅删除所选场景清单，规则本身及当前启用状态均不受影响；删除不可撤销。"
                                 Style="{StaticResource HlDangerButton}" />
-                    </StackPanel>
+                    </helpers:WrapPanel>
                 </Grid>
             </Border>
         </StackPanel>
@@ -104,7 +105,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
                     <TextBox x:Name="TxtSearch" Grid.Column="0"
@@ -122,8 +123,8 @@
                         <ComboBoxItem Content="已禁用" Tag="disabled" />
                     </ComboBox>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
-                                VerticalAlignment="Center">
+                    <helpers:WrapPanel Grid.Column="2" HorizontalSpacing="8" VerticalSpacing="8"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center">
                         <Button x:Name="BtnImport" Content="导入规则" Click="BtnImport_Click"
                                 loc:Localize.Tip="Tip.Rule.Import|从 JSON 文件导入单条规则；Id 冲突自动生成新 Id，重名自动加「 (2)」后缀，不覆盖现有规则。"
                                 Style="{StaticResource HlButton}" />
@@ -133,7 +134,7 @@
                         <Button x:Name="BtnDiagnose" Content="诊断" Click="BtnDiagnose_Click"
                                 loc:Localize.Tip="Tip.Rule.Diagnose|只读查看每条规则的逐条条件求值结果、当前状态与最近一次触发/失败原因，用于排查「为什么没触发」。"
                                 Style="{StaticResource HlButton}" />
-                    </StackPanel>
+                    </helpers:WrapPanel>
                 </Grid>
             </Border>
 

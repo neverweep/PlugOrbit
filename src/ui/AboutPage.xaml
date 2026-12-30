@@ -10,7 +10,7 @@
 
     <ScrollViewer Padding="{StaticResource HlPageMargin}"
                   HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="24" MaxWidth="1200" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="24" HorizontalAlignment="Stretch">
 
             <!-- 标题区 -->
             <StackPanel Spacing="6">
@@ -33,11 +33,11 @@
                       该 URI 只对 MSIX 打包应用有效，非打包时会解析失败、图片空白。
                     -->
                     <Image Grid.Column="0" x:Name="ImgAppIcon" Width="56" Height="56"
-                           VerticalAlignment="Top" Stretch="Uniform" />
+                           VerticalAlignment="Center" Stretch="Uniform" />
 
                     <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                         <TextBlock Text="PlugOrbit" Style="{StaticResource HlCardTitle}" FontSize="20" />
-                        <TextBlock Text="硬件事件驱动的应用程序启动管理器" Style="{StaticResource HlBody}" />
+                        <TextBlock Text="按设备状态自动启动或管理程序" Style="{StaticResource HlBody}" />
                         <TextBlock x:Name="TxtVersion" Text="版本" Style="{StaticResource HlCaption}" />
                     </StackPanel>
                 </Grid>

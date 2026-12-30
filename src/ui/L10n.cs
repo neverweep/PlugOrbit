@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Reflection;
@@ -283,32 +284,47 @@ public static class L10n
             }
         }
 
-        foreach (var prop in PublicProps(node))
+        foreach (var prop in PropsOf(node.GetType()).StringProps)
         {
-            if (prop.Name is "Content" or "Text" or "PlaceholderText" or "Header" or "Description"
-                && prop.PropertyType == typeof(string) && prop.CanWrite)
+            try
             {
-                try
+                if (prop.GetValue(node) is string s)
                 {
-                    if (prop.GetValue(node) is string s)
-                    {
-                        var tr = Translate(s);
-                        if (!ReferenceEquals(tr, s)) prop.SetValue(node, tr);
-                    }
+                    var tr = Translate(s);
+                    if (!ReferenceEquals(tr, s)) prop.SetValue(node, tr);
                 }
-                catch { /* 个别控件属性在特定状态下不可读，不应中断整棵树的翻译 */ }
             }
+            catch { /* 个别控件属性在特定状态下不可读，不应中断整棵树的翻译 */ }
         }
     }
 
-    /// <summary>只枚举无参 public 属性：索引器会让 GetValue(node) 抛 TargetParameterCountException。</summary>
-    private static IEnumerable<PropertyInfo> PublicProps(object node)
+    // 可视化树遍历会对上千个控件反复反射 GetProperties()；按 Type 缓存已筛选的
+    // 可写字符串属性与 FlyoutBase 属性，避免 UI 线程上的重复反射开销。
+    private sealed class CachedProps
     {
-        foreach (var prop in node.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public))
-        {
-            if (prop.CanRead && prop.GetIndexParameters().Length == 0) yield return prop;
-        }
+        public required PropertyInfo[] StringProps;
+        public required PropertyInfo[] AllProps;
+        public required PropertyInfo[] FlyoutProps;
     }
+
+    private static readonly ConcurrentDictionary<Type, CachedProps> _propCache = new();
+
+    private static CachedProps PropsOf(Type type) => _propCache.GetOrAdd(type, static t =>
+    {
+        var all = t.GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            .Where(p => p.CanRead && p.GetIndexParameters().Length == 0).ToArray();
+        return new CachedProps
+        {
+            AllProps = all,
+            StringProps = all.Where(p =>
+                p.Name is "Content" or "Text" or "PlaceholderText" or "Header" or "Description"
+                && p.PropertyType == typeof(string) && p.CanWrite).ToArray(),
+            FlyoutProps = all.Where(p => typeof(FlyoutBase).IsAssignableFrom(p.PropertyType)).ToArray(),
+        };
+    });
+
+    /// <summary>只枚举无参 public 属性：索引器会让 GetValue(node) 抛 TargetParameterCountException。</summary>
+    private static IEnumerable<PropertyInfo> PublicProps(object node) => PropsOf(node.GetType()).AllProps;
 
     private static void ApplyFlyout(FlyoutBase flyout, HashSet<object> visited)
     {
@@ -391,9 +407,8 @@ public static class L10n
         if (node is MenuFlyoutSubItem sub) ApplyMenuItems(sub.Items, visited);
 
         // Button.Flyout / UIElement.ContextFlyout 等浮出层同样在可视化树之外。
-        foreach (var prop in PublicProps(node))
+        foreach (var prop in PropsOf(node.GetType()).FlyoutProps)
         {
-            if (!typeof(FlyoutBase).IsAssignableFrom(prop.PropertyType)) continue;
             try
             {
                 if (prop.GetValue(node) is FlyoutBase fb) ApplyFlyout(fb, visited);

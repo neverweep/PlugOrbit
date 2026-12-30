@@ -25,6 +25,8 @@ public sealed partial class OverviewPage : Page
 
     /// <summary>规则实时状态列表数据源（只含执行中/失败的规则）。</summary>
     private readonly ObservableCollection<RuleActivityRowViewModel> _ruleActivityRows = new();
+    // StateChanged 会连续触发多次后台 IPC；丢弃过期响应，避免旧快照覆盖新状态。
+    private int _refreshVersion;
 
     /// <summary>
     /// 首页设备排序：已连接优先（固定主序），再按名称。
@@ -109,7 +111,11 @@ public sealed partial class OverviewPage : Page
 
     private void OnLoaded(object sender, RoutedEventArgs e) => _service.StateChanged += Refresh;
 
-    private void OnUnloaded(object sender, RoutedEventArgs e) => _service.StateChanged -= Refresh;
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        _service.StateChanged -= Refresh;
+        Interlocked.Increment(ref _refreshVersion);
+    }
 
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
@@ -127,6 +133,7 @@ public sealed partial class OverviewPage : Page
     /// </summary>
     private void Refresh()
     {
+        var version = Interlocked.Increment(ref _refreshVersion);
         PlugOrbit.Helpers.UiRefresh.Post(
             DispatcherQueue,
             () => (
@@ -143,6 +150,7 @@ public sealed partial class OverviewPage : Page
             ),
             data =>
             {
+                if (version != Volatile.Read(ref _refreshVersion)) return;
                 var hiddenTypes = new HashSet<string>(data.HiddenTypes, StringComparer.Ordinal);
                 bool Hidden(DeviceInfo d) => hiddenTypes.Contains(d.Identity.Type.ToString());
 
@@ -203,6 +211,7 @@ public sealed partial class OverviewPage : Page
             },
             ex =>
             {
+                if (version != Volatile.Read(ref _refreshVersion)) return;
                 // 取数失败时页面仍可显示原因，不静默、不上抛
                 TxtMonitorCard.Text = L10n.Translate("连接异常");
                 TxtMonitorCard.Foreground = Helpers.HlBrush.Get("HlErrorBrush", this);

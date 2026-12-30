@@ -17,7 +17,7 @@
     xmlns:helpers="using:PlugOrbit.Helpers"
     mc:Ignorable="d">
 
-    <Grid RowSpacing="20" Margin="{StaticResource HlPageMargin}" MaxWidth="1200" HorizontalAlignment="Stretch">
+    <Grid RowSpacing="20" Margin="{StaticResource HlPageMargin}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
@@ -28,7 +28,7 @@
                       HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Visible" VerticalScrollMode="Enabled"
                       IsVerticalRailEnabled="True">
-            <StackPanel Spacing="12" MaxWidth="1200" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="12" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="6" Margin="0,0,0,12">
                     <TextBlock Text="设置" Style="{StaticResource HlPageTitle}" />
                     <TextBlock Text="常规行为、外观、监控与数据维护" Style="{StaticResource HlPageSubtitle}" />

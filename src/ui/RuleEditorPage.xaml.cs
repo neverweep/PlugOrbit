@@ -181,6 +181,12 @@ public sealed partial class RuleEditorPage : Page
     public RuleEditorPage()
     {
         InitializeComponent();
+        Unloaded += (_, _) =>
+        {
+            // 与日志页一致：切页时停掉 Toast 动画/定时器，防止持有已卸载的控件子树。
+            _toastAnimation?.Stop();
+            _toastTimer?.Stop();
+        };
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -2180,7 +2186,7 @@ public sealed partial class RuleEditorPage : Page
             var sub = new MenuFlyoutSubItem { Text = "移入条件组", Tag = "movetogroup" };
             Localize.Apply(sub, "Tip.Editor.RowMoveToGroup",
                 "把本条移动到指定的条件组，或移回根组；也可直接按住把手拖到组行下方");
-            FillMoveTargetItems(sub.Items, [row]);
+            FillMoveTargetItems(sub.Items, new[] { row });
             flyout.Items.Add(sub);
         }
         if (row.IsGroup)
@@ -2412,20 +2418,20 @@ public sealed partial class RuleEditorPage : Page
             DefaultButton = ContentDialogButton.Close,
         };
         if (await Helpers.DialogHost.ShowAsync(dialog) != ContentDialogResult.Primary) return;
-        DeleteRows(row.Kind, [row]);
+            DeleteRows(row.Kind, new[] { row });
         ShowToast("已删除该条目。", ToastKind.Info);
     }
 
     private void RowMenu_Disable_Click(object sender, RoutedEventArgs e)
     {
         if (RowFromMenuSender(sender) is not { } row) return;
-        SetRowsEnabled(row.Kind, [row], false);
+            SetRowsEnabled(row.Kind, new[] { row }, false);
     }
 
     private void RowMenu_Enable_Click(object sender, RoutedEventArgs e)
     {
         if (RowFromMenuSender(sender) is not { } row) return;
-        SetRowsEnabled(row.Kind, [row], true);
+            SetRowsEnabled(row.Kind, new[] { row }, true);
     }
 
     /// <summary>任务书 Phase 3：列表行双击直接进入编辑（与「编辑所选」一致）。</summary>

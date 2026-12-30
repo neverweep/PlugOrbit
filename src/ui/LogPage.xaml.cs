@@ -4,6 +4,7 @@ using PlugOrbit.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using WinRT.Interop;
 
 namespace PlugOrbit;
@@ -44,6 +45,56 @@ public sealed partial class LogPage : Page
     /// <summary>右键快捷过滤：按规则名（空=不过滤；两个页签共用，历史页签按规则名过滤）。</summary>
     private string _filterRule = "";
 
+    // ---------------------------------------------------------------- 底部 Toast（与规则编辑器页同构）
+
+    private enum ToastKind { Info, Success, Warning, Error }
+
+    private Storyboard? _toastAnimation;
+    private Microsoft.UI.Xaml.DispatcherTimer? _toastTimer;
+
+    /// <summary>底部浮层提示：条数/匹配信息与操作反馈（导出、清空失败）统一入口，淡入后自动消失。</summary>
+    private void ShowToast(string msg, ToastKind kind = ToastKind.Info)
+    {
+        if (string.IsNullOrWhiteSpace(msg)) return;
+        // Toast 是动态弹出文本，不会经过 ApplyToPage 的可视化树翻译，必须在此按当前语言翻译
+        // （Translate 幂等：已是英文/数字/用户数据时原样返回）。
+        ToastText.Text = L10n.Translate(msg);
+        ToastDot.Fill = HlBrush.Get(kind switch
+        {
+            ToastKind.Error => "HlErrorBrush",
+            ToastKind.Warning => "HlWarningBrush",
+            ToastKind.Success => "HlSuccessBrush",
+            _ => "HlInfoBrush",
+        }, this);
+        ToastBorder.Visibility = Visibility.Visible;
+
+        _toastAnimation?.Stop();
+        var sb = new Storyboard();
+        var fadeIn = new DoubleAnimation
+        {
+            From = 0, To = 1,
+            Duration = new Duration(TimeSpan.FromMilliseconds(160)),
+            EnableDependentAnimation = true,
+        };
+        Storyboard.SetTarget(fadeIn, ToastBorder);
+        Storyboard.SetTargetProperty(fadeIn, "Opacity");
+        sb.Children.Add(fadeIn);
+        sb.Begin();
+        _toastAnimation = sb;
+
+        if (_toastTimer is null)
+        {
+            _toastTimer = new Microsoft.UI.Xaml.DispatcherTimer();
+            _toastTimer.Tick += (_, _) =>
+            {
+                _toastTimer.Stop();
+                ToastBorder.Visibility = Visibility.Collapsed;
+            };
+        }
+        _toastTimer.Interval = TimeSpan.FromSeconds(kind == ToastKind.Error ? 5 : 3.5);
+        _toastTimer.Start();
+    }
+
     public LogPage()
     {
         InitializeComponent();
@@ -52,7 +103,15 @@ public sealed partial class LogPage : Page
         // XAML 里 SelectedIndex="0" 会在 InitializeComponent 期间同步触发 SelectionChanged，
         // 此时后续控件尚未赋值；Loaded 之后才允许响应筛选事件。
         Loaded += (s, e) => { _ready = true; _service.StateChanged += Refresh; };
-        Unloaded += (s, e) => { _ready = false; _service.StateChanged -= Refresh; };
+        Unloaded += (s, e) =>
+        {
+            _ready = false;
+            _service.StateChanged -= Refresh;
+            // 页面卸载时停掉 Toast 动画与定时器，避免 DispatcherTimer 持有控件子树、
+            // 在页面已从可视化树移除后继续触发回调（内存驻留 + 潜在状态错乱）。
+            _toastAnimation?.Stop();
+            _toastTimer?.Stop();
+        };
     }
 
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
@@ -124,14 +183,18 @@ public sealed partial class LogPage : Page
             _ => null,
         };
         var keyword = TxtSearch.Text.Trim();
+        // 条数/匹配信息走 Toast：仅当用户设置了任一筛选（关键字/等级/快捷过滤）时提示，
+        // 无筛选时的全量总数不弹（避免每次进页/自动刷新都打扰）
+        bool userFiltered = keyword.Length > 0 || maxLevel.HasValue ||
+                            _filterDevice.Length > 0 || _filterRule.Length > 0;
 
         PlugOrbit.Helpers.UiRefresh.Post(
             DispatcherQueue,
-            () => (Logs: _service.GetRecentLogs(0).ToList(), Settings: _service.GetSettings()),
-            data =>
+            () => _service.GetRecentLogs(0).ToList(),
+            allLogs =>
             {
                 // 等级筛选：0=错误 1=警告 2=信息；「全部」不过滤
-                var logs = data.Logs
+                var logs = allLogs
                     .Where(l => maxLevel is null || l.Level <= maxLevel)
                     .Where(l => _filterDevice.Length == 0 || l.Device == _filterDevice)
                     .Where(l => _filterRule.Length == 0 || l.Rule == _filterRule)
@@ -164,14 +227,17 @@ public sealed partial class LogPage : Page
                     (dst, src) => { /* LogRowViewModel 的字段全部只读，内容一致即无需搬运 */ });
 
                 TxtNoLog.Visibility = logs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                TxtCount.Text = logs.Count == 0
-                    ? L10n.T("Log.NoMatch", "暂无匹配的日志记录")
-                    : string.Format(L10n.T("Log.CountFmt", "共 {0} 条记录（保留 {1} 天）"),
-                                    logs.Count, data.Settings.LogRetentionDays);
+                if (userFiltered)
+                {
+                    ShowToast(logs.Count == 0
+                        ? L10n.T("Log.NoMatch", "暂无匹配的日志记录")
+                        : string.Format(L10n.T("Log.MatchFmt", "匹配 {0} 条（共 {1} 条）"),
+                                        logs.Count, allLogs.Count));
+                }
             },
             ex =>
             {
-                TxtCount.Text = L10n.T("Log.ReadFail", "日志暂时无法读取：") + ex.Message;
+                ShowToast(L10n.T("Log.ReadFail", "日志暂时无法读取：") + ex.Message, ToastKind.Error);
             });
     }
 
@@ -186,6 +252,8 @@ public sealed partial class LogPage : Page
             2 => 0,
             _ => null,
         };
+        // 条数/匹配信息走 Toast：仅当用户设置了任一筛选（关键字/成败/规则快捷过滤）时提示
+        bool userFiltered = keyword.Length > 0 || successFilter.HasValue || _filterRule.Length > 0;
         // 拉取上限：daemon 内存环形 500 条，一次拉满即可，过滤在 UI 侧做
         const int fetchCount = 500;
 
@@ -220,13 +288,17 @@ public sealed partial class LogPage : Page
                     (dst, src) => { /* HistoryRowViewModel 的字段全部只读，内容一致即无需搬运 */ });
 
                 TxtNoLog.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                TxtCount.Text = list.Count == 0
-                    ? L10n.T("Log.Hist.NoMatch", "暂无匹配的执行记录")
-                    : string.Format(L10n.T("Log.Hist.CountFmt", "共 {0} 条执行记录"), list.Count);
+                if (userFiltered)
+                {
+                    ShowToast(list.Count == 0
+                        ? L10n.T("Log.Hist.NoMatch", "暂无匹配的执行记录")
+                        : string.Format(L10n.T("Log.Hist.MatchFmt", "匹配 {0} 条执行记录（共 {1} 条）"),
+                                        list.Count, records.Count));
+                }
             },
             ex =>
             {
-                TxtCount.Text = L10n.T("Log.Hist.ReadFail", "执行历史暂时无法读取：") + ex.Message;
+                ShowToast(L10n.T("Log.Hist.ReadFail", "执行历史暂时无法读取：") + ex.Message, ToastKind.Error);
             });
     }
 
@@ -356,7 +428,8 @@ public sealed partial class LogPage : Page
         };
         if (await dialog.ShowDialogAsync() != ContentDialogResult.Primary) return;
         var ok = await Task.Run(() => _service.ClearLogs());
-        if (!ok) TxtCount.Text = L10n.T("Log.ClearFail", "清空日志失败");
+        if (!ok) ShowToast(L10n.T("Log.ClearFail", "清空日志失败"), ToastKind.Error);
+        else ShowToast(L10n.T("Log.ClearDone", "日志已清空"), ToastKind.Success);
     }
 
     private static bool Contains(string? text, string keyword) =>
@@ -373,7 +446,7 @@ public sealed partial class LogPage : Page
     {
         if (_filteredLogs.Count == 0)
         {
-            TxtCount.Text = L10n.T("Log.ExportEmpty", "当前没有可导出的日志记录");
+            ShowToast(L10n.T("Log.ExportEmpty", "当前没有可导出的日志记录"), ToastKind.Warning);
             return;
         }
         try
@@ -409,12 +482,12 @@ public sealed partial class LogPage : Page
                 sb.AppendLine();
             }
             await Windows.Storage.FileIO.WriteTextAsync(file, sb.ToString());
-            TxtCount.Text = string.Format(L10n.T("Log.ExportDone", "已导出 {0} 条日志到 {1}"),
-                                          _filteredLogs.Count, file.Path);
+            ShowToast(string.Format(L10n.T("Log.ExportDone", "已导出 {0} 条日志到 {1}"),
+                                    _filteredLogs.Count, file.Path), ToastKind.Success);
         }
         catch (Exception ex)
         {
-            TxtCount.Text = L10n.T("Log.ExportFail", "导出失败：") + ex.Message;
+            ShowToast(L10n.T("Log.ExportFail", "导出失败：") + ex.Message, ToastKind.Error);
         }
     }
 
@@ -423,7 +496,7 @@ public sealed partial class LogPage : Page
     {
         if (_filteredHistory.Count == 0)
         {
-            TxtCount.Text = L10n.T("Log.Hist.ExportEmpty", "当前没有可导出的执行记录");
+            ShowToast(L10n.T("Log.Hist.ExportEmpty", "当前没有可导出的执行记录"), ToastKind.Warning);
             return;
         }
         try
@@ -476,12 +549,12 @@ public sealed partial class LogPage : Page
                 content = sb.ToString();
             }
             await Windows.Storage.FileIO.WriteTextAsync(file, content);
-            TxtCount.Text = string.Format(L10n.T("Log.ExportDone", "已导出 {0} 条日志到 {1}"),
-                                          _filteredHistory.Count, file.Path);
+            ShowToast(string.Format(L10n.T("Log.ExportDone", "已导出 {0} 条日志到 {1}"),
+                                    _filteredHistory.Count, file.Path), ToastKind.Success);
         }
         catch (Exception ex)
         {
-            TxtCount.Text = L10n.T("Log.Hist.ExportFail", "导出失败：") + ex.Message;
+            ShowToast(L10n.T("Log.Hist.ExportFail", "导出失败：") + ex.Message, ToastKind.Error);
         }
     }
 

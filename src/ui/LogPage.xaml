@@ -19,7 +19,7 @@
     xmlns:helpers="using:PlugOrbit.Helpers"
     mc:Ignorable="d">
 
-    <Grid Padding="{StaticResource HlPageMargin}" MaxWidth="1200" HorizontalAlignment="Stretch">
+    <Grid Padding="{StaticResource HlPageMargin}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -48,7 +48,8 @@
             </SelectorBarItem>
         </SelectorBar>
 
-        <!-- 工具卡：筛选（等级 + 搜索，占满剩余宽度）｜计数｜操作（导出 / 清空） -->
+        <!-- 工具卡：筛选（等级 + 搜索，占满剩余宽度）｜操作（导出 / 清空）
+             计数/匹配信息不再放在工具条：搜索或过滤后由底部 Toast 提示（条数与匹配数） -->
         <Border Grid.Row="2" Style="{StaticResource HlCardCompact}" Margin="0,16,0,0">
             <StackPanel Spacing="10">
                 <Grid ColumnSpacing="12">
@@ -56,8 +57,9 @@
                         <ColumnDefinition Width="140" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
+                        <!-- 清空日志列固定预留 108（按钮最小宽）：执行历史页签隐藏该按钮时
+                             搜索框长度保持与事件日志页签一致，不因按钮消失被拉宽 -->
+                        <ColumnDefinition Width="108" />
                     </Grid.ColumnDefinitions>
                     <!-- 事件日志页签：等级筛选；执行历史页签隐藏（历史记录只有成败两态，用搜索即可） -->
                     <ComboBox x:Name="CmbFilter" Grid.Column="0" SelectionChanged="CmbFilter_SelectionChanged"
@@ -80,13 +82,11 @@
                     <TextBox x:Name="TxtSearch" Grid.Column="1" PlaceholderText="搜索事件、设备或结果"
                              loc:Localize.Tip="Tip.Log.Search|按事件内容、设备名、规则名或结果关键字筛选"
                              TextChanged="Search_Changed" Style="{StaticResource HlTextBox}" />
-                    <TextBlock x:Name="TxtCount" Grid.Column="2" Style="{StaticResource HlCaption}"
-                               VerticalAlignment="Center" TextAlignment="Right" MinWidth="160" />
-                    <Button x:Name="BtnExport" Grid.Column="3" Content="导出日志"
+                    <Button x:Name="BtnExport" Grid.Column="2" Content="导出日志"
                             loc:Localize.Tip="Tip.Log.Export|把当前日志导出为文本文件"
                             Click="BtnExport_Click" Style="{StaticResource HlButton}"
                             VerticalAlignment="Center" />
-                    <Button x:Name="BtnClear" Grid.Column="4" Content="清空日志"
+                    <Button x:Name="BtnClear" Grid.Column="3" Content="清空日志"
                             loc:Localize.Tip="Tip.Log.Clear|清空全部历史日志（需确认）"
                             Click="BtnClear_Click" Style="{StaticResource HlDangerButton}"
                             VerticalAlignment="Center" />
@@ -262,6 +262,22 @@
                            TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420"
                            Margin="16,24,16,24" />
             </Grid>
+        </Border>
+
+        <!-- 底部浮层 Toast：条数/匹配信息与操作反馈（导出、清空失败）统一在此弹出，
+             不占布局空间，数秒后自动消失；结构与规则编辑器页同构 -->
+        <Border x:Name="ToastBorder" Grid.Row="3" Visibility="Collapsed"
+                HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                Margin="0,0,0,28" Padding="16,10" MaxWidth="760"
+                CornerRadius="8" Background="{ThemeResource HlToastBackgroundBrush}"
+                BorderBrush="{ThemeResource HlCardBorderBrush}" BorderThickness="1"
+                IsHitTestVisible="False" Canvas.ZIndex="10">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Ellipse x:Name="ToastDot" Width="8" Height="8" VerticalAlignment="Center"
+                         Fill="{ThemeResource HlInfoBrush}" />
+                <TextBlock x:Name="ToastText" Style="{StaticResource HlBody}" FontSize="13"
+                           TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="700" />
+            </StackPanel>
         </Border>
     </Grid>
 </Page>

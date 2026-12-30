@@ -23,6 +23,10 @@ v1.8.2.2 验收：启用状态列表化管理 + 拔出链文案统一 + 批量�
   A17 新「拔出」表述键双语对称存在
   A18 Tip.Editor.DiscAction/DiscCustomApp zh 值为拔出表述
   A19 XAML Tip.Editor.Stop* 内联死文案同步为「拔出项」
+  A21 SelectorBar 选中指示条加宽（SelectorBarItemPillWidth=12）
+  A22 两条链的批量工具条位于列表上方（勾选后立即可见）
+  A23 日志页/规则编辑页卸载时停止 Toast 定时器与动画
+  A24 反射属性缓存 / 求值零拷贝 / 事件去重上界
 运行：python scripts/verify-editor-row-toggle.py
 通过标准：全部断言通过，退出码 0。
 """
@@ -42,6 +46,12 @@ XCS = read("src/ui/RuleEditorPage.xaml.cs")
 ROW = read("src/ui/ViewModels/EditorRow.cs")
 ZH = read("src/ui/Strings/zh-CN/Resources.resw")
 EN = read("src/ui/Strings/en-US/Resources.resw")
+STYLES = read("src/ui/Themes/ControlStyles.xaml")
+LOGCS = read("src/ui/LogPage.xaml.cs")
+L10N = read("src/ui/L10n.cs")
+DEV_DSP = read("src/ui/Helpers/DeviceDisplay.cs")
+ENGINE = read("src/engine/RuleEngine.cpp")
+DISPATCHER = read("src/engine/EventDispatcher.cpp")
 
 PASS = 0
 FAIL = 0
@@ -176,6 +186,31 @@ check("A20 导入路径压撤销栈", "if (imported > 0) RecordUndoPoint();" in 
 check("A20b DeleteRows 压栈", "if (list.Count == 0) return;\n        RecordUndoPoint();" in XCS)
 check("A20c 导入后先行判定 imported", "if (imported > 0) RecordUndoPoint();" in XCS
       and XCS.find("if (imported > 0) RecordUndoPoint();") < XCS.find("foreach (var app in importResult.apps)"))
+
+# A21 (v1.8.3 第 22 轮)：SelectorBar 选中指示条宽度由 4 调到 12（选中态 48px）
+check("A21 SelectorBar PillWidth=12",
+      '<x:Double x:Key="SelectorBarItemPillWidth">12</x:Double>' in STYLES)
+
+# A22：两条链批量工具条移到列表卡片之前（勾选后不被滚出视口）
+check("A22a ChainSelectionBar 在启动链列表上方",
+      XAML.find('x:Name="ChainSelectionBar"') < XAML.find('<!-- 统一执行链列表'))
+check("A22b StopSelectionBar 在拔出链列表上方",
+      XAML.find('x:Name="StopSelectionBar"') < XAML.find('<!-- 停止链列表'))
+
+# A23：两个页面卸载时停止 Toast 定时器与动画（防持有控件子树）
+check("A23a LogPage 卸载停 Toast",
+      "_toastAnimation?.Stop();" in LOGCS and "_toastTimer?.Stop();" in LOGCS)
+check("A23b RuleEditorPage 卸载停 Toast",
+      "Unloaded += (_, _) =>" in XCS and "_toastTimer?.Stop();" in XCS)
+
+# A24：性能与长期驻留上界
+check("A24a L10n 反射属性缓存", "_propCache" in L10N and "ConcurrentDictionary<Type, CachedProps>" in L10N)
+check("A24b 日志行显示文案预计算", "ActionText = LogPhrases.T(Action);" in DEV_DSP
+      and "public string ActionText { get; }" in DEV_DSP)
+check("A24c 规则求值零拷贝(仅 initial 过滤时构造副本)",
+      "std::unordered_set<std::wstring> out;" in ENGINE
+      and "const std::vector<DeviceInfo>* evalDevices = &devices;" in ENGINE)
+check("A24d 事件去重表上界清理", "kMaxTrackedKeys = 2048" in DISPATCHER)
 
 print("\n==== %d passed, %d failed ====" % (PASS, FAIL))
 sys.exit(0 if FAIL == 0 else 1)

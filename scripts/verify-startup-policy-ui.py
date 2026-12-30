@@ -317,20 +317,40 @@ switch ($act) {
   }
   'editor_nav' {
     # arg = index；规则编辑器左侧 EditorNav 分页（0 设备 / 1 程序控制 / 2 服务控制）
-    $nav = FindById 'EditorNav'
-    if ($null -eq $nav) { Write-Output 'NOEDITORNAV'; exit 0 }
-    $hosts = $nav.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-        (New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'MenuItemsHost')))
-    if ($hosts.Count -eq 0) { Write-Output 'NOHOST'; exit 0 }
-    $items = $hosts.Item(0).FindAll([System.Windows.Automation.TreeScope]::Children,
-        (New-Object System.Windows.Automation.PropertyCondition(
-            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-            [System.Windows.Automation.ControlType]::ListItem)))
+    # v1.8.3：导航由 NavigationView 改为水平 SelectorBar；SelectorBar 不向 UIA
+    # 暴露 EditorNav AutomationId，且其 Invoke/Select 不触发 SelectionChanged。
+    # 按已知导航项名称（base64 避开 PS 5.1 命令行中文编码）在全树做客户端过滤，
+    # 再对可见项中心做真实鼠标点击。
+    $labels = @(
+      '6KeE5YiZ5oC76KeI', '6Kem5Y+R5p2h5Lu2', '5o+S5YWl5omn6KGM6ZO+',
+      '5ouU5Ye65omn6KGM6ZO+', '5omn6KGM562W55Wl') | ForEach-Object {
+        [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) }
     $idx = [int]$arg
-    if ($idx -ge $items.Count) { Write-Output ('NAVCOUNT:' + $items.Count); exit 0 }
+    if ($idx -ge $labels.Count) { Write-Output 'NAVCOUNT'; exit 0 }
+    $want = $labels[$idx]
+    $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition)
+    $target = $null
+    for ($i = 0; $i -lt $all.Count; $i++) {
+      $el = $all.Item($i)
+      if ($el.Current.ControlType.ProgrammaticName -eq 'ControlType.ListItem' -and
+          $el.Current.Name -ceq $want -and -not $el.Current.IsOffscreen) {
+        $target = $el; break
+      }
+    }
+    if ($null -eq $target) { Write-Output 'NOEDITORNAV'; exit 0 }
     try {
-      $items.Item($idx).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+      try {
+        Add-Type -Name MouseClick -Namespace Win32 -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+'@ -ErrorAction Stop
+      } catch { }
+      $r = $target.Current.BoundingRectangle
+      if ($r.Width -le 0 -or $r.Height -le 0) { Write-Output 'NOBOUNDS'; exit 0 }
+      [Win32.MouseClick]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+      [Win32.MouseClick]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+      [Win32.MouseClick]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
       Write-Output 'OK'
     } catch { Write-Output ('ERR:' + $_.Exception.Message) }
   }

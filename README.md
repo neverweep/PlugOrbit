@@ -146,6 +146,17 @@ PlugOrbit 采用「**双进程**」架构：WinUI 3 前端（`PlugOrbit.exe`）�
 
 > 提示：英文界面与中文界面切换后需重启应用；设置页的语言选择、开机自启、主题等都会记住（保存在 `config\rules.json`）。首次运行会在程序目录下生成 `config\` 与 `logs\` 两个文件夹。
 
+### 捐赠
+
+如果 PlugOrbit 帮到了你，欢迎通过以下方式支持开发：
+
+- Ko-fi：https://ko-fi.com/xiao_xia
+- 收款码：
+
+<img src="resources/wechat-reward.png" alt="收款码" width="200" />
+
+所有功能均免费且不设付费墙，捐赠完全自愿。
+
 ---
 
 ## English
@@ -289,3 +300,14 @@ Different situations usually need only one set of rules active. A scene is a **c
 3. Open the **Devices** page to confirm your hardware is listed, then create your first rule as described above.
 
 > Note: switching between English and Chinese requires restarting the app. Language, auto-start and theme choices are remembered (stored in `config\rules.json`). On first run the program creates `config\` and `logs\` next to the executable.
+
+### Donation
+
+If PlugOrbit helps your workflow, you can support development here:
+
+- Ko-fi: https://ko-fi.com/xiao_xia
+- Payment QR code:
+
+<img src="resources/wechat-reward.png" alt="Payment QR code" width="200" />
+
+No features are paywalled; donations are completely optional.

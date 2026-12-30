@@ -241,12 +241,6 @@
   <data name="DevicePage_Title.Text" xml:space="preserve">
     <value>设备</value>
   </data>
-  <data name="EditorTitleEdit" xml:space="preserve">
-    <value>编辑规则：</value>
-  </data>
-  <data name="EditorTitleNew" xml:space="preserve">
-    <value>新建规则</value>
-  </data>
   <data name="HID 键盘" xml:space="preserve">
     <value>HID 键盘</value>
   </data>
@@ -277,11 +271,29 @@
   <data name="Log.ClearTitle" xml:space="preserve">
     <value>确认清空日志</value>
   </data>
+  <data name="Log.ClearDone" xml:space="preserve">
+    <value>日志已清空</value>
+  </data>
+  <data name="日志已清空" xml:space="preserve">
+    <value>日志已清空</value>
+  </data>
+  <data name="匹配 {0} 条（共 {1} 条）" xml:space="preserve">
+    <value>匹配 {0} 条（共 {1} 条）</value>
+  </data>
+  <data name="匹配 {0} 条执行记录（共 {1} 条）" xml:space="preserve">
+    <value>匹配 {0} 条执行记录（共 {1} 条）</value>
+  </data>
+  <data name="按设备状态自动启动或管理程序" xml:space="preserve">
+    <value>按设备状态自动启动或管理程序</value>
+  </data>
+  <data name="设备状态、自动化规则与运行记录" xml:space="preserve">
+    <value>设备状态、自动化规则与运行记录</value>
+  </data>
   <data name="Log.CopyLine" xml:space="preserve">
     <value>复制此条日志</value>
   </data>
-  <data name="Log.CountFmt" xml:space="preserve">
-    <value>共 {0} 条记录（保留 {1} 天）</value>
+  <data name="Log.MatchFmt" xml:space="preserve">
+    <value>匹配 {0} 条（共 {1} 条）</value>
   </data>
   <data name="Log.DevicePrefix" xml:space="preserve">
     <value>设备：</value>
@@ -319,8 +331,8 @@
   <data name="Log.FilterRule" xml:space="preserve">
     <value>规则：{0}</value>
   </data>
-  <data name="Log.Hist.CountFmt" xml:space="preserve">
-    <value>共 {0} 条执行记录</value>
+  <data name="Log.Hist.MatchFmt" xml:space="preserve">
+    <value>匹配 {0} 条执行记录（共 {1} 条）</value>
   </data>
   <data name="Log.Hist.CopyLine" xml:space="preserve">
     <value>复制此条记录</value>
@@ -517,17 +529,11 @@
   <data name="Tip.Device.SortState" xml:space="preserve">
     <value>点击按连接状态排序（再次点击切换升序/降序）</value>
   </data>
-  <data name="Tip.Editor.AddApp" xml:space="preserve">
-    <value>一条规则可绑定多个程序，按列表顺序依次启动。勾选多项可批量禁用/启用/删除；按住行尾把手拖动调整启动顺序；行尾「⋯」提供单条操作；点「编辑所选」进入编辑页。</value>
-  </data>
   <data name="Tip.Editor.AddCondition" xml:space="preserve">
     <value>新增一条设备条件；先勾选条件组，或用组行「⋯ → 在组内新建条件」加入组内</value>
   </data>
   <data name="Tip.Editor.AddGroup" xml:space="preserve">
     <value>新增嵌套条件组（逻辑容器，与设备页的「设备组」不同）。已有条件三种入组方式：行尾「⋯ → 移入条件组」、勾选多项后点「移入条件组」、按住行尾把手拖到组行下方；「取反」= 组内至少一个子条件不满足，建议只放一个子条件。</value>
-  </data>
-  <data name="Tip.Editor.AddService" xml:space="preserve">
-    <value>一条规则可绑定多个服务，按列表顺序依次执行。勾选多项可批量禁用/启用/删除；按住行尾把手拖动调整执行顺序；行尾「⋯」提供单条操作；设备拔出时选择「保持运行」可让服务继续在后台工作。</value>
   </data>
   <data name="Tip.Editor.AppAdmin" xml:space="preserve">
     <value>以提升后的管理员权限启动该程序（可能触发 UAC）</value>
@@ -604,20 +610,11 @@
   <data name="Tip.Editor.EditSelected" xml:space="preserve">
     <value>编辑当前选中的条件或条件组</value>
   </data>
-  <data name="Tip.Editor.EditSelectedApp" xml:space="preserve">
-    <value>编辑当前选中的程序项</value>
-  </data>
-  <data name="Tip.Editor.EditSelectedService" xml:space="preserve">
-    <value>编辑当前选中的服务项</value>
-  </data>
   <data name="Tip.Editor.Enabled" xml:space="preserve">
     <value>取消勾选后本规则保存但仍不参与触发</value>
   </data>
   <data name="Tip.Editor.ExecCooldown" xml:space="preserve">
     <value>两次触发之间的最小间隔（毫秒），防止设备抖动反复启停</value>
-  </data>
-  <data name="Tip.Editor.ExecDays" xml:space="preserve">
-    <value>时间窗适用的星期</value>
   </data>
   <data name="Tip.Editor.ExecDelay" xml:space="preserve">
     <value>条件满足后等待多少毫秒再执行；延迟期内条件失效则取消</value>
@@ -681,9 +678,6 @@
   </data>
   <data name="Tip.Editor.PropertyMode" xml:space="preserve">
     <value>属性值匹配方式：包含 / 精确 / 通配符 / 正则</value>
-  </data>
-  <data name="Tip.Editor.RefreshServices" xml:space="preserve">
-    <value>重新枚举本机 Windows 服务（新建/编辑服务时用于候选列表）</value>
   </data>
   <data name="Tip.Editor.RestoreStartup" xml:space="preserve">
     <value>把被本规则接管/禁用的自启动项恢复为系统默认</value>
@@ -807,9 +801,6 @@
   </data>
   <data name="Tip.Settings.EnableLogging" xml:space="preserve">
     <value>把设备事件与规则执行记录写入日志文件</value>
-  </data>
-  <data name="Tip.Settings.FilterCastDevices" xml:space="preserve">
-    <value>DLNA媒体中心、电视投屏端点这类设备随网络状态成批进出事件流，且不是可插拔的实体硬件，默认从设备列表与事件中隐藏</value>
   </data>
   <data name="Tip.Settings.Export" xml:space="preserve">
     <value>导出完整配置（规则、设置、设备元数据）为 JSON 文件，可直接用「导入配置」还原</value>
@@ -3562,18 +3553,6 @@
   <data name="Tip.Editor.SourceProcessEvent" xml:space="preserve">
     <value>运行中=有匹配进程存在时满足；未运行=不存在匹配进程时满足</value>
   </data>
-  <data name="Tip.Editor.AddActionStep" xml:space="preserve">
-    <value>新增一个动作链步骤。动作链在条件满足并执行本规则的程序/服务动作之后按顺序执行；等待步骤可被规则取消中断；「触发其它规则」最多嵌套 8 层并自动拦截循环引用。</value>
-  </data>
-  <data name="Tip.Editor.EditActionStep" xml:space="preserve">
-    <value>编辑当前选中的步骤</value>
-  </data>
-  <data name="Tip.Editor.ActionMoveUp" xml:space="preserve">
-    <value>把所选步骤上移一位（更早执行）</value>
-  </data>
-  <data name="Tip.Editor.ActionMoveDown" xml:space="preserve">
-    <value>把所选步骤下移一位（更晚执行）</value>
-  </data>
   <data name="Tip.Editor.ActionKind" xml:space="preserve">
     <value>动作步骤类型：等待 / 启动程序 / 服务控制（支持等待达到状态）/ 触发规则 / 执行命令 / 修改服务启动类型 / 文件操作</value>
   </data>
@@ -3964,15 +3943,6 @@
   </data>
   <data name="锁屏" xml:space="preserve">
     <value>锁屏</value>
-  </data>
-  <data name="Overview.RuleActivity.LastFailed" xml:space="preserve">
-    <value>上次执行失败</value>
-  </data>
-  <data name="Overview.RuleActivity.FailedWith" xml:space="preserve">
-    <value>上次失败：</value>
-  </data>
-  <data name="Overview.RuleActivity.Executing" xml:space="preserve">
-    <value>正在执行动作…</value>
   </data>
   <data name="规则实时状态" xml:space="preserve">
     <value>规则实时状态</value>

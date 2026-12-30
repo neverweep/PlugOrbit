@@ -41,6 +41,7 @@ public sealed partial class HlEditorToolbar : UserControl
     /// <summary>未保存标记：显示在标题旁（任务书：有未保存修改时显示状态提示）。</summary>
     public void SetDirty(bool dirty)
     {
+        _dirty = dirty;
         DirtyBadge.Visibility = dirty ? Visibility.Visible : Visibility.Collapsed;
         TxtToolbarStatus.Text = L10n.Translate(dirty
             ? "草稿已修改，保存后立即生效"

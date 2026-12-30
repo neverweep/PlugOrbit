@@ -28,7 +28,12 @@ public class DemoLauncherService : ILauncherService
     public bool MonitoringPaused { get; private set; }
 
     public event Action? StateChanged;
-    public event Action<DeviceInfo>? DeviceChanged;
+    // 演示数据源通过 StateChanged 全量刷新，不模拟 daemon 的单设备增量推送。
+    public event Action<DeviceInfo>? DeviceChanged
+    {
+        add { }
+        remove { }
+    }
     public event Action? DevicesReset;
     public event Action? ScenesChanged;
 

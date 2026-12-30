@@ -283,6 +283,15 @@ public class LogRowViewModel
         // 差分键在这里算一次（原先每次刷新对每一行重新拼接四个字段的字符串）。
         DiffKey = $"{l.Time.Ticks}|{l.Action}|{l.Result}|{l.Device}";
         LevelText = LevelName(l.Level);
+        // v1.8.3 性能优化：显示层翻译结果在构造时算一次，避免列表绑定时每行反复
+        // 遍历 LogPhrases 片段表（500 行 × 多个属性 × 每次刷新）。语言切换需重启生效。
+        ActionText = LogPhrases.T(Action);
+        ResultText = LogPhrases.TFrag(Result);
+        ResultDisplay = ResultText;
+        EventTitle = !string.IsNullOrEmpty(Action)
+            ? ActionText : LevelText + L10n.T("Log.MessageSuffix", "消息");
+        DeviceText = string.IsNullOrEmpty(Device) ? "" : L10n.T("Log.DevicePrefix", "设备：") + Device + "  ";
+        RuleText = string.IsNullOrEmpty(Rule) ? "" : L10n.T("Log.RulePrefix", "规则: ") + Rule;
         // 结果文字着色：失败/错误用错误色，成功/完成用成功色，其余保持次要文字色。
         // daemon 日志自 v2 起为英文规范文案，同时保留中文关键字以兼容历史日志。
         // 用固定色而非 Converter：Converter 需要额外注册资源，缺失会在解析期崩溃。
@@ -297,12 +306,6 @@ public class LogRowViewModel
             : isSuccess
                 ? DeviceDisplay.StateDot(DeviceState.Connected)
                 : DeviceDisplay.StateDot(DeviceState.Unknown);
-    }
-
-    private static bool ContainsAny(string text, params string[] keys)
-    {
-        foreach (var k in keys) if (text.Contains(k, StringComparison.OrdinalIgnoreCase)) return true;
-        return false;
     }
 
     // ---- 通用字段（Action/Result 保留 daemon 英文原文：搜索/过滤/差分键
@@ -330,15 +333,13 @@ public class LogRowViewModel
     /// <summary>结果文字颜色（成功绿 / 失败红 / 其它中性灰）。</summary>
     public Brush ResultBrush { get; }
 
-    // ---- 日志页专用展示字段（显示层翻译：原文不动，译文只在这里）----
-    public string ActionText => LogPhrases.T(Action);
-
-    public string ResultText => LogPhrases.TFrag(Result);
-
-    public string DeviceText => string.IsNullOrEmpty(Device) ? "" : L10n.T("Log.DevicePrefix", "设备：") + Device + "  ";
+    // ---- 日志页专用展示字段（显示层翻译：原文不动，译文在构造时预计算）----
+    public string ActionText { get; }
+    public string ResultText { get; }
+    public string DeviceText { get; }
 
     /// <summary>总览页结果列显示文案（片段翻译；ToolTip 同源）。</summary>
-    public string ResultDisplay => LogPhrases.TFrag(Result);
+    public string ResultDisplay { get; }
 
     /// <summary>总览页事件行：设备名作为动作下方的二级信息显示（无设备名时隐藏该行）。</summary>
     public Visibility DeviceVisible =>
@@ -349,10 +350,9 @@ public class LogRowViewModel
     /// 若直接绑 Action 会得到空字符串——整行只剩时间和结果，左边一片空白。
     /// 此时回退到等级文案，保证每行都有可读的标识。
     /// </summary>
-    public string EventTitle =>
-        !string.IsNullOrEmpty(Action) ? LogPhrases.T(Action) : LevelText + L10n.T("Log.MessageSuffix", "消息");
+    public string EventTitle { get; }
 
-    public string RuleText => string.IsNullOrEmpty(Rule) ? "" : L10n.T("Log.RulePrefix", "规则: ") + Rule;
+    public string RuleText { get; }
 
     public Visibility DetailVisible =>
         (string.IsNullOrEmpty(Device) && string.IsNullOrEmpty(Rule))
@@ -454,6 +454,12 @@ public class HistoryRowViewModel
         ResultText = e.Success
             ? L10n.T("Log.Hist.Success", "成功")
             : L10n.T("Log.Hist.Fail", "失败");
+        // 副行同样预计算：列表刷新时避免逐行重复做片段翻译与 List<string> 分配。
+        var parts = new List<string>(3);
+        if (!string.IsNullOrEmpty(EventKind)) parts.Add(LogPhrases.T(EventKind));
+        if (!string.IsNullOrEmpty(Action) && Action != EventKind) parts.Add(LogPhrases.T(Action));
+        if (!string.IsNullOrEmpty(e.Detail)) parts.Add(LogPhrases.TFrag(e.Detail));
+        SubText = string.Join(" · ", parts);
         // 与 LogRowViewModel 相同的固定色策略（不用 Converter，缺资源会在解析期崩溃）
         ResultBrush = EnumText.BrushFor(e.Success ? "#66BB6A" : "#EF5350");
     }
@@ -481,15 +487,5 @@ public class HistoryRowViewModel
         : L10n.T("Log.Hist.UnknownRule", "未知规则");
 
     /// <summary>副行：形态 · 动作 · 详情（各段为空时跳过；显示层逐段翻译，原文不动）。</summary>
-    public string SubText
-    {
-        get
-        {
-            var parts = new List<string>();
-            if (!string.IsNullOrEmpty(EventKind)) parts.Add(LogPhrases.T(EventKind));
-            if (!string.IsNullOrEmpty(Action) && Action != EventKind) parts.Add(LogPhrases.T(Action));
-            if (!string.IsNullOrEmpty(Entry.Detail)) parts.Add(LogPhrases.TFrag(Entry.Detail));
-            return string.Join(" · ", parts);
-        }
-    }
+    public string SubText { get; }
 }

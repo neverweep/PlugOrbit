@@ -125,13 +125,18 @@ $pidCond = New-Object System.Windows.Automation.PropertyCondition(
 $win = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidCond)
 if ($null -eq $win) { Write-Output 'NOWINDOW'; exit 0 }
 $want = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:HL_UIA_ARG))
-$c = New-Object System.Windows.Automation.PropertyCondition(
-    [System.Windows.Automation.AutomationElement]::NameProperty, $want)
-$els = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $c)
+# WinUI 3 下 NamePropertyCondition 对 Button 漏检（控件存在但返回 0），
+# 统一用 TrueCondition 全量遍历 + 客户端精确过滤，避免「不存在」断言假阴性。
+$els = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.Condition]::TrueCondition)
+$any = $false
 for ($i = 0; $i -lt $els.Count; $i++) {
-    if (-not $els.Item($i).Current.IsOffscreen) { Write-Output 'OK'; exit 0 }
+    if ($els.Item($i).Current.Name -ceq $want) {
+        $any = $true
+        if (-not $els.Item($i).Current.IsOffscreen) { Write-Output 'OK'; exit 0 }
+    }
 }
-if ($els.Count -gt 0) { Write-Output 'OFFSCREEN' } else { Write-Output 'NOTFOUND' }
+if ($any) { Write-Output 'OFFSCREEN' } else { Write-Output 'NOTFOUND' }
 """
         def namefind(name):
             e = dict(os.environ)
@@ -173,13 +178,15 @@ for ($i = 0; $i -lt $cbs.Count; $i++) {
 if ($count -eq 0) { Write-Output 'CB0'; exit 0 }
 for ($i = 0; $i -lt $cbs.Count; $i++) {
     $c = $cbs.Item($i)
-    if ($c.Current.Name -eq '选择本行' -and -not $c.Current.IsOffscreen) {
-        try {
-            $tp = $c.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
-            if ($env:HL_UIA_ARG -eq 'on' -and $tp.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) { $tp.Toggle() }
-            elseif ($env:HL_UIA_ARG -eq 'off' -and $tp.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) { $tp.Toggle() }
-        } catch { Write-Output ('ERR:' + $_.Exception.Message); exit 0 }
-    }
+    if ($c.Current.Name -ne '选择本行') { continue }
+    # 取消勾选不限 IsOffscreen：工具条出现后可能把下方行挤出视口，
+    # 若跳过它们会留下未取消的行，导致工具条不消失（假失败）。
+    if ($env:HL_UIA_ARG -eq 'on' -and $c.Current.IsOffscreen) { continue }
+    try {
+        $tp = $c.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        if ($env:HL_UIA_ARG -eq 'on' -and $tp.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) { $tp.Toggle() }
+        elseif ($env:HL_UIA_ARG -eq 'off' -and $tp.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) { $tp.Toggle() }
+    } catch { Write-Output ('ERR:' + $_.Exception.Message); exit 0 }
 }
 Write-Output ('OK:' + $count)
 """
@@ -198,15 +205,19 @@ Write-Output ('OK:' + $count)
         time.sleep(1.0)
 
         # 3. 批量工具条出现（namefind 只查找不点击，无副作用）
-        check("R4a 批量工具条出现(全选)", namefind("全选") == "OK")
+        r4a = namefind("全选")
+        print("  R4a probe:", r4a, flush=True)
+        check("R4a 批量工具条出现(全选)", r4a == "OK")
         check("R4b 批量禁用按钮可见", namefind("批量禁用") == "OK")
         check("R4c 批量启用按钮可见", namefind("批量启用") == "OK")
         check("R4d 批量删除按钮可见", namefind("批量删除") == "OK")
 
         # 4. 取消勾选 → 工具条消失
-        toggle_row("off")
+        r_off = toggle_row("off")
         time.sleep(1.0)
-        check("R5 取消勾选后工具条消失", namefind("批量禁用") != "OK")
+        r5 = namefind("批量禁用")
+        print("  toggle off:", r_off, "R5 probe:", r5, flush=True)
+        check("R5 取消勾选后工具条消失", r5 != "OK")
 
         passed = sum(1 for _, ok in RESULTS if ok)
         print("==== %d/%d passed ====" % (passed, len(RESULTS)))

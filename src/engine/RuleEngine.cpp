@@ -18,6 +18,7 @@
 #include "ProcessCoordinator.h"
 #include "CommandRunner.h"
 #include "AudioControl.h"
+#include <unordered_set>
 #include "ResourceSnapshot.h"   // RunCommand 执行内核：System32 cmd + 等待/退出码/超时/取消
 #include "ServiceManager.h"
 #include "FileAction.h"
@@ -175,6 +176,7 @@ void RuleEngine::onDeviceEvent(const DeviceEvent& e) {
 void RuleEngine::updateSourceContext(const SourceContext& src) {
     bool changed = false;
     bool minuteChanged = false;
+    bool hasSourceRules = false;
     {
         std::lock_guard<std::mutex> lk(mu_);
         // 比较函数：进程/窗口集合逐项对比（顺序不敏感，按名字/路径/标题/类名排序）
@@ -217,6 +219,8 @@ void RuleEngine::updateSourceContext(const SourceContext& src) {
         minuteChanged = oldMinute != newMinute;
         source_ = src;   // shared_ptr 快照：只拷几个智能指针 + 标量，零深拷贝
         changed = processChanged || windowChanged || serviceChanged || minuteChanged;
+        // 与 initialize() 的写入使用同一把锁，避免配置热重载与轮询并发时发生数据竞争。
+        hasSourceRules = hasSourceRules_;
         // v1.8.2.1：记录非时间性差异，供 daemon 侧自适应轮询降频复位判断
         lastSourceDiffNonTime_ = processChanged || windowChanged || serviceChanged;
     }
@@ -227,7 +231,7 @@ void RuleEngine::updateSourceContext(const SourceContext& src) {
     // 否则进程/窗口变化的差异不可能改变任何规则的判定结果，直接跳过。
     // 第 6 轮 A：hasSourceRules_ 在 initialize() 时算好并缓存，
     // 不再每秒遍历全部规则的条件树（该遍历含 std::function 递归，每秒一次不划算）。
-    if (!hasSourceRules_ && !minuteChanged) return;
+    if (!hasSourceRules && !minuteChanged) return;
     evaluateAll(false);
 }
 
@@ -266,13 +270,14 @@ void RuleEngine::evaluateFiltered(bool initial, const std::wstring* onlyReplayDe
         // 启动初轮：按每条规则条件上的启动策略，逐规则剔除「仅建立快照 / 当作刚插入」
         // 的已连接设备（视为尚未到达）。同一台设备在不同规则可设不同策略，因此
         // 抑制是规则级的，而不是全局设备集合。
+        // v1.8.3 性能优化：抑制集合改 unordered_set，过滤从 O(D^2) 降为 O(D)。
         auto suppressedForRule = [&](const RuleConfig& rule) {
-            std::vector<std::wstring> out;
+            std::unordered_set<std::wstring> out;
             for (const auto& d : devices) {
                 if (d.state != DeviceState::Connected) continue;
                 const auto p = ResolveStartupPolicyForRule(rule, d.identity.id, metas);
                 if (p == StartupDevicePolicy::Snapshot || p == StartupDevicePolicy::Normal) {
-                    out.push_back(d.identity.id);
+                    out.insert(d.identity.id);
                 }
             }
             return out;
@@ -286,22 +291,27 @@ void RuleEngine::evaluateFiltered(bool initial, const std::wstring* onlyReplayDe
                    StartupDevicePolicy::Normal;
         };
 
+        // v1.8.3 性能优化：原实现每条规则都无条件深拷贝整份 devices（含每台设备的
+        // 多个 wstring），且整段在 mu_ 锁内执行。现在仅 initial 且确实需要抑制时
+        // 才构造过滤副本；常规求值直接共享 devices 常量引用，零拷贝。
         for (auto& kv : rules_) {
             RulePtr& e = kv.second;
             if (!e->config.enabled) continue;
             if (!isReplayForRule(e->config)) continue;
-            auto ruleDevices = devices;
+            std::vector<DeviceInfo> filtered;
+            const std::vector<DeviceInfo>* evalDevices = &devices;
             if (initial) {
                 const auto suppressed = suppressedForRule(e->config);
                 if (!suppressed.empty()) {
-                    ruleDevices.erase(std::remove_if(ruleDevices.begin(), ruleDevices.end(),
-                        [&](const DeviceInfo& d) {
-                            return std::find(suppressed.begin(), suppressed.end(),
-                                             d.identity.id) != suppressed.end();
-                        }), ruleDevices.end());
+                    filtered.reserve(devices.size());
+                    for (const auto& d : devices) {
+                        if (suppressed.find(d.identity.id) == suppressed.end())
+                            filtered.push_back(d);
+                    }
+                    evalDevices = &filtered;
                 }
             }
-            bool met = evaluateConditions(e->config, ruleDevices, metas, src);
+            bool met = evaluateConditions(e->config, *evalDevices, metas, src);
             if (met && !e->needsMet) toMatch.push_back(e);
             else if (!met && e->needsMet) toUnmatch.push_back(e);
             else if (initial && met) toMatch.push_back(e);

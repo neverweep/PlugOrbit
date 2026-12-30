@@ -114,6 +114,25 @@ void EventDispatcher::dispatch(const DeviceEvent& e) {
                 std::chrono::duration_cast<std::chrono::milliseconds>(now - it->second.time).count() < suppressMs) {
                 return; // 抑制同状态重复
             }
+            // 长期驻留内存上界：设备实例 id 常含随机后缀，反复插拔会不断产生新键。
+            // 仅当键数触顶时清理 60 秒前的旧记录（远大于任何重复抑制窗口，不影响
+            // 去重语义）；极端情况下仍超限则淘汰最旧的一半，避免 map 无界增长。
+            constexpr size_t kMaxTrackedKeys = 2048;
+            if (lastProcessed_.size() >= kMaxTrackedKeys) {
+                const auto cutoff = now - std::chrono::seconds(60);
+                for (auto it = lastProcessed_.begin(); it != lastProcessed_.end(); ) {
+                    if (it->second.time < cutoff) it = lastProcessed_.erase(it);
+                    else ++it;
+                }
+                if (lastProcessed_.size() >= kMaxTrackedKeys) {
+                    std::vector<std::pair<TimePoint, std::wstring>> aged;
+                    aged.reserve(lastProcessed_.size());
+                    for (const auto& kv : lastProcessed_) aged.emplace_back(kv.second.time, kv.first);
+                    std::sort(aged.begin(), aged.end());
+                    const size_t drop = aged.size() / 2;
+                    for (size_t i = 0; i < drop; ++i) lastProcessed_.erase(aged[i].second);
+                }
+            }
             lastProcessed_[key] = { now, realConnected };
         }
 

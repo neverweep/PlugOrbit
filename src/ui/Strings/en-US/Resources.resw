@@ -245,12 +245,6 @@ Unsaved setting changes will be lost.</value>
   <data name="DevicePage_Title.Text" xml:space="preserve">
     <value>Devices</value>
   </data>
-  <data name="EditorTitleEdit" xml:space="preserve">
-    <value>Edit Rule: </value>
-  </data>
-  <data name="EditorTitleNew" xml:space="preserve">
-    <value>New Rule</value>
-  </data>
   <data name="HID 键盘" xml:space="preserve">
     <value>HID keyboard</value>
   </data>
@@ -281,11 +275,29 @@ Unsaved setting changes will be lost.</value>
   <data name="Log.ClearTitle" xml:space="preserve">
     <value>Confirm clear logs</value>
   </data>
+  <data name="Log.ClearDone" xml:space="preserve">
+    <value>Logs cleared</value>
+  </data>
+  <data name="日志已清空" xml:space="preserve">
+    <value>Logs cleared</value>
+  </data>
+  <data name="匹配 {0} 条（共 {1} 条）" xml:space="preserve">
+    <value>Matched {0} of {1} entries</value>
+  </data>
+  <data name="匹配 {0} 条执行记录（共 {1} 条）" xml:space="preserve">
+    <value>Matched {0} of {1} execution records</value>
+  </data>
+  <data name="按设备状态自动启动或管理程序" xml:space="preserve">
+    <value>Automatically start or manage programs based on device state</value>
+  </data>
+  <data name="设备状态、自动化规则与运行记录" xml:space="preserve">
+    <value>Device states, automation rules and run history</value>
+  </data>
   <data name="Log.CopyLine" xml:space="preserve">
     <value>Copy this log entry</value>
   </data>
-  <data name="Log.CountFmt" xml:space="preserve">
-    <value>{0} entries (retained {1} days)</value>
+  <data name="Log.MatchFmt" xml:space="preserve">
+    <value>Matched {0} of {1} entries</value>
   </data>
   <data name="Log.DevicePrefix" xml:space="preserve">
     <value>Device: </value>
@@ -323,8 +335,8 @@ Unsaved setting changes will be lost.</value>
   <data name="Log.FilterRule" xml:space="preserve">
     <value>Rule: {0}</value>
   </data>
-  <data name="Log.Hist.CountFmt" xml:space="preserve">
-    <value>{0} execution records</value>
+  <data name="Log.Hist.MatchFmt" xml:space="preserve">
+    <value>Matched {0} of {1} execution records</value>
   </data>
   <data name="Log.Hist.CopyLine" xml:space="preserve">
     <value>Copy this record</value>
@@ -521,17 +533,11 @@ Unsaved setting changes will be lost.</value>
   <data name="Tip.Device.SortState" xml:space="preserve">
     <value>Sort by connection state (click again to toggle ascending / descending)</value>
   </data>
-  <data name="Tip.Editor.AddApp" xml:space="preserve">
-    <value>A rule can bind multiple programs launched in list order. Multi-select for batch enable/disable/delete, drag the row handle to reorder, use the row's '...' for single actions, or click Edit selected to open the editor.</value>
-  </data>
   <data name="Tip.Editor.AddCondition" xml:space="preserve">
     <value>Add a device condition; select a condition group first, or use the group row menu "Add condition in group"</value>
   </data>
   <data name="Tip.Editor.AddGroup" xml:space="preserve">
     <value>Add a nested condition group (a logic container, distinct from a Device group). Three ways to move existing conditions in: the row's '... -&gt; Move into group', multi-select + 'Move into group', or drag the row handle below the group row. 'Negate' = at least one child condition is false; keep one child per group.</value>
-  </data>
-  <data name="Tip.Editor.AddService" xml:space="preserve">
-    <value>A rule can bind multiple services executed in list order. Multi-select for batch enable/disable/delete, drag the row handle to reorder, use the row's '...' for single actions; choose Keep running on disconnect to leave the service running.</value>
   </data>
   <data name="Tip.Editor.AppAdmin" xml:space="preserve">
     <value>Launch the app elevated (may trigger UAC)</value>
@@ -608,20 +614,11 @@ Unsaved setting changes will be lost.</value>
   <data name="Tip.Editor.EditSelected" xml:space="preserve">
     <value>Edit the selected condition or condition group</value>
   </data>
-  <data name="Tip.Editor.EditSelectedApp" xml:space="preserve">
-    <value>Edit the selected app entry</value>
-  </data>
-  <data name="Tip.Editor.EditSelectedService" xml:space="preserve">
-    <value>Edit the selected service entry</value>
-  </data>
   <data name="Tip.Editor.Enabled" xml:space="preserve">
     <value>When unchecked, the rule is kept but never triggers</value>
   </data>
   <data name="Tip.Editor.ExecCooldown" xml:space="preserve">
     <value>Minimum interval between two triggers (ms), preventing repeated start/stop on device jitter</value>
-  </data>
-  <data name="Tip.Editor.ExecDays" xml:space="preserve">
-    <value>Days of the week when the time window applies</value>
   </data>
   <data name="Tip.Editor.ExecDelay" xml:space="preserve">
     <value>Wait this many milliseconds after conditions are met before running; cancelled if conditions drop during the delay</value>
@@ -685,9 +682,6 @@ Unsaved setting changes will be lost.</value>
   </data>
   <data name="Tip.Editor.PropertyMode" xml:space="preserve">
     <value>How the attribute value is matched: contains / exact / wildcard / regex</value>
-  </data>
-  <data name="Tip.Editor.RefreshServices" xml:space="preserve">
-    <value>Re-enumerate local Windows services for the suggestion list</value>
   </data>
   <data name="Tip.Editor.RestoreStartup" xml:space="preserve">
     <value>Restore startup entries taken over or disabled by this rule back to the Windows default</value>
@@ -811,9 +805,6 @@ Unsaved setting changes will be lost.</value>
   </data>
   <data name="Tip.Settings.EnableLogging" xml:space="preserve">
     <value>Write device events and rule executions to the log file</value>
-  </data>
-  <data name="Tip.Settings.FilterCastDevices" xml:space="preserve">
-    <value>DLNA media centers, TV cast endpoints and similar network-discovery devices churn in and out of the event stream as the network flaps; they are not pluggable hardware, so they are hidden from the device list and events by default</value>
   </data>
   <data name="Tip.Settings.Export" xml:space="preserve">
     <value>Export the full configuration (rules, settings, device metadata) as a JSON file for later import</value>
@@ -3570,18 +3561,6 @@ Unsaved setting changes will be lost.</value>
   <data name="Tip.Editor.SourceProcessEvent" xml:space="preserve">
     <value>Running = met when a matching process exists; Not running = met when none exists</value>
   </data>
-  <data name="Tip.Editor.AddActionStep" xml:space="preserve">
-    <value>Add an action-chain step. The chain runs in order after the rule's application/service actions; wait steps can be cancelled when conditions stop holding; 'Trigger rule' is limited to 8 nesting levels with cycle detection.</value>
-  </data>
-  <data name="Tip.Editor.EditActionStep" xml:space="preserve">
-    <value>Edit the selected step</value>
-  </data>
-  <data name="Tip.Editor.ActionMoveUp" xml:space="preserve">
-    <value>Move the selected step up one position (runs earlier)</value>
-  </data>
-  <data name="Tip.Editor.ActionMoveDown" xml:space="preserve">
-    <value>Move the selected step down one position (runs later)</value>
-  </data>
   <data name="Tip.Editor.ActionKind" xml:space="preserve">
     <value>Action step kind: wait / run app / service control (with optional wait-for-state) / trigger rule / run command / change service start type</value>
   </data>
@@ -3972,15 +3951,6 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   </data>
   <data name="锁屏" xml:space="preserve">
     <value>Locked</value>
-  </data>
-  <data name="Overview.RuleActivity.LastFailed" xml:space="preserve">
-    <value>Last run failed</value>
-  </data>
-  <data name="Overview.RuleActivity.FailedWith" xml:space="preserve">
-    <value>Last failed: </value>
-  </data>
-  <data name="Overview.RuleActivity.Executing" xml:space="preserve">
-    <value>Running actions...</value>
   </data>
   <data name="规则实时状态" xml:space="preserve">
     <value>Live rule status</value>

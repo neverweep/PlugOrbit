@@ -48,7 +48,7 @@ def check(label, cond, detail=""):
 # ---------- 1. initialize ----------
 r = rpc(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "e2e", "version": "0"}})
 si = r["result"]["serverInfo"]
-check("initialize: serverInfo name/version", si["name"] == "PlugOrbit" and si["version"] == "1.8.3", si)
+check("initialize: serverInfo name/version", si["name"] == "PlugOrbit" and si["version"] == "1.9.0", si)
 check("initialize: protocolVersion", r["result"]["protocolVersion"] == "2025-06-18", r["result"].get("protocolVersion"))
 
 # ---------- 2. tools/list ----------

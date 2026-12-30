@@ -69,7 +69,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-            var hInst = GetModuleHandle(null);
+            var hInst = GetModuleHandle(string.Empty);
             int small = GetSystemMetrics(SM_CXSMICON);
             int big = GetSystemMetrics(SM_CXICON);
 

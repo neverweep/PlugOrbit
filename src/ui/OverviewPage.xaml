@@ -26,7 +26,7 @@
                   HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Visible" VerticalScrollMode="Enabled"
                   IsVerticalRailEnabled="True">
-        <StackPanel Spacing="24" MaxWidth="1200" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="24" HorizontalAlignment="Stretch">
 
             <!-- 标题区：标题 + 副标题居左；暂停/恢复监控按钮固定在页面右上角 -->
             <Grid ColumnSpacing="16">
@@ -36,7 +36,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Spacing="6" VerticalAlignment="Center">
                     <TextBlock Text="概览" Style="{StaticResource HlPageTitle}" />
-                    <TextBlock Text="硬件事件驱动的应用自动化总览" Style="{StaticResource HlPageSubtitle}" />
+                    <TextBlock Text="设备状态、自动化规则与运行记录" Style="{StaticResource HlPageSubtitle}" />
                 </StackPanel>
                 <Button Grid.Column="1" x:Name="BtnToggleMonitor" Content="暂停监控"
                         loc:Localize.Tip="Tip.Overview.ToggleMonitor|暂停或恢复后台设备监控（不影响已生效的配置）"

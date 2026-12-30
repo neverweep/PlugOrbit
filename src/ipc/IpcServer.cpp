@@ -417,7 +417,12 @@ void IpcServer::broadcast(const Message& event) {
             // clients_ 中，之后每一次广播都要再白等 2 秒写超时，拖垮整个事件推送。
             // 主动取消该管道的在途 I/O 唤醒会话线程走正常清理；不能在此直接
             // closeClient：会话线程可能仍持有 readEvent 并在 WaitForSingleObject 中。
-            if (c->pipe) ::CancelIoEx(c->pipe, nullptr);
+            // closeClient may win the race after writeClient releases c.mu; protect
+            // the HANDLE read so a recycled handle is never passed to CancelIoEx.
+            {
+                std::lock_guard<std::mutex> lk(c->mu);
+                if (!c->closed && c->pipe) ::CancelIoEx(c->pipe, nullptr);
+            }
         }
     }
 }

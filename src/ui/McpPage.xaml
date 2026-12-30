@@ -10,7 +10,7 @@
     xmlns:loc="using:PlugOrbit.Helpers"
     mc:Ignorable="d">
 
-    <Grid RowSpacing="20" Margin="{StaticResource HlPageMargin}" MaxWidth="1200" HorizontalAlignment="Stretch">
+    <Grid RowSpacing="20" Margin="{StaticResource HlPageMargin}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
@@ -20,7 +20,7 @@
                       HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Visible" VerticalScrollMode="Enabled"
                       IsVerticalRailEnabled="True">
-            <StackPanel Spacing="12" MaxWidth="1200" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="12" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="6" Margin="0,0,0,12">
                     <TextBlock Text="MCP（AI 代理接口）" Style="{StaticResource HlPageTitle}" />
                     <TextBlock Text="外部 AI 代理（MCP 客户端）通过本机 HTTP 接口管理规则"
@@ -71,7 +71,9 @@
 
                 <!-- 提示词（给 AI 代理）：按当前端口/鉴权/启用状态生成，一键复制整段 -->
                 <Expander Header="提示词（给 AI 代理）" Style="{StaticResource HlExpander}" IsExpanded="True">
-                    <StackPanel Spacing="12" Margin="4,12">
+                    <!-- 上边距为 0：Expander 内容区自带顶部内边距，再叠 Margin 会让「复制提示词」
+                         按钮上 23 / 下 12 间距不对称；去 0 后上 11 ≈ 内部间距 12 -->
+                    <StackPanel Spacing="12" Margin="4,0,4,12">
                         <!-- 左侧：复制按钮，右侧：复制状态 -->
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>

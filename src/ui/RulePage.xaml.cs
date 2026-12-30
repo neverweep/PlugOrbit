@@ -24,6 +24,8 @@ public sealed partial class RulePage : Page
     private List<SceneConfig> _scenes = new();
     private string _selectedSceneId = "";
     private bool _sceneLoading;
+    // IPC 刷新可能乱序返回（例如快速输入搜索词时），只应用最后一次请求的结果。
+    private int _refreshVersion;
 
     public RulePage()
     {
@@ -66,6 +68,7 @@ public sealed partial class RulePage : Page
     /// </summary>
     private void Refresh()
     {
+        var version = Interlocked.Increment(ref _refreshVersion);
         // 筛选条件必须在 UI 线程读控件
         var stateFilter = (CmbState.SelectedItem as ComboBoxItem)?.Tag as string ?? "all";
         var keyword = TxtSearch?.Text?.Trim() ?? string.Empty;
@@ -75,6 +78,7 @@ public sealed partial class RulePage : Page
             () => _service.GetRules(),
             rules =>
             {
+                if (version != Volatile.Read(ref _refreshVersion)) return;
                 IEnumerable<RuleConfig> q = rules;
                 if (stateFilter == "enabled") q = q.Where(r => r.Enabled);
                 else if (stateFilter == "disabled") q = q.Where(r => !r.Enabled);
@@ -117,6 +121,7 @@ public sealed partial class RulePage : Page
             },
             ex =>
             {
+                if (version != Volatile.Read(ref _refreshVersion)) return;
                 TxtCount.Text = L10n.Translate("规则暂时无法读取：" + ex.Message);
             });
     }
