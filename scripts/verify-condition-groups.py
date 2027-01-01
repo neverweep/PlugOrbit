@@ -342,7 +342,7 @@ def main():
         print("  invoke BtnAddLeaf:", uia("invoke", "BtnAddLeaf", pid))
         time.sleep(0.8)
         # 启动策略下拉在「高级设置」Expander 内（默认折叠），先展开才能被 UIA 读到
-        print("  expand ExpCondAdvancedDevice:", uia("expand", "ExpCondAdvancedDevice", pid))
+        print("  expand ExpCondAdvanced:", uia("expand", "ExpCondAdvanced", pid))
         time.sleep(0.6)
         ll = info("CmbLogic")
         ok &= check("leaf form shows disabled read-only 所在组逻辑 = 取反",

@@ -201,7 +201,7 @@ def main():
         print("  rowmenu 编辑:", edit, flush=True)
         ok &= check("row menu 编辑 did not hang", edit == "OK", edit)
         time.sleep(1.0)
-        print("  expand ExpCondAdvancedAttr:", uia("expand", "ExpCondAdvancedAttr", pid), flush=True)
+        print("  expand ExpCondAdvanced:", uia("expand", "ExpCondAdvanced", pid), flush=True)
         time.sleep(0.5)
         sk = info("CmbSpecificKind")
         lk = info("CmbLinkState")
@@ -229,7 +229,7 @@ def main():
         print("  pick CmbMatchKind=按属性匹配:", rc, flush=True)
         ok &= check("switch to attribute match", rc == "OK", rc)
         time.sleep(0.4)
-        print("  expand ExpCondAdvancedAttr:", uia("expand", "ExpCondAdvancedAttr", pid), flush=True)
+        print("  expand ExpCondAdvanced:", uia("expand", "ExpCondAdvanced", pid), flush=True)
         time.sleep(0.5)
         for c, v in [("CmbCategory", "网络"), ("CmbSubType", "无线网络"),
                      ("CmbSpecificKind", "无线网络：SSID 连接 / 断开"),
@@ -254,7 +254,7 @@ def main():
         print("  pick CmbMatchKind=按属性匹配:", rc, flush=True)
         ok &= check("switch to attribute match", rc == "OK", rc)
         time.sleep(0.4)
-        print("  expand ExpCondAdvancedAttr:", uia("expand", "ExpCondAdvancedAttr", pid), flush=True)
+        print("  expand ExpCondAdvanced:", uia("expand", "ExpCondAdvanced", pid), flush=True)
         time.sleep(0.5)
         for c, v in [("CmbCategory", "显示器"),
                      ("CmbSpecificKind", "同类设备接入数量"),

@@ -221,8 +221,7 @@ public sealed partial class RuleEditorPage : Page
         // 生产环境不设该变量，所有高级设置保持默认折叠。
         if (Environment.GetEnvironmentVariable("HL_UI_ADV") == "1")
         {
-            ExpCondAdvancedDevice.IsExpanded = true;
-            ExpCondAdvancedAttr.IsExpanded = true;
+            ExpCondAdvanced.IsExpanded = true;
             ExpAppAdvanced.IsExpanded = true;
             ExpSvcAdvanced.IsExpanded = true;
         }
@@ -698,13 +697,13 @@ public sealed partial class RuleEditorPage : Page
         CmbRootLogic.SelectedItem = EnumText.Logic(RootGroup.Logic);
         CmbLogic.SelectedItem = EnumText.Logic(LogicOp.And);
         CmbState.SelectedItem = EnumText.Condition(ConditionState.Connected);
-        // 设备列表：类型 + 名称（别名优先）+ 分组标签 + Id；末尾追加分组项（group:名称），
-        // 让一条条件即可引用整组设备。IsEditable 允许手输未连接设备的 Id。
+        // 设备候选：主显友好名（别名 > FriendlyName > Description > 类型），不把裸 Id 塞进主文本；
+        // 实际 DeviceId 由输入框 ToolTip 与映射表承载。末尾追加分组项，让一条条件即可引用整组设备。
         var metas = _deviceMetas;
         // DeviceId → 元数据字典：一次构建，避免每台设备都线性扫一遍 metas
-        var metaById = new Dictionary<string, DeviceMeta>();
+        var metaById = new Dictionary<string, DeviceMeta>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in metas) metaById[m.DeviceId] = m;
-        var deviceLabels = _devices.Select(d =>
+        var deviceEntries = _devices.Select(d =>
         {
             metaById.TryGetValue(d.Identity.Id, out var meta);
             // 名称回退链：别名 > FriendlyName > Description > 类型文案
@@ -714,14 +713,42 @@ public sealed partial class RuleEditorPage : Page
                 : DeviceDisplay.TypeText(d.Identity.Type);
             var type = DeviceDisplay.TypeText(d.Identity.Type);
             var group = string.IsNullOrWhiteSpace(meta?.Group) ? "" : $" [{meta!.Group}]";
-            return $"{name}{group} · {type} ({d.Identity.Id})";
-        });
-        var groupLabels = metas.Select(m => m.Group)
+            return (Id: d.Identity.Id, Base: $"{name}{group} · {type}");
+        }).ToList();
+        // 同名同类型设备附加 Id 尾段消歧，仍以友好名为主
+        var baseCounts = deviceEntries.GroupBy(e => e.Base, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+        var usedLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        _deviceIdByLabel = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        _deviceLabelById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var deviceLabels = new List<string>();
+        foreach (var e in deviceEntries)
+        {
+            var label = e.Base;
+            if (baseCounts.TryGetValue(e.Base, out var count) && count > 1)
+            {
+                var tail = e.Id.Length > 16 ? "…" + e.Id[^16..] : e.Id;
+                label = $"{e.Base} ({tail})";
+                int seq = 2;
+                while (!usedLabels.Add(label)) label = $"{e.Base} ({tail} #{seq++})";
+            }
+            else usedLabels.Add(label);
+            _deviceIdByLabel[label] = e.Id;
+            _deviceLabelById[e.Id] = label;
+            deviceLabels.Add(label);
+        }
+        var groupEntries = metas.Select(m => m.Group)
             .Where(g => !string.IsNullOrWhiteSpace(g))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(g => g, StringComparer.OrdinalIgnoreCase)
-            .Select(g => $"分组：{g} (group:{g})");
-        _deviceLabels = deviceLabels.Concat(groupLabels).ToList();
+            .Select(g => (Label: $"分组：{g}", Id: $"group:{g}"))
+            .ToList();
+        foreach (var g in groupEntries)
+        {
+            _deviceIdByLabel[g.Label] = g.Id;
+            if (!_deviceLabelById.ContainsKey(g.Id)) _deviceLabelById[g.Id] = g.Label;
+        }
+        _deviceLabels = deviceLabels.Concat(groupEntries.Select(g => g.Label)).ToList();
         CmbDevice.ItemsSource = _deviceLabels;
 
         // 属性匹配形态的下拉：一级/二级分类、名称/属性模式、属性键
@@ -850,6 +877,7 @@ public sealed partial class RuleEditorPage : Page
                 Kind = "condition",
                 Model = n,
                 Text = NodeText(n),
+                ToolTip = RuleDisplay.ConditionToolTip(n),
                 Enabled = n.Enabled,
                 IsGroup = n.IsGroup,
                 Depth = depth,
@@ -919,7 +947,8 @@ public sealed partial class RuleEditorPage : Page
         else
         {
             CmbDevice.ItemsSource = _deviceLabels;
-            CmbDevice.Text = n.DeviceId;
+            CmbDevice.Text = DeviceLabelFor(n.DeviceId);
+            UpdateDeviceInputToolTip(n.DeviceId);
             // 启动策略随条件保存：编辑已有设备/设备组条件时回填它自己的策略
             SelectDeviceStartupPolicy(n.StartupPolicy);
         }
@@ -1090,14 +1119,20 @@ public sealed partial class RuleEditorPage : Page
     }
 
     /// <summary>
-    /// 高级设置与「基础设置」平级、位于独立分区；仅叶子条件可见，且按匹配方式互斥显示内容。
-    /// 事件源形态两种高级设置都不显示（它没有设备启动策略/分类属性）。
+    /// 条件页层级同步：属性筛选（PanelProperty）已上移至基础设置，仅「按属性匹配」可见；
+    /// 高级设置合并为单一容器并默认折叠，内部按匹配形态切换「启动策略 / 设备专有设置」。
+    /// 组条件与事件源形态均不显示高级设置（组逻辑在列表页维护，事件源无设备策略）。
     /// </summary>
     private void UpdateCondAdvancedVisibility(bool groupMode, bool attr, bool src = false)
     {
-        if (ExpCondAdvancedDevice is null || ExpCondAdvancedAttr is null) return;
-        ExpCondAdvancedDevice.Visibility = groupMode || attr || src ? Visibility.Collapsed : Visibility.Visible;
-        ExpCondAdvancedAttr.Visibility = groupMode || !attr || src ? Visibility.Collapsed : Visibility.Visible;
+        if (ExpCondAdvanced is null || PanelCondAdvancedDevice is null
+            || PanelCondAdvancedAttr is null || PanelProperty is null) return;
+        bool leafDevice = !groupMode && !attr && !src;
+        bool leafAttr = !groupMode && attr && !src;
+        ExpCondAdvanced.Visibility = (leafDevice || leafAttr) ? Visibility.Visible : Visibility.Collapsed;
+        PanelCondAdvancedDevice.Visibility = leafDevice ? Visibility.Visible : Visibility.Collapsed;
+        PanelCondAdvancedAttr.Visibility = leafAttr ? Visibility.Visible : Visibility.Collapsed;
+        PanelProperty.Visibility = leafAttr ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>一级分类变化：二级分类、属性键下拉、提示文案全部联动重建。</summary>
@@ -1138,7 +1173,7 @@ public sealed partial class RuleEditorPage : Page
     /// <summary>属性键 -> 常用取值候选（可编辑下拉仍允许任意输入）。</summary>
     private static IReadOnlyList<string> PropertyValueSuggestions(string key) => key switch
     {
-        "media" => new[] { "volume" },                       // 卷实体；物理盘不带 media 属性
+        "media" => new[] { "volume", "physical" },           // 卷实体 / 物理盘（见 StorageMonitor）
         "mounted" => new[] { "1", "0" },                     // 卷挂载标记
         "link" => new[] { "connected", "disconnected" },     // 网卡链路状态
         _ => Array.Empty<string>(),                          // 卷标/盘符/容量等自由文本
@@ -1277,16 +1312,57 @@ public sealed partial class RuleEditorPage : Page
         // 列表视图不含本组逻辑控件；编辑视图只改表单状态，点「保存」时才写回草稿
     }
 
-    /// <summary>全部设备标签（名称 + 分组 + 类型 + Id），用于「包含」过滤。</summary>
+    /// <summary>全部设备友好标签（名称 [分组] · 类型），主界面一律显示友好名。</summary>
     private List<string> _deviceLabels = [];
+    /// <summary>友好标签 → 真实 DeviceId（含 group: 分组项），用于表单回填与保存反查。</summary>
+    private Dictionary<string, string> _deviceIdByLabel = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>真实 DeviceId → 友好标签，用于把条件里的 Id 渲染成友好名。</summary>
+    private Dictionary<string, string> _deviceLabelById = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>按包含匹配过滤设备标签（大小写不敏感，命中名称/分组/类型/Id 任意片段）。</summary>
+    /// <summary>把条件里的 DeviceId 转成输入框显示的友好名；未识别设备回退实际 Id。</summary>
+    private string DeviceLabelFor(string deviceId)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId)) return "";
+        if (_deviceLabelById.TryGetValue(deviceId, out var label)) return label;
+        return RuleDisplay.DeviceDisplayText(deviceId);
+    }
+
+    /// <summary>输入框悬停提示显示实际设备名（原始 DeviceId），与友好名主显互补；空输入回退操作说明。</summary>
+    private void UpdateDeviceInputToolTip(string? deviceId)
+    {
+        if (CmbDevice is null) return;
+        var raw = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId!.Trim();
+        var tip = raw ?? L10n.T("Tip.Editor.DeviceInput");
+        ToolTipService.SetToolTip(CmbDevice, tip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(CmbDevice, tip);
+    }
+
+    /// <summary>悬停瞬间同步实际设备名，避免语言切换后的 ApplyToPage 覆盖掉动态 ToolTip。</summary>
+    private void CmbDevice_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        UpdateDeviceInputToolTip(ParseDeviceInput(CmbDevice.Text));
+    }
+
+    /// <summary>仅当输入精确命中某个已知设备/分组时返回其真实 Id，用于实时刷新 ToolTip。</summary>
+    private string? ResolveKnownDeviceId(string text)
+    {
+        var trimmed = text.Trim();
+        if (trimmed.Length == 0) return null;
+        if (_deviceIdByLabel.TryGetValue(trimmed, out var id)) return id;
+        return _deviceLabels.Contains(trimmed, StringComparer.OrdinalIgnoreCase)
+            ? ParseDeviceId(trimmed)
+            : null;
+    }
+
+    /// <summary>按包含匹配过滤设备标签（名称/分组/类型/实际 Id 任意片段，大小写不敏感）。</summary>
     private List<string> FilterDeviceLabels(string query)
     {
         var q = query.Trim();
-        return q.Length == 0
-            ? _deviceLabels
-            : _deviceLabels.Where(l => l.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (q.Length == 0) return _deviceLabels;
+        return _deviceLabels.Where(l =>
+            l.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+            (_deviceIdByLabel.TryGetValue(l, out var id) &&
+             id.Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
     }
 
     /// <summary>输入即刷新候选项：任意位置的包含匹配，不再限于开头。</summary>
@@ -1294,14 +1370,16 @@ public sealed partial class RuleEditorPage : Page
     {
         if (_syncing || args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
         sender.ItemsSource = FilterDeviceLabels(sender.Text);
+        UpdateDeviceInputToolTip(ResolveKnownDeviceId(sender.Text));
         RefreshDevicePolicyPanel();
     }
 
-    /// <summary>选中候选项：从「名称 [分组] · 类型 (Id)」中提取设备 Id 回填输入框。</summary>
+    /// <summary>选中候选项：输入框保留友好标签，实际 DeviceId 放在 ToolTip 与映射表里。</summary>
     private void CmbDevice_SuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
     {
         if (_syncing || args.SelectedItem is not string label) return;
-        CmbDevice.Text = ParseDeviceId(label);
+        CmbDevice.Text = label;
+        UpdateDeviceInputToolTip(ParseDeviceInput(label));
         RefreshDevicePolicyPanel();
     }
 
@@ -1398,11 +1476,12 @@ public sealed partial class RuleEditorPage : Page
     {
     }
 
-    /// <summary>把输入框内容解析为设备 Id：命中候选标签则取括号内 Id，否则按手输原始 Id。</summary>
+    /// <summary>把输入框内容解析为设备 Id：命中友好标签走映射表，兼容旧括号标签与手输原始 Id。</summary>
     private string ParseDeviceInput(string text)
     {
         var trimmed = text.Trim();
-        return _deviceLabels.Contains(trimmed, StringComparer.Ordinal)
+        if (_deviceIdByLabel.TryGetValue(trimmed, out var known)) return known;
+        return _deviceLabels.Contains(trimmed, StringComparer.OrdinalIgnoreCase)
             ? ParseDeviceId(trimmed)
             : trimmed;
     }
@@ -1624,6 +1703,7 @@ public sealed partial class RuleEditorPage : Page
             RefreshSourcePanels();
             CmbDevice.ItemsSource = _deviceLabels;
             CmbDevice.Text = "";
+            UpdateDeviceInputToolTip(null);
             CmbCategory.SelectedIndex = 0;
             CmbSubType.SelectedIndex = 0;
             TxtNamePattern.Text = "";
@@ -2139,17 +2219,17 @@ public sealed partial class RuleEditorPage : Page
         _ => StartChainList,
     };
 
-    private (FrameworkElement Bar, TextBlock Count) BarOf(string kind) => kind switch
+    private FrameworkElement BarOf(string kind) => kind switch
     {
-        "condition" => (CondSelectionBar, TxtCondSelCount),
-        "exclude" => (ExclSelectionBar, TxtExclSelCount),
-        "chain" => (ChainSelectionBar, TxtChainSelCount),
-        "app" => (ChainSelectionBar, TxtChainSelCount),
-        "svc" => (ChainSelectionBar, TxtChainSelCount),
+        "condition" => CondSelectionBar,
+        "exclude" => ExclSelectionBar,
+        "chain" => ChainSelectionBar,
+        "app" => ChainSelectionBar,
+        "svc" => ChainSelectionBar,
         // v1.8.2.2：拔出链批量工具条（Tag=stop）
-        "stop" => (StopSelectionBar, TxtStopSelCount),
-        "action" => (ChainSelectionBar, TxtChainSelCount),
-        _ => (ChainSelectionBar, TxtChainSelCount),
+        "stop" => StopSelectionBar,
+        "action" => ChainSelectionBar,
+        _ => ChainSelectionBar,
     };
 
     private void RefreshKind(string kind)
@@ -2187,18 +2267,28 @@ public sealed partial class RuleEditorPage : Page
         });
     }
 
+    /// <summary>
+    /// 批量工具条显隐与固定状态 Toast 的「已选 N 项」计数。
+    /// 计数已从四行选择工具条迁至底部固定 Toast：工具条只保留等高按钮，
+    /// 不再有文本与按钮混排的对齐问题；固定 Toast 不自动消失、无选择时隐藏。
+    /// </summary>
     private void UpdateSelectionBars()
     {
-        // v1.8.2.2：纳入拔出链（stop）——工具条随行内复选框勾选出现/消失
-        foreach (var kind in new[] { "condition", "exclude", "app", "svc", "action", "stop" })
+        // 四个唯一列表（chain/app/svc/action 共用 StartChainList，只计一次；
+        // stop 为 v1.8.2.2 纳入的拔出链）
+        int total = 0;
+        foreach (var kind in new[] { "condition", "exclude", "chain", "stop" })
         {
-            var (bar, count) = BarOf(kind);
-            if (bar is null || count is null) continue;
             int n = SelectedRows(kind).Count;
-            bar.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
-            count.Text = L10n.Translate($"已选 {n} 项");
+            BarOf(kind).Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+            total += n;
+        }
+        StatusToastBorder.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (total > 0)
+        {
+            StatusToastText.Text = L10n.Translate($"已选 {total} 项");
             // 同步为 Automation Name：纯 TextBlock 只有具备 Name 才会进 UIA 树（读屏器/验收脚本都依赖）
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(count, count.Text);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(StatusToastText, StatusToastText.Text);
         }
     }
 
@@ -2762,6 +2852,7 @@ public sealed partial class RuleEditorPage : Page
                 Kind = "exclude",
                 Model = n,
                 Text = L10n.Translate(RuleDisplay.ConditionText(n)),
+                ToolTip = RuleDisplay.ConditionToolTip(n),
                 Enabled = n.Enabled,
                 ParentGroup = _draft.Exclusions,
             }).ToList();
@@ -5030,6 +5121,7 @@ public sealed partial class RuleEditorPage : Page
             new() { Category = L10n.Translate("触发条件"),
                     Text = L10n.Translate("根组") + " " + _draft.Conditions.Logic,
                     Description = RuleDisplay.ConditionSummary(_draft.Conditions),
+                    ToolTip = RuleDisplay.ConditionGroupToolTip(_draft.Conditions),
                     Depth = 1, NavigateTag = "conditions" },
         };
         if (_draft.Exclusions.Children.Count > 0)
@@ -5039,6 +5131,7 @@ public sealed partial class RuleEditorPage : Page
                 Category = L10n.Translate("触发条件"),
                 Text = L10n.Translate("排除条件"),
                 Description = RuleDisplay.ConditionSummary(_draft.Exclusions),
+                ToolTip = RuleDisplay.ConditionGroupToolTip(_draft.Exclusions),
                 Depth = 1, NavigateTag = "conditions",
             });
         }

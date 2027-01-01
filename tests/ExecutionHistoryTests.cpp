@@ -65,6 +65,15 @@ TTEST(exechist_expiry_pure_function) {
     EXPECT(IsHistoryFileExpired(L"execution-history-20261101.jsonl", L"20261228", 30));  // 差 57 天
     EXPECT(!IsHistoryFileExpired(L"other-file.log", L"20261228", 30));                   // 非历史文件
     EXPECT(!IsHistoryFileExpired(L"execution-history-20271228.jsonl", L"20261228", 30)); // 未来日期
+    // 跨月/跨年真实日历天数差：原 YYYYMMDD 数字近似会把 1 天前误算成 70 天
+    EXPECT(!IsHistoryFileExpired(L"execution-history-20270131.jsonl", L"20270201", 30)); // 差 1 天
+    EXPECT(!IsHistoryFileExpired(L"execution-history-20261231.jsonl", L"20270101", 30)); // 差 1 天
+    EXPECT(IsHistoryFileExpired(L"execution-history-20261201.jsonl", L"20270101", 30));  // 差 31 天
+    EXPECT(!IsHistoryFileExpired(L"execution-history-20261202.jsonl", L"20270101", 30)); // 差 30 天
+    // 畸形文件名不得抛异常（曾在 daemon 启动清理时导致 0xc0000005）
+    EXPECT(!IsHistoryFileExpired(L"execution-history-abcdefgh.jsonl", L"20261228", 30));
+    EXPECT(!IsHistoryFileExpired(L"execution-history-20261345.jsonl", L"20261228", 30));
+    EXPECT(!IsHistoryFileExpired(L"execution-history-20261228-001.jsonl", L"20261228", 30));
     return true;
 }
 

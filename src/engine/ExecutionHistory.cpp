@@ -35,6 +35,32 @@ std::wstring FormatExecutionRecord(const ExecutionRecord& r) {
     return utils::Utf8ToWide(j.dump());
 }
 
+// 严格解析 YYYYMMDD：非 8 位数字或非法月日返回 false，绝不抛异常。
+// 历史文件名来自日志目录，可能混入手工改名/损坏文件；原实现用 std::stoll
+// 直接解析会在 daemon 启动清理时抛未捕获异常并导致进程崩溃。
+static bool ParseDateStamp(const std::wstring& s, int& y, unsigned& m, unsigned& d) {
+    if (s.size() != 8) return false;
+    int digits[8];
+    for (int i = 0; i < 8; ++i) {
+        if (s[i] < L'0' || s[i] > L'9') return false;
+        digits[i] = s[i] - L'0';
+    }
+    y = digits[0] * 1000 + digits[1] * 100 + digits[2] * 10 + digits[3];
+    m = static_cast<unsigned>(digits[4] * 10 + digits[5]);
+    d = static_cast<unsigned>(digits[6] * 10 + digits[7]);
+    return y >= 1970 && y <= 9999 && m >= 1 && m <= 12 && d >= 1 && d <= 31;
+}
+
+// 公历日期 → 距 1970-01-01 的天数（Howard Hinnant days_from_civil，纯整数、无 DST 误差）。
+static long long DaysFromCivil(int y, unsigned m, unsigned d) {
+    y -= m <= 2;
+    const long long era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = static_cast<unsigned>(y - era * 400);
+    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + static_cast<long long>(doe) - 719468;
+}
+
 bool IsHistoryFileExpired(const std::wstring& fileName, const std::wstring& todayStamp, int retentionDays) {
     // 文件名形如 execution-history-YYYYMMDD.jsonl；0 = 永不过期。
     if (retentionDays <= 0) return false;
@@ -43,17 +69,14 @@ bool IsHistoryFileExpired(const std::wstring& fileName, const std::wstring& toda
     if (fileName.length() < prefix.length() + 8 + suffix.length()) return false;
     if (fileName.compare(0, prefix.length(), prefix) != 0) return false;
     if (fileName.compare(fileName.length() - suffix.length(), suffix.length(), suffix) != 0) return false;
+    // 带轮转序号的文件（-001.jsonl）中间不是 8 位日期，安全跳过而非崩溃。
     const std::wstring stamp = fileName.substr(prefix.length(), 8);
-    // 逐段比较年月日：stamp > today 直接算未来日期不过期；差值超过保留天数即过期。
-    // 简化为字符串序比较：YYYYMMDD 定长数字串的字典序即时间序。
-    if (stamp > todayStamp) return false;
-    // 把两个日期转成天数差（简化：用 8 位数字的 YYYY*10000+MM*100+DD 序数近似，跨月误差可接受——
-    // 保留天数按 30 天级使用，近似不会造成误删当日或漏删一年前文件）。
-    auto toOrdinal = [](const std::wstring& s) -> long long {
-        if (s.length() != 8) return 0;
-        return std::stoll(s.substr(0, 4)) * 10000 + std::stoll(s.substr(4, 2)) * 100 + std::stoll(s.substr(6, 2));
-    };
-    const long long diff = toOrdinal(todayStamp) - toOrdinal(stamp);
+    int fy, ty;
+    unsigned fm, fd, tm, td;
+    if (!ParseDateStamp(stamp, fy, fm, fd) || !ParseDateStamp(todayStamp, ty, tm, td)) return false;
+    // 真实日历天数差：原 YYYY*10000+MM*100+DD 近似在跨月时会把 1 天前算成 70 天，
+    // 例如 02-01 相对 01-31，导致误删保留期内的历史文件。
+    const long long diff = DaysFromCivil(ty, tm, td) - DaysFromCivil(fy, fm, fd);
     return diff > retentionDays;
 }
 

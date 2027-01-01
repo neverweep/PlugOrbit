@@ -95,6 +95,46 @@ switch ($action) {
     try { $items.Item($idx).GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Write-Output 'OK' }
     catch { Write-Output ('ERR:' + $_.Exception.Message) }
   }
+  'focus' {
+    try {
+      Add-Type -AssemblyName Microsoft.VisualBasic
+      [Microsoft.VisualBasic.Interaction]::AppActivate([int]$env:HL_UIA_PID) | Out-Null
+      Write-Output 'OK'
+    } catch { Write-Output ('ERR:' + $_.Exception.Message) }
+  }
+  'enav' {
+    # SelectorBar 不向 UIA 暴露 EditorNav AutomationId，且 Invoke/Select 不触发
+    # SelectionChanged：按已知导航项名称定位 ListItem 并做真实鼠标点击。
+    $labels = @(
+      '6KeE5YiZ5oC76KeI', '6Kem5Y+R5p2h5Lu2', '5o+S5YWl5omn6KGM6ZO+',
+      '5ouU5Ye65omn6KGM6ZO+', '5omn6KGM562W55Wl') | ForEach-Object {
+        [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_)) }
+    $idx = [int]$arg
+    if ($idx -ge $labels.Count) { Write-Output 'NAVCOUNT'; exit 0 }
+    $want = $labels[$idx]
+    $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition)
+    $target = $null
+    for ($i = 0; $i -lt $all.Count; $i++) {
+      $el = $all.Item($i)
+      if ($el.Current.ControlType.ProgrammaticName -eq 'ControlType.ListItem' -and
+          $el.Current.Name -ceq $want -and -not $el.Current.IsOffscreen) {
+        $target = $el; break
+      }
+    }
+    if ($null -eq $target) { Write-Output 'NOEDITORNAV'; exit 0 }
+    try {
+      Add-Type -Name MouseClick -Namespace Win32 -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);
+'@ -ErrorAction Stop
+    } catch { }
+    $r = $target.Current.BoundingRectangle
+    [void][Win32.MouseClick]::SetCursorPos([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2))
+    [Win32.MouseClick]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+    [Win32.MouseClick]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+    Write-Output 'OK'
+  }
   'expand' {
     $e = FindById $arg
     if ($null -eq $e) { Write-Output 'NOTFOUND'; exit 0 }
@@ -326,12 +366,20 @@ def main() -> int:
         shot(pid, os.path.join(args.out, "03-condition-basic.png"), args.width, args.height)
 
         uia("combo", "CmbMatchKind|" + b64("按属性匹配"), pid); time.sleep(0.8)
-        uia("expand", "ExpCondAdvancedAttr", pid); time.sleep(0.8)
+        uia("expand", "ExpCondAdvanced", pid); time.sleep(0.8)
         shot(pid, os.path.join(args.out, "04-condition-attr-advanced.png"), args.width, args.height)
 
         uia("combo", "CmbSpecificKind|" + b64("同类设备接入数量"), pid); time.sleep(0.8)
         uia("scroll", 100, pid); time.sleep(0.6)
         shot(pid, os.path.join(args.out, "05-condition-count.png"), args.width, args.height)
+
+        uia("focus", "", pid); time.sleep(0.3)
+        uia("enav", 4, pid); time.sleep(0.8)   # 执行策略（P2 语义分组）
+        uia("scroll", 0, pid); time.sleep(0.4)
+        shot(pid, os.path.join(args.out, "06-execution-policy.png"), args.width, args.height)
+        uia("check", "ChkExecTimeWindow|on", pid); time.sleep(0.6)
+        uia("scroll", 100, pid); time.sleep(0.5)
+        shot(pid, os.path.join(args.out, "07-execution-timewindow.png"), args.width, args.height)
         return 0
     finally:
         try:

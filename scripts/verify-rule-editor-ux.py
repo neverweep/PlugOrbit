@@ -148,15 +148,15 @@ def main() -> int:
         check("attr panel visible", visible("CmbCategory"))
         check("device id panel hidden", not visible("CmbDevice"))
         check("source panel hidden", not visible("CmbSourceType"))
-        check("attr advanced expander visible", visible("ExpCondAdvancedAttr"))
-        check("device advanced expander hidden", not visible("ExpCondAdvancedDevice"))
+        check("single advanced expander visible", visible("ExpCondAdvanced"))
+        check("property filter moved to basic settings", visible("CmbPropertyKey"))
+        check("device startup policy hidden in attr mode", not visible("CmbDeviceStartupPolicy"))
 
         uia("combo", "CmbMatchKind|" + b64("事件源（进程/窗口/定时）"), pid); time.sleep(0.6)
         check("source panel visible", visible("CmbSourceType"))
         check("attr panel hidden", not visible("CmbCategory"))
         check("device state hidden in source mode", not visible("CmbState"))
-        check("both advanced expanders hidden in source mode",
-              not visible("ExpCondAdvancedAttr") and not visible("ExpCondAdvancedDevice"))
+        check("advanced expander hidden in source mode", not visible("ExpCondAdvanced"))
 
         uia("combo", "CmbSourceType|" + b64("电源"), pid); time.sleep(0.5)
         check("power sub-panel visible", visible("CmbSourcePowerCond"))
@@ -165,21 +165,20 @@ def main() -> int:
         check("process sub-panel back", visible("TxtSourceProcess"))
         check("power sub-panel collapsed", not visible("CmbSourcePowerCond"))
 
-        # --- 5. 高级设置展开/折叠 + 属性联动 ---
+        # --- 5. 高级设置展开/折叠 + 属性联动（属性筛选已在基础设置，折叠不影响它） ---
         uia("combo", "CmbMatchKind|" + b64("按属性匹配"), pid); time.sleep(0.5)
-        uia("expand", "ExpCondAdvancedAttr", pid); time.sleep(0.5)
         check("property value disabled without property key",
               (info("CmbPropertyValue") or {}).get("EN") == "False")
-        uia("expand", "ExpCondAdvancedAttr", pid); time.sleep(0.6)
-        check("advanced attr content visible", visible("CmbPropertyKey"))
+        uia("expand", "ExpCondAdvanced", pid); time.sleep(0.6)
         check("specific kind visible", visible("CmbSpecificKind"))
         check("count panel hidden before selection", not visible("CmbCountOp"))
         uia("combo", "CmbSpecificKind|" + b64("同类设备接入数量"), pid); time.sleep(0.5)
         check("count panel visible", visible("CmbCountOp"))
         check("count value visible", visible("TxtCountValue"))
-        uia("collapse", "ExpCondAdvancedAttr", pid); time.sleep(0.5)
-        check("advanced collapsed hides property key", not visible("CmbPropertyKey"))
-        uia("expand", "ExpCondAdvancedAttr", pid); time.sleep(0.5)
+        uia("collapse", "ExpCondAdvanced", pid); time.sleep(0.5)
+        check("advanced collapsed hides specific kind", not visible("CmbSpecificKind"))
+        check("basic property filter stays visible when advanced collapsed", visible("CmbPropertyKey"))
+        uia("expand", "ExpCondAdvanced", pid); time.sleep(0.5)
 
         # --- 6. 分类联动 + 排除条件 + 保存条件 ---
         uia("combo", "CmbCategory|" + b64("显示器"), pid); time.sleep(0.5)

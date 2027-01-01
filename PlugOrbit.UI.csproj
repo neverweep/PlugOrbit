@@ -10,10 +10,10 @@
     <AssemblyName>PlugOrbit</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- 版本号单一来源：bug 修复升 patch、新增功能升 minor；与 CMakeLists / app.rc.in / app.manifest 同步 -->
-    <Version>1.10.0</Version>
-    <AssemblyVersion>1.10.0.0</AssemblyVersion>
-    <FileVersion>1.10.0.0</FileVersion>
-    <InformationalVersion>1.10.0</InformationalVersion>
+    <Version>1.11.0</Version>
+    <AssemblyVersion>1.11.0.0</AssemblyVersion>
+    <FileVersion>1.11.0.0</FileVersion>
+    <InformationalVersion>1.11.0</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <!-- WinUI 3：非打包桌面应用（WindowsPackageType=None 即普通 Win32 EXE） -->
@@ -77,9 +77,9 @@
     <None Include="resources\icons\PlugOrbit_256.png"
           Link="PlugOrbit_256.png"
           CopyToOutputDirectory="PreserveNewest" />
-    <!-- 双语资源：非打包 WinUI 3 无法使用 ApplicationLanguages.PrimaryLanguageOverride，
+    <!-- 多语言资源（11 种 culture）：非打包 WinUI 3 无法使用 ApplicationLanguages.PrimaryLanguageOverride，
          由 L10n 直接读取输出目录下的 lang\<culture>\Resources.resw；
-         中英文键集完全一致，缺失时一律回退 en-US -->
+         各语言键集与 en-US 完全一致，缺失时一律回退 en-US -->
     <None Include="src\ui\Strings\**\*.resw"
           Link="lang\%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />

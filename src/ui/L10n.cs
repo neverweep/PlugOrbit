@@ -12,8 +12,7 @@ using Microsoft.UI.Xaml.Media;
 namespace PlugOrbit;
 
 /// <summary>
-/// 双语本地化（简体中文 / English），基于独立的语言资源文件：
-/// lang/zh-CN/Resources.resw 与 lang/en-US/Resources.resw，键集完全一致。
+/// 多语言本地化，基于独立的语言资源文件。
 ///
 /// 非打包 WinUI 3 进程没有包标识符：Windows.Globalization.ApplicationLanguages.
 /// PrimaryLanguageOverride 会抛 0x80073D54「该进程没有程序包标识符」，MRT 的
@@ -25,7 +24,7 @@ namespace PlugOrbit;
 /// • 所选语言文件缺失、损坏或词条缺失时，一律回退到 en-US（英文兜底），
 ///   不回退中文；en-US 自身缺失时写入 ui-l10n.log 并明确暴露缺失标记；
 /// • 语言选择随配置存放在 exe 同级 config\rules.json 的 settings.language
-///   （auto / zh-CN / en-US），切换后重启生效；不再写注册表。
+///   （auto / culture tag），切换后重启生效；不再写注册表。
 /// </summary>
 public static class L10n
 {
@@ -35,6 +34,13 @@ public static class L10n
     private static Dictionary<string, string> _dict = new(StringComparer.Ordinal);
     private static Dictionary<string, string> _fallback = new(StringComparer.Ordinal);
     private static List<KeyValuePair<string, string>> _fragOrdered = new();
+    // 幂等保护：片段替换只应作用于「尚未翻译的中文源串」（如 $"已选 {n} 项"）。
+    // 繁中/日语的译文本身合法含汉字，若不拦截已本地化结果，页面反复 ApplyTo
+    // 会把「程序」→「程式」、「成功しました」→「成功しましたしました」逐次改写。
+    // _knownTranslations 覆盖词库中的全部静态译文；_localizedStrings 记录运行时
+    // 由片段替换生成的动态译文，二者命中即原样返回，杜绝二次加工。
+    private static HashSet<string> _knownTranslations = new(StringComparer.Ordinal);
+    private static readonly HashSet<string> _localizedStrings = new(StringComparer.Ordinal);
     private static string _effective = "zh-CN";
 
     // ConditionalWeakTable 以弱引用记录已注册翻译的列表/容器：
@@ -46,7 +52,7 @@ public static class L10n
     /// <summary>当前实际生效的是否为英文界面（供动态拼接文案直接按语言生成）。</summary>
     public static bool IsEnglish => _effective == FallbackCulture;
 
-    /// <summary>当前语言选择：auto（跟随系统）/ zh-CN / en-US。</summary>
+    /// <summary>当前语言选择：auto（跟随系统）/ 具体 culture tag。</summary>
     public static string SelectedLanguage
     {
         get
@@ -61,10 +67,10 @@ public static class L10n
     public static void ApplyLanguageOverride()
     {
         var selected = SelectedLanguage;
-        _effective = selected == "zh-CN" ? "zh-CN"
-                   : selected == "en-US" ? "en-US"
-                   : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
-                       ? "zh-CN" : "en-US";
+        var supported = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "fr-FR",
+              "de-DE", "it-IT", "pt-BR", "ru-RU" };
+        _effective = supported.Contains(selected) ? selected : DetectCulture(CultureInfo.CurrentUICulture);
 
         _fallback = LoadResw(FallbackCulture);
         _dict = _effective == FallbackCulture ? _fallback : LoadResw(_effective);
@@ -79,21 +85,61 @@ public static class L10n
         if (_fallback.Count == 0)
             Log("CRITICAL: en-US/Resources.resw missing or unreadable; no fallback language available");
 
-        // 片段表本身也是 en-US/Resources.resw 中的词条（键为中文片段，值为英文片段），
-        // 用于插值/拼接动态文案的兜底翻译；长片段优先，避免被短片段截断。
+        // 片段表来自 en-US/Resources.resw（键为中文片段，值为英文片段），
+        // 用于插值/拼接动态文案的兜底翻译；替换为「当前语言同键值」，使所有外语
+        // 都能翻译 $"已选 {n} 项" 这类未整条入库的动态文案。长片段优先，避免被短片段截断。
         // 键的筛选必须同时包含全角标点（。，））等「」）：否则 "已启用 3 项。" 这类拼接文案
         // 在替换掉中文后还会残留全角标点（ContainsCjk 只判汉字，不覆盖标点）。
         _fragOrdered = _fallback
             .Where(kv => ContainsCjk(kv.Key) || ContainsCjkPunctuation(kv.Key))
+            .Select(kv => new KeyValuePair<string, string>(
+                kv.Key, _dict.TryGetValue(kv.Key, out var localized) ? localized : kv.Value))
             .OrderByDescending(kv => kv.Key.Length)
             .ToList();
+
+        _knownTranslations = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var kv in _dict)
+            if (!string.IsNullOrEmpty(kv.Value)) _knownTranslations.Add(kv.Value);
+        foreach (var kv in _fallback)
+            if (!string.IsNullOrEmpty(kv.Value)) _knownTranslations.Add(kv.Value);
+        _localizedStrings.Clear();
     }
+
+    private static string DetectCulture(CultureInfo culture)
+    {
+        var name = culture.Name;
+        if (name.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+        {
+            var traditional = name.IndexOf("TW", StringComparison.OrdinalIgnoreCase) >= 0
+                           || name.IndexOf("HK", StringComparison.OrdinalIgnoreCase) >= 0
+                           || name.IndexOf("MO", StringComparison.OrdinalIgnoreCase) >= 0
+                           || name.IndexOf("Hant", StringComparison.OrdinalIgnoreCase) >= 0;
+            return traditional ? "zh-TW" : "zh-CN";
+        }
+        if (name.StartsWith("ja", StringComparison.OrdinalIgnoreCase)) return "ja-JP";
+        if (name.StartsWith("ko", StringComparison.OrdinalIgnoreCase)) return "ko-KR";
+        if (name.StartsWith("es", StringComparison.OrdinalIgnoreCase)) return "es-ES";
+        if (name.StartsWith("fr", StringComparison.OrdinalIgnoreCase)) return "fr-FR";
+        if (name.StartsWith("de", StringComparison.OrdinalIgnoreCase)) return "de-DE";
+        if (name.StartsWith("it", StringComparison.OrdinalIgnoreCase)) return "it-IT";
+        if (name.StartsWith("pt", StringComparison.OrdinalIgnoreCase)) return "pt-BR";
+        if (name.StartsWith("ru", StringComparison.OrdinalIgnoreCase)) return "ru-RU";
+        return FallbackCulture;
+    }
+
+    /// <summary>
+    /// 二元硬编码文案兼容层：简中/英文保持原调用点字面量逐字不变，
+    /// 其它语言一律按中文原文查当前语言资源（含动态片段替换）。
+    /// 供历史遗留的 IsEnglish ? 英文 : 中文 分支平滑接入多语言。
+    /// </summary>
+    public static string Pair(string zh, string en) =>
+        _effective == "zh-CN" ? zh : _effective == FallbackCulture ? en : Translate(zh);
 
     /// <summary>按资源键查找文案；当前语言缺失时回退 en-US，绝不返回中文 fallback。</summary>
     public static string T(string key, string? fallback = null)
     {
-        if (_dict.TryGetValue(key, out var value)) return value;
-        if (_fallback.TryGetValue(key, out value)) return value;
+        if (_dict.TryGetValue(key, out var value)) { MarkLocalized(value); return value; }
+        if (_fallback.TryGetValue(key, out value)) { MarkLocalized(value); return value; }
         Log($"missing key: {key}");
         return MissingMarker;
     }
@@ -116,18 +162,20 @@ public static class L10n
         if (string.IsNullOrEmpty(text)) return text ?? "";
         if (_dict.Count == 0 && _fallback.Count == 0) return text;
         if (text == MissingMarker) return text;
+        // 已本地化的静态/动态文案不再进入精确查表或片段替换，保证 Translate 幂等。
+        if (IsLocalized(text)) return text;
 
-        if (_dict.TryGetValue(text, out var value)) return value;
-        if (_fallback.TryGetValue(text, out value)) return value;
+        if (_dict.TryGetValue(text, out var value)) { MarkLocalized(value); return value; }
+        if (_fallback.TryGetValue(text, out value)) { MarkLocalized(value); return value; }
 
         // 幂等性：控件已翻译过的英文文案、数字、产品名或用户数据不是资源键，
         // 无中文字符时原样返回，避免页面重复 Loaded 时被误判为缺失。
         // 纯全角标点串（如规则名「（1）」）属用户数据，同样原样返回，不得被片段替换改写。
         if (!ContainsCjk(text)) return text;
 
-        // 仅英文界面尝试片段替换：用 en-US 资源中的片段词条翻译插值/拼接文案。
+        // 所有非简体中文界面尝试片段替换：用当前语言的片段词条翻译插值/拼接文案。
         // 整串精确匹配优先，避免误伤设备名等数据；若替换后仍含中文则视为缺失，不输出中文。
-        if (_effective == FallbackCulture && _fragOrdered.Count > 0)
+        if (_effective != "zh-CN" && _fragOrdered.Count > 0)
         {
             var s = text;
             foreach (var kv in _fragOrdered)
@@ -135,15 +183,34 @@ public static class L10n
                 if (s.Contains(kv.Key, StringComparison.Ordinal))
                     s = s.Replace(kv.Key, kv.Value, StringComparison.Ordinal);
             }
-            // 只以「是否仍有汉字」判定成功：全角标点已被上面的标点片段替换掉；
-            // 若个别标点未命中词典，仍返回已翻译的英文片段而不是整段回退中文。
-            if (!ContainsCjk(s)) return s;
+            // 拉丁/西里尔/韩文：替换后不含汉字即可；全角标点已被标点片段覆盖。
+            if (s != text && !ContainsCjk(s)) { MarkLocalized(s); return s; }
+            // 繁体中文与日语：译文合法含汉字，改为检查不得残留任何已发生转化的
+            // 简体源片段键（同形字片段 Value == Key 属正常，不参与残留判定）。
+            if ((_effective == "zh-TW" || _effective == "ja-JP") && s != text
+                && !_fragOrdered.Any(kv => kv.Value != kv.Key
+                    && s.Contains(kv.Key, StringComparison.Ordinal)))
+            {
+                MarkLocalized(s);
+                return s;
+            }
         }
 
         // 未知中文多为设备名 / 规则名等用户数据：原样返回，绝不破坏数据；
         // 真正的 UI 漏翻由构建期静态校验（scripts/acceptance/check_l10n.py）拦截。
         Log($"untranslated text: {text}");
         return text;
+    }
+
+    private static bool IsLocalized(string s) =>
+        _knownTranslations.Contains(s) || _localizedStrings.Contains(s);
+
+    private static void MarkLocalized(string s)
+    {
+        if (string.IsNullOrEmpty(s) || _knownTranslations.Contains(s)) return;
+        // 页面反复刷新产生的动态译文数量有限，设上限防止异常输入导致无界增长。
+        if (_localizedStrings.Count >= 4096) _localizedStrings.Clear();
+        _localizedStrings.Add(s);
     }
 
     private static bool ContainsCjk(string s)
@@ -281,6 +348,19 @@ public static class L10n
             {
                 var tr = Translate(tip);
                 if (!ReferenceEquals(tr, tip)) ToolTipService.SetToolTip(tipOwner, tr);
+            }
+        }
+
+        // AutomationProperties.Name 同为附加属性；只翻译精确命中的中文资源键，
+        // 已翻译的无障碍名称不会被重复处理，保持幂等。
+        if (node is DependencyObject ax)
+        {
+            var axName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(ax);
+            if (axName is not null && (_dict.ContainsKey(axName) || _fallback.ContainsKey(axName)))
+            {
+                var tr = Translate(axName);
+                if (!ReferenceEquals(tr, axName))
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ax, tr);
             }
         }
 

@@ -202,26 +202,22 @@ std::vector<VolumeEntry> EnumerateVolumes(int filterDiskNumber) {
 
 // ---------------------------------------------------------------- 通知注册
 
-HDEVNOTIFY StorageMonitor::registerNotification(HWND hwnd) {
-    // 只过滤磁盘与卷接口，避免所有接口广播都进本模块
-    static const GUID guids[] = {
-        GUID_DEVINTERFACE_DISK,
-        GUID_DEVINTERFACE_VOLUME,
-    };
-    HDEVNOTIFY first = nullptr;
-    for (const auto& g : guids) {
+void StorageMonitor::registerNotification(HWND hwnd, NotificationHandles& handles) {
+    // 只过滤磁盘与卷接口，避免所有接口广播都进本模块；两个句柄分别保存以便完整注销。
+    auto reg = [hwnd](const GUID& guid) {
         DEV_BROADCAST_DEVICEINTERFACE_W filter{};
         filter.dbcc_size = sizeof(filter);
         filter.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
-        filter.dbcc_classguid = g;
-        HDEVNOTIFY h = ::RegisterDeviceNotificationW(hwnd, &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
-        if (first == nullptr) first = h;
-    }
-    return first;
+        filter.dbcc_classguid = guid;
+        return ::RegisterDeviceNotificationW(hwnd, &filter, DEVICE_NOTIFY_WINDOW_HANDLE);
+    };
+    handles.disk = reg(GUID_DEVINTERFACE_DISK);
+    handles.volume = reg(GUID_DEVINTERFACE_VOLUME);
 }
 
-void StorageMonitor::unregisterNotification(HDEVNOTIFY h) {
-    if (h) ::UnregisterDeviceNotification(h);
+void StorageMonitor::unregisterNotification(const NotificationHandles& handles) {
+    if (handles.disk) ::UnregisterDeviceNotification(handles.disk);
+    if (handles.volume) ::UnregisterDeviceNotification(handles.volume);
 }
 
 // ---------------------------------------------------------------- 广播处理
@@ -291,6 +287,8 @@ bool StorageMonitor::processBroadcast(DWORD eventType, DEV_BROADCAST_HDR* hdr, D
             }
         }
 
+        // 新的物理盘到达 = 新一轮挂载等待，重置上一轮的补探计数
+        pendingDiskWaits_.erase(props.deviceNumber);
         waitForVolumes(props.deviceNumber);
         return true;
     }
@@ -363,7 +361,11 @@ void StorageMonitor::waitForVolumes(DWORD deviceNumber) {
     const std::wstring diskId = L"DISK\\" + std::to_wstring(deviceNumber);
     DeviceInfo disk;
     const bool diskKnown = DeviceRegistry::instance().get(diskId, disk);
-    if (!diskKnown) return;
+    // 盘已拔出/断开时终止残留的延迟补探，避免旧定时器在盘号被系统复用后误注册卷
+    if (!diskKnown || disk.state != DeviceState::Connected) {
+        pendingDiskWaits_.erase(deviceNumber);
+        return;
+    }
 
     // 枚举该盘的卷，找尚未登记的
     std::vector<DeviceInfo> newVolumes;

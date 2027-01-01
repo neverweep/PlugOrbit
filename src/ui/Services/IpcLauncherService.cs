@@ -76,9 +76,13 @@ public sealed class IpcLauncherService : ILauncherService
     /// </summary>
     private readonly object _nameCacheLock = new();
     private long _nameCacheVersion = -1;
-    private Dictionary<string, string> _nameCache = new(StringComparer.Ordinal);
+    // Windows 设备路径大小写不敏感（USB\VID_…、DISPLAY\\.\… 在不同快照间可能大小写不同），
+    // 用 OrdinalIgnoreCase 保证规则里的 DeviceId 与在线设备稳定匹配。
+    private Dictionary<string, string> _nameCache = new(StringComparer.OrdinalIgnoreCase);
+    // 会话内「曾见过」的友好名：设备拔出后编辑旧规则仍能显示友好名，实际 Id 由 ToolTip 提供。
+    private readonly Dictionary<string, string> _seenFriendlyNames = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>别名 > FriendlyName > Description > 裸 Id 的显示名解析（结果不含裸 Id 回退）。</summary>
+    /// <summary>别名 > FriendlyName > Description 的显示名解析（结果不含裸 Id 回退）。</summary>
     public string? ResolveDeviceName(string deviceId)
     {
         long version;
@@ -90,11 +94,15 @@ public sealed class IpcLauncherService : ILauncherService
             {
                 if (_nameCacheVersion != version)
                 {
-                    var map = new Dictionary<string, string>(StringComparer.Ordinal);
+                    var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     foreach (var d in GetDevices())
                     {
                         var name = d.Identity.FriendlyName is { Length: > 0 } f ? f : d.Identity.Description;
-                        if (!string.IsNullOrEmpty(name)) map[d.Identity.Id] = name;
+                        if (string.IsNullOrEmpty(name)) continue;
+                        map[d.Identity.Id] = name;
+                        // 只记录 FriendlyName（Description 通常是裸路径，不作为别名缓存）
+                        if (d.Identity.FriendlyName is { Length: > 0 } fn)
+                            _seenFriendlyNames[d.Identity.Id] = fn;
                     }
                     foreach (var m in GetDeviceMetas())
                         if (!string.IsNullOrWhiteSpace(m.Alias)) map[m.DeviceId] = m.Alias;
@@ -103,7 +111,11 @@ public sealed class IpcLauncherService : ILauncherService
                 }
             }
         }
-        return _nameCache.TryGetValue(deviceId, out var resolved) ? resolved : null;
+        lock (_nameCacheLock)
+        {
+            if (_nameCache.TryGetValue(deviceId, out var resolved)) return resolved;
+            return _seenFriendlyNames.TryGetValue(deviceId, out var seen) ? seen : null;
+        }
     }
 
     /// <summary>设置缓存（保存后更新，避免每次读设置都发一次阻塞 IPC）。</summary>

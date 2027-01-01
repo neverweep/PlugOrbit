@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(PlugOrbit VERSION 1.10.0 LANGUAGES CXX RC)
+project(PlugOrbit VERSION 1.11.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -229,6 +229,8 @@ if(HL_BUILD_TESTS)
         tests/CommandRunnerTests.cpp
         tests/FileActionTests.cpp
         tests/ExecutionHistoryTests.cpp
+        tests/DeviceRegistryTests.cpp
+        tests/EventDispatcherTests.cpp
         tests/NetworkStableTests.cpp
         tests/PriorityTests.cpp
         tests/StateManagerPersistTests.cpp
@@ -244,6 +246,7 @@ if(HL_BUILD_TESTS)
         src/engine/SourceNeeds.cpp
         src/engine/Debouncer.cpp
         src/engine/DeviceRegistry.cpp
+        src/engine/EventDispatcher.cpp
         src/engine/ExecutionHistory.cpp
         src/engine/StateManager.cpp
         src/engine/ResourceSnapshot.cpp

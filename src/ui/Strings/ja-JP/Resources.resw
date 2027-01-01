@@ -1,0 +1,4870 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" id="root">
+    <xsd:element name="root" msdata:IsDataSet="true" />
+  </xsd:schema>
+
+  <data name=" | 规则: " xml:space="preserve">
+    <value> |ルール： </value>
+  </data>
+  <data name=" | 设备: " xml:space="preserve">
+    <value> |デバイス： </value>
+  </data>
+  <data name=" · 启动类型：" xml:space="preserve">
+    <value> · 開始タイプ: </value>
+  </data>
+  <data name=" · 拔出:" xml:space="preserve">
+    <value> · 切断: </value>
+  </data>
+  <data name=" · 插入:" xml:space="preserve">
+    <value> ・ 接続する： </value>
+  </data>
+  <data name=" · 显示 " xml:space="preserve">
+    <value> · 表示中 </value>
+  </data>
+  <data name=" 且 " xml:space="preserve">
+    <value> そして </value>
+  </data>
+  <data name=" 个" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name=" 个 Win32 服务，输入即可按包含过滤。" xml:space="preserve">
+    <value> このシステム上の Win32 サービス。包含によってフィルタリングするタイプ。</value>
+  </data>
+  <data name=" 个关联程序" xml:space="preserve">
+    <value> 個の関連アプリ</value>
+  </data>
+  <data name=" 个原 Windows 启动项（原名称不变，可由「恢复自启动」还原）。" xml:space="preserve">
+    <value> 元の Windows スタートアップ エントリ (名前は変更されていません。「自動起動の復元」で復元可能)。</value>
+  </data>
+  <data name=" 个原本已禁用。" xml:space="preserve">
+    <value> すでに無効になっていました。</value>
+  </data>
+  <data name=" 个启动项，原 Windows 启动项保持不变。" xml:space="preserve">
+    <value> スタートアップエントリ。元の Windows スタートアップ エントリは変更されません。</value>
+  </data>
+  <data name=" 个启动项，并禁用 " xml:space="preserve">
+    <value> スタートアップエントリと無効化 </value>
+  </data>
+  <data name=" 个）" xml:space="preserve">
+    <value>)</value>
+  </data>
+  <data name=" 为标准权限，重启以继承管理员令牌" xml:space="preserve">
+    <value> 標準として実行されます。管理者トークンを継承するために再起動します</value>
+  </data>
+  <data name=" 仅条件组可用：直接在本组内新增一条设备条件" xml:space="preserve">
+    <value> 条件グループのみ: このグループ内にデバイス条件を直接追加します。</value>
+  </data>
+  <data name=" 修改　-" xml:space="preserve">
+    <value> 変更されました -</value>
+  </data>
+  <data name=" 分组" xml:space="preserve">
+    <value> グループ</value>
+  </data>
+  <data name=" 删除" xml:space="preserve">
+    <value> 削除されました</value>
+  </data>
+  <data name=" 副本" xml:space="preserve">
+    <value> コピー</value>
+  </data>
+  <data name=" 台失败：" xml:space="preserve">
+    <value> 失敗した： </value>
+  </data>
+  <data name=" 台成功，" xml:space="preserve">
+    <value> 成功しました、 </value>
+  </data>
+  <data name=" 台满足状态，" xml:space="preserve">
+    <value> デバイスのマッチング状態、 </value>
+  </data>
+  <data name=" 台设备" xml:space="preserve">
+    <value> 台</value>
+  </data>
+  <data name=" 台设备。" xml:space="preserve">
+    <value> 台。</value>
+  </data>
+  <data name=" 台设备移到分组" xml:space="preserve">
+    <value> デバイスをグループに追加</value>
+  </data>
+  <data name=" 台设备，" xml:space="preserve">
+    <value> 台、 </value>
+  </data>
+  <data name=" 台，" xml:space="preserve">
+    <value> 台、 </value>
+  </data>
+  <data name=" 含 " xml:space="preserve">
+    <value> 含まれています </value>
+  </data>
+  <data name=" 启动 Everything" xml:space="preserve">
+    <value> すべてを起動する</value>
+  </data>
+  <data name=" 启动 Terminal" xml:space="preserve">
+    <value> 起動ターミナル</value>
+  </data>
+  <data name=" 命中 " xml:space="preserve">
+    <value> 一致した </value>
+  </data>
+  <data name=" 填写匹配方式与设备状态后点右上角保存" xml:space="preserve">
+    <value> 一致モードとデバイスの状態を入力し、右上の [保存] をクリックします。</value>
+  </data>
+  <data name=" 多选工具条" xml:space="preserve">
+    <value> 複数選択ツールバー</value>
+  </data>
+  <data name=" 将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。&#10;未保存的设置修改将丢失。" xml:space="preserve">
+    <value> アプリは管理者として再起動されます。現在 1 つの UAC 確認が必要であり、今後の起動では UAC プロンプトは表示されません。&#10;保存されていない設定変更は失われます。</value>
+  </data>
+  <data name=" 将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。\n未保存的设置修改将丢失。" xml:space="preserve">
+    <value> アプリは管理者として再起動されます。現在 1 つの UAC 確認が必要であり、今後の起動では UAC プロンプトは表示されません。&#10;保存されていない設定変更は失われます。</value>
+  </data>
+  <data name=" 将删除提权计划任务，并以标准权限重启应用。&#10;未保存的设置修改将丢失。" xml:space="preserve">
+    <value> 昇格されたスケジュールされたタスクは削除され、アプリは標準の権限で再起動されます。&#10;保存されていない設定変更は失われます。</value>
+  </data>
+  <data name=" 将删除提权计划任务，并以标准权限重启应用。\n未保存的设置修改将丢失。" xml:space="preserve">
+    <value> 昇格されたスケジュールされたタスクは削除され、アプリは標準の権限で再起動されます。&#10;保存されていない設定変更は失われます。</value>
+  </data>
+  <data name=" 已删除该条目。" xml:space="preserve">
+    <value> エントリを削除しました。</value>
+  </data>
+  <data name=" 已在列表中，请选中它编辑已有条目。" xml:space="preserve">
+    <value> はすでにリストにあります。既存のエントリを編集するには、それを選択します。</value>
+  </data>
+  <data name=" 或 " xml:space="preserve">
+    <value> または </value>
+  </data>
+  <data name=" 把本条移动到指定的条件组，或移回根组；也可直接按住把手拖到组行下方" xml:space="preserve">
+    <value> この行を指定された条件グループに移動するか、ルートに戻します。ハンドルをグループ行の下にドラッグすることもできます</value>
+  </data>
+  <data name=" 拖动排序" xml:space="preserve">
+    <value> ドラッグして並べ替えます</value>
+  </data>
+  <data name=" 新增　~" xml:space="preserve">
+    <value> 追加 ～</value>
+  </data>
+  <data name=" 更多操作" xml:space="preserve">
+    <value> さらなるアクション</value>
+  </data>
+  <data name=" 条" xml:space="preserve">
+    <value> エントリ</value>
+  </data>
+  <data name=" 条已启用" xml:space="preserve">
+    <value> 有効</value>
+  </data>
+  <data name=" 条规则 / " xml:space="preserve">
+    <value> ルール / </value>
+  </data>
+  <data name=" 条规则 · " xml:space="preserve">
+    <value> ルール・ </value>
+  </data>
+  <data name=" 条设备元数据" xml:space="preserve">
+    <value> デバイスメタエントリ</value>
+  </data>
+  <data name=" 条设备元数据（v" xml:space="preserve">
+    <value> デバイスメタエントリ (v</value>
+  </data>
+  <data name=" 正则 " xml:space="preserve">
+    <value> 正規表現 </value>
+  </data>
+  <data name=" 毫秒" xml:space="preserve">
+    <value> MS</value>
+  </data>
+  <data name=" 毫秒　·　断开策略：" xml:space="preserve">
+    <value> ms · 切断ポリシー: </value>
+  </data>
+  <data name=" 毫秒后）" xml:space="preserve">
+    <value> ミリ秒後)</value>
+  </data>
+  <data name=" 的整数。" xml:space="preserve">
+    <value>。</value>
+  </data>
+  <data name=" 禁用失败：" xml:space="preserve">
+    <value> 無効化に失敗しました: </value>
+  </data>
+  <data name=" 秒宽限）" xml:space="preserve">
+    <value> 恵みです）</value>
+  </data>
+  <data name=" 等" xml:space="preserve">
+    <value> そして</value>
+  </data>
+  <data name=" 自动规则" xml:space="preserve">
+    <value> 自動ルール</value>
+  </data>
+  <data name=" 请先完善程序表单再导入：" xml:space="preserve">
+    <value> インポートする前にアプリのフォームに記入します。</value>
+  </data>
+  <data name=" 跳过（单实例）" xml:space="preserve">
+    <value> スキップされました (単一インスタンス)</value>
+  </data>
+  <data name=" 跳过（已运行）" xml:space="preserve">
+    <value> スキップされました (すでに実行中)</value>
+  </data>
+  <data name=" 选择本行" xml:space="preserve">
+    <value> この行を選択してください</value>
+  </data>
+  <data name=" 通配 " xml:space="preserve">
+    <value> ワイルドカード </value>
+  </data>
+  <data name=" 项" xml:space="preserve">
+    <value> 件</value>
+  </data>
+  <data name=" 项 MSIX 应用自启动需在「设置 → 应用 → 启动」中手动关闭。" xml:space="preserve">
+    <value> MSIX アプリの自動起動エントリは、[設定] → [アプリ] → [スタートアップ] で手動でオフにする必要があります。</value>
+  </data>
+  <data name=" 项省略" xml:space="preserve">
+    <value> さらに省略</value>
+  </data>
+  <data name=" 项移入" xml:space="preserve">
+    <value> アイテムを </value>
+  </data>
+  <data name=" 项（按首个勾选定位）；新条件将加入：" xml:space="preserve">
+    <value> 項目 (最初の選択によって配置);新しい条件が以下に追加されます: </value>
+  </data>
+  <data name="... 其余 " xml:space="preserve">
+    <value>... そして </value>
+  </data>
+  <data name="Daemon 连接" xml:space="preserve">
+    <value>デーモン接続</value>
+  </data>
+  <data name="DevicePage_FilterAll.Content" xml:space="preserve">
+    <value>全種類</value>
+  </data>
+  <data name="DevicePage_MenuCreateRule.Text" xml:space="preserve">
+    <value>このデバイスからルールを作成する</value>
+  </data>
+  <data name="DevicePage_MenuIgnore.Text" xml:space="preserve">
+    <value>このデバイスを無視する</value>
+  </data>
+  <data name="DevicePage_ScanButton.Content" xml:space="preserve">
+    <value>デバイスを再スキャンする</value>
+  </data>
+  <data name="DevicePage_ShowIgnored.Content" xml:space="preserve">
+    <value>無視された表示</value>
+  </data>
+  <data name="DevicePage_Title.Text" xml:space="preserve">
+    <value>デバイス</value>
+  </data>
+  <data name="HID 键盘" xml:space="preserve">
+    <value>HIDキーボード</value>
+  </data>
+  <data name="IP 地址" xml:space="preserve">
+    <value>IPアドレス</value>
+  </data>
+  <data name="IPC 请求失败（已重试）" xml:space="preserve">
+    <value>IPC リクエストが失敗しました (再試行されました)</value>
+  </data>
+  <data name="JSON 配置" xml:space="preserve">
+    <value>JSON構成</value>
+  </data>
+  <data name="Keychron K2 键盘" xml:space="preserve">
+    <value>Keychron K2 キーボード</value>
+  </data>
+  <data name="Log.ClearBody" xml:space="preserve">
+    <value>これにより、すべての履歴ログが消去されます。この操作は元に戻すことができません。</value>
+  </data>
+  <data name="Log.ClearCancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="Log.ClearConfirm" xml:space="preserve">
+    <value>クリア</value>
+  </data>
+  <data name="Log.ClearFail" xml:space="preserve">
+    <value>ログのクリアに失敗しました</value>
+  </data>
+  <data name="Log.ClearTitle" xml:space="preserve">
+    <value>ログのクリアを確認する</value>
+  </data>
+  <data name="Log.ClearDone" xml:space="preserve">
+    <value>ログがクリアされました</value>
+  </data>
+  <data name="日志已清空" xml:space="preserve">
+    <value>ログがクリアされました</value>
+  </data>
+  <data name="匹配 {0} 条（共 {1} 条）" xml:space="preserve">
+    <value>{1} エントリ中 {0} に一致しました</value>
+  </data>
+  <data name="匹配 {0} 条执行记录（共 {1} 条）" xml:space="preserve">
+    <value>{1} 件中 {0} 件の実行レコードが一致しました</value>
+  </data>
+  <data name="按设备状态自动启动或管理程序" xml:space="preserve">
+    <value>デバイスの状態に基づいてプログラムを自動的に開始または管理します</value>
+  </data>
+  <data name="设备状态、自动化规则与运行记录" xml:space="preserve">
+    <value>デバイスの状態、自動化ルール、および実行履歴</value>
+  </data>
+  <data name="Log.CopyLine" xml:space="preserve">
+    <value>このログエントリをコピーします</value>
+  </data>
+  <data name="Log.MatchFmt" xml:space="preserve">
+    <value>{1} エントリ中 {0} に一致しました</value>
+  </data>
+  <data name="Log.DevicePrefix" xml:space="preserve">
+    <value>デバイス： </value>
+  </data>
+  <data name="Log.ExportDevice" xml:space="preserve">
+    <value> |デバイス： </value>
+  </data>
+  <data name="Log.ExportDone" xml:space="preserve">
+    <value>{0} エントリを {1} にエクスポートしました</value>
+  </data>
+  <data name="Log.ExportEmpty" xml:space="preserve">
+    <value>エクスポートするログ エントリがありません</value>
+  </data>
+  <data name="Log.ExportFail" xml:space="preserve">
+    <value>エクスポートに失敗しました: </value>
+  </data>
+  <data name="Log.ExportHeader" xml:space="preserve">
+    <value>PlugOrbit ログ エクスポート、{0}、{1} エントリ</value>
+  </data>
+  <data name="Log.ExportRule" xml:space="preserve">
+    <value> |ルール： </value>
+  </data>
+  <data name="Log.FilterByDevice" xml:space="preserve">
+    <value>このデバイスでフィルタリングする</value>
+  </data>
+  <data name="Log.FilterByRule" xml:space="preserve">
+    <value>このルールでフィルタリングする</value>
+  </data>
+  <data name="Log.FilterChip" xml:space="preserve">
+    <value>フィルタリング: </value>
+  </data>
+  <data name="Log.FilterDevice" xml:space="preserve">
+    <value>デバイス: {0}</value>
+  </data>
+  <data name="Log.FilterRule" xml:space="preserve">
+    <value>ルール: {0}</value>
+  </data>
+  <data name="Log.Hist.MatchFmt" xml:space="preserve">
+    <value>{1} 件中 {0} 件の実行レコードが一致しました</value>
+  </data>
+  <data name="Log.Hist.CopyLine" xml:space="preserve">
+    <value>この記録をコピーする</value>
+  </data>
+  <data name="Log.Hist.ExportEmpty" xml:space="preserve">
+    <value>エクスポートする実行レコードがありません</value>
+  </data>
+  <data name="Log.Hist.ExportFail" xml:space="preserve">
+    <value>エクスポートに失敗しました: </value>
+  </data>
+  <data name="Log.Hist.ExportHeader" xml:space="preserve">
+    <value>PlugOrbit 実行履歴のエクスポート、{0}、{1} レコード</value>
+  </data>
+  <data name="Log.Hist.Fail" xml:space="preserve">
+    <value>失敗した</value>
+  </data>
+  <data name="Log.Hist.JsonlFile" xml:space="preserve">
+    <value>JSONラインファイル</value>
+  </data>
+  <data name="Log.Hist.NoMatch" xml:space="preserve">
+    <value>一致する実行レコードはありません</value>
+  </data>
+  <data name="Log.Hist.ReadFail" xml:space="preserve">
+    <value>実行履歴は一時的に利用できません: </value>
+  </data>
+  <data name="Log.Hist.Success" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="Log.Hist.UnknownRule" xml:space="preserve">
+    <value>不明なルール</value>
+  </data>
+  <data name="Log.Level.Debug" xml:space="preserve">
+    <value>デバッグ</value>
+  </data>
+  <data name="Log.Level.Error" xml:space="preserve">
+    <value>エラー</value>
+  </data>
+  <data name="Log.Level.Info" xml:space="preserve">
+    <value>情報</value>
+  </data>
+  <data name="Log.Level.Warning" xml:space="preserve">
+    <value>警告</value>
+  </data>
+  <data name="Log.MessageSuffix" xml:space="preserve">
+    <value> メッセージ</value>
+  </data>
+  <data name="Log.NoMatch" xml:space="preserve">
+    <value>一致するログエントリがありません</value>
+  </data>
+  <data name="Log.ReadFail" xml:space="preserve">
+    <value>ログの読み取りに失敗しました: </value>
+  </data>
+  <data name="Log.RulePrefix" xml:space="preserve">
+    <value>ルール： </value>
+  </data>
+  <data name="Log.TextFile" xml:space="preserve">
+    <value>テキストファイル</value>
+  </data>
+  <data name="MAC 地址" xml:space="preserve">
+    <value>MACアドレス</value>
+  </data>
+  <data name="MSIX 应用自启动请在「设置 → 应用 → 启动」中重新开启" xml:space="preserve">
+    <value>[設定] &gt; [アプリ] &gt; [スタートアップ] で MSIX アプリの起動を再度有効にします。</value>
+  </data>
+  <data name="MSIX 应用自启动需到「设置 → 应用 → 启动」手动关闭（Win32 程序无法代管）" xml:space="preserve">
+    <value>MSIX アプリのスタートアップは、[設定] &gt; [アプリ] &gt; [スタートアップ] で手動で無効にする必要があります (Win32 では管理できません)。</value>
+  </data>
+  <data name="MSIX 应用自启动（设置 → 应用 → 启动）" xml:space="preserve">
+    <value>MSIX アプリの起動 ([設定] &gt; [アプリ] &gt; [スタートアップ])</value>
+  </data>
+  <data name="NavAbout.Content" xml:space="preserve">
+    <value>バージョン情報</value>
+  </data>
+  <data name="NavApplications.Content" xml:space="preserve">
+    <value>アプリ</value>
+  </data>
+  <data name="NavDevices.Content" xml:space="preserve">
+    <value>デバイス</value>
+  </data>
+  <data name="NavLogs.Content" xml:space="preserve">
+    <value>ログ</value>
+  </data>
+  <data name="NavOverview.Content" xml:space="preserve">
+    <value>概要</value>
+  </data>
+  <data name="NavRules.Content" xml:space="preserve">
+    <value>ルール</value>
+  </data>
+  <data name="NavSettings.Content" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="PlugOrbit 日志导出　{0}　共 {1} 条" xml:space="preserve">
+    <value>PlugOrbit ログ エクスポート、{0}、{1} エントリ</value>
+  </data>
+  <data name="PlugOrbit.Daemon.exe — 独立进程，设备监控与规则引擎，常驻托盘" xml:space="preserve">
+    <value>PlugOrbit.Daemon.exe — デバイス監視およびルール エンジン用のスタンドアロン プロセス、トレイに常駐</value>
+  </data>
+  <data name="PlugOrbit.Prompt.exe — 独立确认弹窗进程，执行需确认动作前调用" xml:space="preserve">
+    <value>PlugOrbit.Prompt.exe — 承認が必要なアクションの前に起動されるスタンドアロンの確認ダイアログ</value>
+  </data>
+  <data name="PnP 防抖" xml:space="preserve">
+    <value>PnP デバウンス</value>
+  </data>
+  <data name="RowMenuButton_Click 显示菜单失败: " xml:space="preserve">
+    <value>行メニューを表示できませんでした: </value>
+  </data>
+  <data name="RowMenu_Edit_Click 失败: " xml:space="preserve">
+    <value>RowMenu_Edit_Click が失敗しました: </value>
+  </data>
+  <data name="SD卡" xml:space="preserve">
+    <value>SDカード</value>
+  </data>
+  <data name="SSID 名称（留空按任意 SSID 处理）" xml:space="preserve">
+    <value>SSID 名 (SSID の場合は空白のままにします)</value>
+  </data>
+  <data name="Steam 游戏" xml:space="preserve">
+    <value>スチームゲーム</value>
+  </data>
+  <data name="ThinkPad 扩展坞" xml:space="preserve">
+    <value>ThinkPad ドッキング ステーション</value>
+  </data>
+  <data name="Tip.App.FilterRule" xml:space="preserve">
+    <value>1 つのルールに属するアプリのみを表示する</value>
+  </data>
+  <data name="Tip.App.Search" xml:space="preserve">
+    <value>アプリ名または実行可能ファイルのパスでフィルタリングする</value>
+  </data>
+  <data name="Tip.Common.More" xml:space="preserve">
+    <value>さらなるアクション</value>
+  </data>
+  <data name="Tip.Device.BatchClear" xml:space="preserve">
+    <value>選択をクリアしてバッチバーを非表示にします</value>
+  </data>
+  <data name="Tip.Device.BatchCreateRule" xml:space="preserve">
+    <value>選択したデバイスから新しい自動化ルールを作成します</value>
+  </data>
+  <data name="Tip.Device.BatchGroup" xml:space="preserve">
+    <value>選択したデバイスを 1 つのグループに移動します (グループを解除するには空のままにします)</value>
+  </data>
+  <data name="Tip.Device.BatchGroupDialog" xml:space="preserve">
+    <value>選択したデバイスはすべてこのグループに移動されます。グループを解除するには空のままにしてください</value>
+  </data>
+  <data name="Tip.Device.BatchIgnore" xml:space="preserve">
+    <value>選択したデバイスを無視します: 記録はされますが、ルールはトリガーされません</value>
+  </data>
+  <data name="Tip.Device.BatchUnignore" xml:space="preserve">
+    <value>選択したデバイスでルールを再度トリガーする</value>
+  </data>
+  <data name="Tip.Device.EditAlias" xml:space="preserve">
+    <value>リストに表示される名前。デバイスの元の名前を使用するには空のままにしてください</value>
+  </data>
+  <data name="Tip.Device.EditGroup" xml:space="preserve">
+    <value>デバイスをフィルタリングおよび group:&lt;name&gt; ルール条件のグループに追加します。空はグループ化されていないことを意味します</value>
+  </data>
+  <data name="Tip.Device.FilterGroup" xml:space="preserve">
+    <value>デバイスグループによるフィルタリング</value>
+  </data>
+  <data name="Tip.Device.FilterState" xml:space="preserve">
+    <value>接続状態によるフィルター</value>
+  </data>
+  <data name="Tip.Device.FilterType" xml:space="preserve">
+    <value>デバイスの種類でフィルタリングする</value>
+  </data>
+  <data name="Tip.Device.MenuAutoCreateRule" xml:space="preserve">
+    <value>同じタイプのデバイスの接続数に基づいてルールを生成します (有線/無線アダプターはリンク/SSID 条件を維持します)</value>
+  </data>
+  <data name="Tip.Device.MenuCreateRule" xml:space="preserve">
+    <value>このデバイスを条件として事前に入力してルール エディタを開きます。</value>
+  </data>
+  <data name="Tip.Device.MenuEditMeta" xml:space="preserve">
+    <value>このデバイスの表示エイリアスとグループを設定します</value>
+  </data>
+  <data name="Tip.Device.MenuIgnore" xml:space="preserve">
+    <value>無視されたデバイスも記録されますが、ルールはトリガーされません。元に戻すにはもう一度クリックします</value>
+  </data>
+  <data name="Tip.Device.RowSelect" xml:space="preserve">
+    <value>このデバイスのバッチ アクション (ルールの作成 / 無視 / グループ) を確認します。</value>
+  </data>
+  <data name="Tip.Device.Scan" xml:space="preserve">
+    <value>現在接続されているすべてのデバイスを列挙して更新します</value>
+  </data>
+  <data name="Tip.Device.Search" xml:space="preserve">
+    <value>デバイスリストを名前、ID、エイリアス、またはタイプでフィルタリングします。</value>
+  </data>
+  <data name="Tip.Device.ShowIgnored" xml:space="preserve">
+    <value>無視されたデバイスもリストに表示します</value>
+  </data>
+  <data name="Tip.Device.SortBy" xml:space="preserve">
+    <value>並べ替え列を選択します</value>
+  </data>
+  <data name="Tip.Device.SortName" xml:space="preserve">
+    <value>名前順に並べ替えます (もう一度クリックすると昇順/降順が切り替わります)</value>
+  </data>
+  <data name="Tip.Device.SortState" xml:space="preserve">
+    <value>接続状態で並べ替えます (もう一度クリックすると昇順/降順が切り替わります)</value>
+  </data>
+  <data name="Tip.Editor.AddCondition" xml:space="preserve">
+    <value>デバイス条件を追加します。最初に条件グループを選択するか、グループ行メニューの「グループに条件を追加」を使用します。</value>
+  </data>
+  <data name="Tip.Editor.AddGroup" xml:space="preserve">
+    <value>入れ子の条件グループを追加。行のメニュー、複数選択、ドラッグで条件を移動できます。詳細は README</value>
+  </data>
+  <data name="Tip.Editor.AppAdmin" xml:space="preserve">
+    <value>管理者特権でアプリを起動します (UAC がトリガーされる可能性があります)</value>
+  </data>
+  <data name="Tip.Editor.AppAskUser" xml:space="preserve">
+    <value>チェックすると、このアプリを起動する前にダイアログで確認を求めます</value>
+  </data>
+  <data name="Tip.Editor.AppDelay" xml:space="preserve">
+    <value>トリガー後、起動するまで待機するミリ秒数 (デバイスを安定させます)</value>
+  </data>
+  <data name="Tip.Editor.AppHidden" xml:space="preserve">
+    <value>ウィンドウが表示されていない状態でアプリを起動します (一部のアプリではウィンドウが無視される場合があります)</value>
+  </data>
+  <data name="Tip.Editor.AppMin" xml:space="preserve">
+    <value>アプリを最小化して起動する</value>
+  </data>
+  <data name="Tip.Editor.AppPolicy" xml:space="preserve">
+    <value>アプリがすでに実行されている場合の動作: スキップ / アクティブ化 / 新しいインスタンス / 単一インスタンス / 確認</value>
+  </data>
+  <data name="Tip.Editor.AppWait" xml:space="preserve">
+    <value>次のアプリ/サービスを実行する前に、このアプリが終了するまで待ってください</value>
+  </data>
+  <data name="Tip.Editor.AsExclusion" xml:space="preserve">
+    <value>この条件を除外リストに追加します。これに一致すると、ルールが実行されなくなります。</value>
+  </data>
+  <data name="Tip.Editor.BatchMoveToGroup" xml:space="preserve">
+    <value>選択したすべての条件を条件グループに移動するか、ルートに戻します。</value>
+  </data>
+  <data name="Tip.Editor.BrowseExe" xml:space="preserve">
+    <value>起動する実行可能ファイルを選択してください</value>
+  </data>
+  <data name="Tip.Editor.BrowseWorkDir" xml:space="preserve">
+    <value>アプリの作業ディレクトリを選択します</value>
+  </data>
+  <data name="Tip.Editor.Cancel" xml:space="preserve">
+    <value>この編集を破棄してルール リストに戻ります</value>
+  </data>
+  <data name="Tip.Editor.Category" xml:space="preserve">
+    <value>幅広いデバイス カテゴリ (USB / Bluetooth / ネットワーク / ストレージ / 周辺機器など) に適合します。</value>
+  </data>
+  <data name="Tip.Editor.ClearExclusions" xml:space="preserve">
+    <value>すべての除外条件を削除します</value>
+  </data>
+  <data name="Tip.Editor.CountOp" xml:space="preserve">
+    <value>カテゴリ/名前フィルターに一致する現在接続されている物理デバイスの数をしきい値と比較します (1 つの物理デバイスの複数のインターフェイスまたはボリュームは 1 回カウントされます)</value>
+  </data>
+  <data name="Tip.Editor.CountValue" xml:space="preserve">
+    <value>接続デバイス数の閾値（整数0～64）</value>
+  </data>
+  <data name="Tip.Editor.Description" xml:space="preserve">
+    <value>このルールの目的を説明するオプションのメモ</value>
+  </data>
+  <data name="Tip.Editor.DeviceInput" xml:space="preserve">
+    <value>既知のデバイスをフィルタリングするために入力します。表示されていないデバイス ID またはグループを入力することもできます:&lt;名前&gt;</value>
+  </data>
+  <data name="Tip.Editor.DeviceStartupPolicy" xml:space="preserve">
+    <value>起動時に既に接続済みのデバイスの扱い。このルールのみに適用。各モードは README を参照</value>
+  </data>
+  <data name="Tip.Editor.DiscAction" xml:space="preserve">
+    <value>デバイスが接続されていない場合、このアプリはどうなりますか: 閉じる / 実行を続ける / アクションなし / カスタム</value>
+  </data>
+  <data name="Tip.Editor.DiscCustomApp" xml:space="preserve">
+    <value>取り外し時のアクションがカスタムの場合にのみ使用されます: デバイスが切断された後に起動するアプリ</value>
+  </data>
+  <data name="Tip.Editor.DiscForce" xml:space="preserve">
+    <value>猶予期間後に強制終了します。チェックを外した場合、閉じるリクエストを送信して待機します (アプリを閉じるアクションの場合のみ)</value>
+  </data>
+  <data name="Tip.Editor.Drag" xml:space="preserve">
+    <value>ドラッグして並べ替えます。条件を条件グループ行の下にドロップしてそのグループに移動するか、外側にドロップしてルートに戻します。</value>
+  </data>
+  <data name="Tip.Editor.DryRunDraft" xml:space="preserve">
+    <value>保存されていないドラフトが保存せずに一致するものをプレビューする</value>
+  </data>
+  <data name="Tip.Editor.EditSelected" xml:space="preserve">
+    <value>選択した条件または条件グループを編集します</value>
+  </data>
+  <data name="Tip.Editor.Enabled" xml:space="preserve">
+    <value>チェックを外すと、ルールは保持されますがトリガーされません。</value>
+  </data>
+  <data name="Tip.Editor.ExecCooldown" xml:space="preserve">
+    <value>2 つのトリガー間の最小間隔 (ミリ秒)、デバイスのジッターによる開始/停止の繰り返しを防止</value>
+  </data>
+  <data name="Tip.Editor.ExecDelay" xml:space="preserve">
+    <value>条件が満たされた後、実行する前にこのミリ秒間待機します。遅延中に状況が悪化した場合はキャンセルされます</value>
+  </data>
+  <data name="Tip.Editor.ExecMaxTriggers" xml:space="preserve">
+    <value>トリガーの最大数。 0 は無制限を意味し、1 は最初のトリガーのみを意味します。トリガー数はデーモンの再起動後も保持されます (累積)。</value>
+  </data>
+  <data name="Tip.Editor.ExecRearm" xml:space="preserve">
+    <value>条件が成り立っている間、N ミリ秒ごとに再実行。0 = 繰り返さない（クールダウンとは別）</value>
+  </data>
+  <data name="周期重执行" xml:space="preserve">
+    <value>再武装間隔</value>
+  </data>
+  <data name="前五项单位为毫秒，均填 0 表示不限制；触发计数跨后台服务重启保留。" xml:space="preserve">
+    <value>最初の 5 つの項目はミリ秒単位で、0 = 制限なし。トリガー数はデーモンの再起動後も保持されます。</value>
+  </data>
+  <data name="Tip.Editor.ExecReconnectGrace" xml:space="preserve">
+    <value>切断アクションをキャンセルするには、切断からこの数ミリ秒以内に再接続します。 0 はすぐに実行します</value>
+  </data>
+  <data name="Tip.Editor.ExecTimeEnd" xml:space="preserve">
+    <value>終了時刻 HH:MM; start に等しいとは、一日中を意味します</value>
+  </data>
+  <data name="Tip.Editor.ExecTimeStart" xml:space="preserve">
+    <value>開始時刻 HH:MM;終了時刻が開始時刻より早いということは、真夜中を越えることを意味します</value>
+  </data>
+  <data name="Tip.Editor.ExecTimeWindow" xml:space="preserve">
+    <value>ルールがトリガーされるときのみを制限します。すでにウィンドウの外で起動されているプログラムを決して閉じません</value>
+  </data>
+  <data name="Tip.Editor.FormCancel" xml:space="preserve">
+    <value>この編集を破棄してリストに戻ります</value>
+  </data>
+  <data name="Tip.Editor.FormSave" xml:space="preserve">
+    <value>この項目を保存してリストに戻る</value>
+  </data>
+  <data name="Tip.Editor.ImportStartup" xml:space="preserve">
+    <value>システムのスタートアップエントリ/インストールされているプログラムからアプリを選択して追加します</value>
+  </data>
+  <data name="Tip.Editor.KnownSsid" xml:space="preserve">
+    <value>現在関連付けられている SSID を選択するか、任意の SSID を入力します。アクティブな接続のみが使用され、近くのネットワークはスキャンされません</value>
+  </data>
+  <data name="Tip.Editor.LinkState" xml:space="preserve">
+    <value>有線 NIC 物理リンク: 接続済み = ケーブルが接続されており、リンクがアップしています。切断 = ケーブルが抜かれているか、リンクがダウンしています (無効な NIC は除外されます)。</value>
+  </data>
+  <data name="Tip.Editor.Logic" xml:space="preserve">
+    <value>すべて満たす＝全子条件が成立、いずれか満たす＝1つ以上が成立、否定は子条件1つ推奨</value>
+  </data>
+  <data name="Tip.Editor.MatchKind" xml:space="preserve">
+    <value>デバイスごとに ID またはグループが一致します。プロパティによってカテゴリと名前/ラベルおよびその他の属性が一致し、まだ表示されていないデバイスをカバーします</value>
+  </data>
+  <data name="Tip.Editor.Name" xml:space="preserve">
+    <value>ルールリストとログに表示されるルール名</value>
+  </data>
+  <data name="Tip.Editor.NameMode" xml:space="preserve">
+    <value>名前の一致方法: を含む / 正確な / ワイルドカード / 正規表現 / を含まない (デフォルトでは大文字と小文字が区別されません)</value>
+  </data>
+  <data name="Tip.Editor.Priority" xml:space="preserve">
+    <value>複数のルールが一致する場合の実行順序。最初に小さいランを実行する</value>
+  </data>
+  <data name="Tip.Editor.PropertyKey" xml:space="preserve">
+    <value>比較するデバイス属性 (ラベル / SSID / ドライブレター / 容量 / モデル / IP…)</value>
+  </data>
+  <data name="Tip.Editor.PropertyMode" xml:space="preserve">
+    <value>属性値の照合方法: を含む / 正確な / ワイルドカード / 正規表現 / を含まない</value>
+  </data>
+  <data name="Tip.Editor.PropertyValue" xml:space="preserve">
+    <value>属性値。一般的な値 (media=volume、mounted=1…) が候補として提供され、フリーテキストも許可されます</value>
+  </data>
+  <data name="Tip.Editor.RestoreStartup" xml:space="preserve">
+    <value>このルールによって引き継がれた、または無効になったスタートアップ エントリを Windows のデフォルトに復元します。</value>
+  </data>
+  <data name="Tip.Editor.RootLogic" xml:space="preserve">
+    <value>最上位の条件をどのように組み合わせるか。条件グループはルート内のネストされたコンテナです</value>
+  </data>
+  <data name="Tip.Editor.RowAddChild" xml:space="preserve">
+    <value>条件グループのみ: このグループ内にデバイス条件を直接追加します。</value>
+  </data>
+  <data name="Tip.Editor.RowDelete" xml:space="preserve">
+    <value>このエントリを削除します</value>
+  </data>
+  <data name="Tip.Editor.RowDisable" xml:space="preserve">
+    <value>このエントリを無効にする (保持されていますが非アクティブです)</value>
+  </data>
+  <data name="Tip.Editor.RowEdit" xml:space="preserve">
+    <value>このエントリを編集する</value>
+  </data>
+  <data name="Tip.Editor.RowEnable" xml:space="preserve">
+    <value>このエントリを再度有効にします</value>
+  </data>
+  <data name="Tip.Editor.RowMoveToGroup" xml:space="preserve">
+    <value>この項目を条件グループに移動するか、ルートに戻します。グループ行の下にドラッグすることもできます</value>
+  </data>
+  <data name="Tip.Editor.Save" xml:space="preserve">
+    <value>ルールを保存し、リスト (条件、アプリ、サービス) に戻ります。</value>
+  </data>
+  <data name="Tip.Editor.ServiceAskUser" xml:space="preserve">
+    <value>チェックを入れると、本サービスの開始・停止前に確認を求めます</value>
+  </data>
+  <data name="Tip.Editor.ServiceInput" xml:space="preserve">
+    <value>サービス名または表示名の一部を入力して、ローカル サービスをフィルタリングします。</value>
+  </data>
+  <data name="Tip.Editor.SpecificKind" xml:space="preserve">
+    <value>デバイス種別ごとの条件（リンク／SSID／同種台数）。「なし」なら各デバイスを個別に判定</value>
+  </data>
+  <data name="Tip.Editor.SsidMode" xml:space="preserve">
+    <value>SSID 一致モード: 正確 / を含む / 含まない / ワイルドカード / 正規表現 (デフォルトでは大文字と小文字が区別されません)</value>
+  </data>
+  <data name="Tip.Editor.SsidPattern" xml:space="preserve">
+    <value>照合する SSID テキスト。空の場合、connected-to は任意の SSID として動作し、disconnected-from は none として動作します。</value>
+  </data>
+  <data name="Tip.Editor.State" xml:space="preserve">
+    <value>この条件で必要なデバイスの状態 (接続/切断/すべて…)</value>
+  </data>
+  <data name="Tip.Editor.SubType" xml:space="preserve">
+    <value>選択したカテゴリ内でタイプを絞り込みます。 Any はその中のすべての型を意味します</value>
+  </data>
+  <data name="Tip.Editor.SvcConnect" xml:space="preserve">
+    <value>デバイス接続時のサービスアクション: なし / 開始 / 停止</value>
+  </data>
+  <data name="Tip.Editor.SvcDisconnect" xml:space="preserve">
+    <value>デバイス切断時のサービスアクション: 実行を継続/停止/開始</value>
+  </data>
+  <data name="Tip.Editor.WifiMode" xml:space="preserve">
+    <value>現在関連付けられている SSID を確認します。特定の SSID に接続または切断するには名前が必要です。任意 / いいえ SSID はありません</value>
+  </data>
+  <data name="Tip.Log.Export" xml:space="preserve">
+    <value>現在のログをテキスト ファイルにエクスポートします</value>
+  </data>
+  <data name="Tip.Log.FilterLevel" xml:space="preserve">
+    <value>ログレベルによるフィルタリング（すべて/エラー/警告/情報）</value>
+  </data>
+  <data name="Tip.Log.HistFilter" xml:space="preserve">
+    <value>実行結果によるフィルタリング（すべて/成功/失敗）</value>
+  </data>
+  <data name="事件日志" xml:space="preserve">
+    <value>イベントログ</value>
+  </data>
+  <data name="执行历史" xml:space="preserve">
+    <value>実行履歴</value>
+  </data>
+  <data name="Tip.Log.Search" xml:space="preserve">
+    <value>イベントテキスト、デバイス名、ルール名、または結果によるフィルタリング</value>
+  </data>
+  <data name="Tip.Overview.ToggleMonitor" xml:space="preserve">
+    <value>バックグラウンドのデバイス監視を一時停止または再開する</value>
+  </data>
+  <data name="Tip.Rule.Copy" xml:space="preserve">
+    <value>このルールを複製します (名前には「コピー」という接尾辞が付きます)</value>
+  </data>
+  <data name="Tip.Rule.Delete" xml:space="preserve">
+    <value>このルールを削除します (確認を求められ、元に戻すことはできません)</value>
+  </data>
+  <data name="Tip.Rule.Diagnose" xml:space="preserve">
+    <value>各ルールの条件評価、現在の状態、最後のトリガー/失敗の理由の読み取り専用ビュー。これを使用して、ルールが起動しなかった理由を調べます。</value>
+  </data>
+  <data name="Tip.Rule.DryRun" xml:space="preserve">
+    <value>何も起動したり停止したりせずに、どのルールが現在一致するか、どのアクションと遅延が実行されるかをプレビューします。保存する前に役立ちます。</value>
+  </data>
+  <data name="Tip.Rule.Edit" xml:space="preserve">
+    <value>ルールエディタを開いて条件とアクションを変更します</value>
+  </data>
+  <data name="Tip.Rule.FilterState" xml:space="preserve">
+    <value>有効な状態でフィルターします: すべて / 有効 / 無効。リストにのみ影響し、ルール スイッチは変更されません。</value>
+  </data>
+  <data name="Tip.Rule.New" xml:space="preserve">
+    <value>自動化ルールを作成します。トリガー条件 (デバイス/ネットワーク/イベント ソース) とアプリケーションまたはサービスのアクションを設定します。デーモンは保存されると自動的に実行します。</value>
+  </data>
+  <data name="Tip.Rule.RowEnable" xml:space="preserve">
+    <value>このルールを有効または無効にします (すぐに有効になります)</value>
+  </data>
+  <data name="Tip.Rule.Search" xml:space="preserve">
+    <value>ルール名または説明によってリストをリアルタイムでフィルタリングします。すべてのルールを表示するには、ボックスをクリアします。</value>
+  </data>
+  <data name="Tip.Rule.Test" xml:space="preserve">
+    <value>このルールを今すぐ 1 回実行します (実際にアプリ/サービスを起動します)</value>
+  </data>
+  <data name="Tip.Settings.AutoStart" xml:space="preserve">
+    <value>Windows にサインインするときにアプリとバックグラウンド サービスを開始する</value>
+  </data>
+  <data name="Tip.Settings.BrowseLogDir" xml:space="preserve">
+    <value>ログ ファイルが保存されるフォルダーを選択します。デフォルトは、実行可能ファイルの隣のログ ディレクトリです (デフォルトを使用するには空のままにします)</value>
+  </data>
+  <data name="Tip.Settings.Debounce" xml:space="preserve">
+    <value>状態変更後、短い羽ばたきを除外するために待機するミリ秒数</value>
+  </data>
+  <data name="Tip.Settings.DupSuppress" xml:space="preserve">
+    <value>このウィンドウ内で同じデバイスから繰り返されるイベントを削除します</value>
+  </data>
+  <data name="Tip.Settings.EnableLogging" xml:space="preserve">
+    <value>デバイスイベントとルール実行をログファイルに書き込みます</value>
+  </data>
+  <data name="Tip.Settings.Export" xml:space="preserve">
+    <value>後でインポートできるように、完全な構成 (ルール、設定、デバイスのメタデータ) を JSON ファイルとしてエクスポートします。</value>
+  </data>
+  <data name="Tip.Settings.Import" xml:space="preserve">
+    <value>JSON 構成ファイルを選択し、違いをプレビューして、上書きして保存することを確認します。</value>
+  </data>
+  <data name="Tip.Settings.Language" xml:space="preserve">
+    <value>UI 言語 (システム / 中国語 (簡体字) / 中国語 (繁体字) / 英語、その他 8 言語)、再起動後に完全に適用されます</value>
+  </data>
+  <data name="Tip.Settings.LogLevel" xml:space="preserve">
+    <value>記録される最小レベル: エラー/警告/情報/デバッグ (進むにつれて詳細が増加します)</value>
+  </data>
+  <data name="Tip.Settings.LogMaxSize" xml:space="preserve">
+    <value>単一のログ ファイルの最大サイズ。それを超えると、-001/-002 にロールされます。 0は無制限を意味します</value>
+  </data>
+  <data name="Tip.Settings.LogRetention" xml:space="preserve">
+    <value>この日数より古いログを自動的に削除します</value>
+  </data>
+  <data name="Tip.Settings.McpEnable" xml:space="preserve">
+    <value>ローカル MCP インターフェイスを公開して、外部 AI エージェントがすべてのルールを作成/編集/管理できるようにします。保存後に有効になります</value>
+  </data>
+  <data name="Tip.Settings.McpPort" xml:space="preserve">
+    <value>MCP サーバー ポート (127.0.0.1 のみ)、デフォルトは 9377</value>
+  </data>
+  <data name="Tip.Settings.McpToken" xml:space="preserve">
+    <value>ベアラートークン認証。認証なしの場合は空のままにします (ループバックのみの保護)</value>
+  </data>
+  <data name="Tip.Settings.McpTest" xml:space="preserve">
+    <value>現在のポートとトークンを使用して MCP 接続をテストします</value>
+  </data>
+  <data name="Tip.Settings.MinTrayClose" xml:space="preserve">
+    <value>ウィンドウを閉じると、ウィンドウがトレイに表示されなくなります。モニタリングは継続して実行されます</value>
+  </data>
+  <data name="Tip.Settings.MinTrayStart" xml:space="preserve">
+    <value>ウィンドウを表示せずにシステムトレイに最小化して起動します</value>
+  </data>
+  <data name="Tip.Settings.OpenDir" xml:space="preserve">
+    <value>ファイルエクスプローラーで構成ディレクトリを開きます</value>
+  </data>
+  <data name="Tip.Settings.Reset" xml:space="preserve">
+    <value>このページのすべての設定をデフォルトにリセットします (設定を保存をクリックします)。</value>
+  </data>
+  <data name="Tip.Settings.RestoreBackup" xml:space="preserve">
+    <value>バックアップ ファイルを選択し、相違点をプレビューして、構成全体を復元することを確認します。</value>
+  </data>
+  <data name="Tip.Settings.Revert" xml:space="preserve">
+    <value>保存されていない変更を破棄し、保存された設定を再ロードします</value>
+  </data>
+  <data name="Tip.Settings.RunAsAdmin" xml:space="preserve">
+    <value>アプリとデーモンを昇格して実行し、サービス アクションが UAC をスキップするようにします (最初に有効にするときに 1 回要求します)</value>
+  </data>
+  <data name="Tip.Settings.Save" xml:space="preserve">
+    <value>このページの変更を構成に書き込み、デーモンに適用します。</value>
+  </data>
+  <data name="Tip.Settings.StableCount" xml:space="preserve">
+    <value>同一のチェックが N 回連続して行われた場合にのみ状態を受け入れます。大きいほど安定しますが遅くなります</value>
+  </data>
+  <data name="Tip.Settings.Theme" xml:space="preserve">
+    <value>UI カラーテーマ (システム / ライト / ダーク)、すぐにプレビュー</value>
+  </data>
+  <data name="USB 打印机" xml:space="preserve">
+    <value>USBプリンター</value>
+  </data>
+  <data name="USB 防抖" xml:space="preserve">
+    <value>USB デバウンス</value>
+  </data>
+  <data name="USB 集线器" xml:space="preserve">
+    <value>USBハブ</value>
+  </data>
+  <data name="UiRefresh[{where}] 失败: {ex.GetType().Name}: {ex.Message}" xml:space="preserve">
+    <value>UiRefresh[{where}] が失敗しました: {ex.GetType().Name}: {ex.Message}</value>
+  </data>
+  <data name="U盘" xml:space="preserve">
+    <value>USBフラッシュドライブ</value>
+  </data>
+  <data name="WScript.Shell ProgID 不可用" xml:space="preserve">
+    <value>WScript.Shell ProgID が使用できません</value>
+  </data>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>プラグオービット</value>
+  </data>
+  <data name="Windows Named Pipe（带版本号的 JSON 消息）" xml:space="preserve">
+    <value>Windows 名前付きパイプ (バージョン管理された JSON メッセージ)</value>
+  </data>
+  <data name="daemon 协议版本不兼容（期望 " xml:space="preserve">
+    <value>デーモンプロトコルのバージョンの不一致 (予想される) </value>
+  </data>
+  <data name="daemon 已在运行，直接接入。" xml:space="preserve">
+    <value>デーモンはすでに実行されています。直接取り付けられています。</value>
+  </data>
+  <data name="daemon 提权同步失败：" xml:space="preserve">
+    <value>デーモン昇格の同期に失敗しました: </value>
+  </data>
+  <data name="daemon 未在 " xml:space="preserve">
+    <value>デーモンが以内に応答しませんでした </value>
+  </data>
+  <data name="daemon 未运行，尝试唤起… " xml:space="preserve">
+    <value>デーモンが実行されていません。起動中… </value>
+  </data>
+  <data name="daemon 管道未连接" xml:space="preserve">
+    <value>デーモンパイプが接続されていません</value>
+  </data>
+  <data name="daemon 返回错误: " xml:space="preserve">
+    <value>デーモンがエラーを返しました: </value>
+  </data>
+  <data name="ms 内响应 " xml:space="preserve">
+    <value> ミリ秒から </value>
+  </data>
+  <data name="　·　最近执行：" xml:space="preserve">
+    <value>　· 最終実行： </value>
+  </data>
+  <data name="　原名:" xml:space="preserve">
+    <value>　元の名前: </value>
+  </data>
+  <data name="　延迟：" xml:space="preserve">
+    <value>　遅れ： </value>
+  </data>
+  <data name="　最后可见 " xml:space="preserve">
+    <value>　最後に見た </value>
+  </data>
+  <data name="、" xml:space="preserve">
+    <value>、 </value>
+  </data>
+  <data name="。" xml:space="preserve">
+    <value>。</value>
+  </data>
+  <data name="「" xml:space="preserve">
+    <value>」</value>
+  </data>
+  <data name="「状态稳定次数」：连续 N 次一致才采信。" xml:space="preserve">
+    <value>「安定状態カウント」: N 回連続した一致チェックの後にのみ状態を受け入れます。</value>
+  </data>
+  <data name="「试运行」用于预览触发后的计划动作，本面板用于排查为什么触发或未触发。" xml:space="preserve">
+    <value>「ドライラン」では、トリガー後に計画されたアクションをプレビューします。このパネルでは、ルールがトリガーされた理由、またはトリガーされなかった理由が説明されます。</value>
+  </data>
+  <data name="」" xml:space="preserve">
+    <value>」</value>
+  </data>
+  <data name="」吗？" xml:space="preserve">
+    <value>「？</value>
+  </data>
+  <data name="」未设置名称。" xml:space="preserve">
+    <value>「名前はありません。」</value>
+  </data>
+  <data name="」请输入不小于 " xml:space="preserve">
+    <value>&quot; は以上の整数でなければなりません </value>
+  </data>
+  <data name="一级分类" xml:space="preserve">
+    <value>主なカテゴリ</value>
+  </data>
+  <data name="下次启动将以管理员权限运行（免 UAC）" xml:space="preserve">
+    <value>次回の起動は管理者として実行されます (UAC プロンプトなし)</value>
+  </data>
+  <data name="不动作（保持现状）" xml:space="preserve">
+    <value>何もしない（現在の状態を維持する）</value>
+  </data>
+  <data name="不执行" xml:space="preserve">
+    <value>アクションなし</value>
+  </data>
+  <data name="不执行动作" xml:space="preserve">
+    <value>何もしない</value>
+  </data>
+  <data name="不满足" xml:space="preserve">
+    <value>満たされていない</value>
+  </data>
+  <data name="与后台服务的连接已断开，等待重连。" xml:space="preserve">
+    <value>バックグラウンド サービスへの接続が失われました。再接続を待っています。</value>
+  </data>
+  <data name="专有设置会取代上方的「设备状态」逐台判断，直接对整个设备类别求值。" xml:space="preserve">
+    <value>専用設定は、上記のデバイスごとの「デバイス状態」チェックをオーバーライドし、デバイス カテゴリ全体を評価します。</value>
+  </data>
+  <data name="主界面" xml:space="preserve">
+    <value>メインUI</value>
+  </data>
+  <data name="主题" xml:space="preserve">
+    <value>テーマ</value>
+  </data>
+  <data name="事件" xml:space="preserve">
+    <value>イベント</value>
+  </data>
+  <data name="二级分类" xml:space="preserve">
+    <value>二次カテゴリー</value>
+  </data>
+  <data name="仅在指定时间窗内触发" xml:space="preserve">
+    <value>指定された時間枠内でのみトリガーします</value>
+  </data>
+  <data name="仅对本规则生效，随条件一起保存；同一设备在不同规则里可设不同策略。未设置时按「开机补触发一次」处理。" xml:space="preserve">
+    <value>このルールにのみ適用され、その条件とともに保存されます。同じデバイスが異なるルールで異なるポリシーを使用できます。未設定の場合は、「起動時に 1 回トリガー」が使用されます。</value>
+  </data>
+  <data name="仅快照（不触发，等后续插拔）" xml:space="preserve">
+    <value>スナップショットのみ (トリガーなし、次のプラグ/アンプラグを待ちます)</value>
+  </data>
+  <data name="仅按当前已连接的 SSID 判断，不扫描附近网络；没有无线网卡时本条件不成立。" xml:space="preserve">
+    <value>近くのネットワークをスキャンせずに、現在接続されている SSID のみを確認します。 Wi-Fi アダプターが存在しない場合、この条件は当てはまりません。</value>
+  </data>
+  <data name="仅条件组可用：直接在本组内新增一条设备条件" xml:space="preserve">
+    <value> 条件グループのみ: このグループ内にデバイス条件を直接追加します。</value>
+  </data>
+  <data name="介质" xml:space="preserve">
+    <value>メディア</value>
+  </data>
+  <data name="从 Windows 启动项导入" xml:space="preserve">
+    <value>Windows スタートアップ エントリからインポートする</value>
+  </data>
+  <data name="从启动项导入" xml:space="preserve">
+    <value>起動時からインポート</value>
+  </data>
+  <data name="从备份还原" xml:space="preserve">
+    <value>バックアップから復元する</value>
+  </data>
+  <data name="从备份还原预览" xml:space="preserve">
+    <value>バックアップからの復元のプレビュー</value>
+  </data>
+  <data name="从未执行" xml:space="preserve">
+    <value>決して実行されない</value>
+  </data>
+  <data name="以管理员权限启动" xml:space="preserve">
+    <value>管理者として起動する</value>
+  </data>
+  <data name="以管理员身份运行" xml:space="preserve">
+    <value>管理者として実行</value>
+  </data>
+  <data name="任一" xml:space="preserve">
+    <value>のいずれか</value>
+  </data>
+  <data name="任一已连接" xml:space="preserve">
+    <value>接続されているもの</value>
+  </data>
+  <data name="任一满足" xml:space="preserve">
+    <value>満たされたもの</value>
+  </data>
+  <data name="任务计划 COM 不可用" xml:space="preserve">
+    <value>タスク スケジューラ COM が使用不可</value>
+  </data>
+  <data name="任意" xml:space="preserve">
+    <value>どれでも</value>
+  </data>
+  <data name="任意分类" xml:space="preserve">
+    <value>任意のカテゴリ</value>
+  </data>
+  <data name="任意设备" xml:space="preserve">
+    <value>あらゆるデバイス</value>
+  </data>
+  <data name="优先级" xml:space="preserve">
+    <value>優先度</value>
+  </data>
+  <data name="例如「显示器 大于 1」= 外接屏接入时成立。" xml:space="preserve">
+    <value>たとえば、外部モニターが接続されている場合、「ディスプレイ数 &gt; 1」が維持されます。</value>
+  </data>
+  <data name="例如：Spooler / Windows Audio / W32Time" xml:space="preserve">
+    <value>例: スプーラー / Windows オーディオ / W32Time</value>
+  </data>
+  <data name="例如：VS Code" xml:space="preserve">
+    <value>例: VS コード</value>
+  </data>
+  <data name="例如：接上键盘开工作区" xml:space="preserve">
+    <value>例: キーボードが接続されているときにワークスペースを起動します。</value>
+  </data>
+  <data name="保存" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="保存失败" xml:space="preserve">
+    <value>保存に失敗しました</value>
+  </data>
+  <data name="保存失败：" xml:space="preserve">
+    <value>保存に失敗しました: </value>
+  </data>
+  <data name="保存规则失败" xml:space="preserve">
+    <value>ルールの保存に失敗しました</value>
+  </data>
+  <data name="保存规则失败：" xml:space="preserve">
+    <value>ルールの保存に失敗しました: </value>
+  </data>
+  <data name="保存设置" xml:space="preserve">
+    <value>設定を保存する</value>
+  </data>
+  <data name="保持" xml:space="preserve">
+    <value>保つ</value>
+  </data>
+  <data name="保持运行" xml:space="preserve">
+    <value>走り続けてください</value>
+  </data>
+  <data name="保持运行（不处理）" xml:space="preserve">
+    <value>走り続ける（何もしない）</value>
+  </data>
+  <data name="保留天数" xml:space="preserve">
+    <value>保存日数</value>
+  </data>
+  <data name="保证" xml:space="preserve">
+    <value>単一インスタンス</value>
+  </data>
+  <data name="保证单实例" xml:space="preserve">
+    <value>単一インスタンス</value>
+  </data>
+  <data name="信息" xml:space="preserve">
+    <value>情報</value>
+  </data>
+  <data name="修改后点右上角保存，或点「取消编辑」放弃本次改动" xml:space="preserve">
+    <value>編集後に右上の「保存」をクリックするか、「キャンセル」をクリックして変更を破棄します。</value>
+  </data>
+  <data name="停止" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="停止中" xml:space="preserve">
+    <value>停止中</value>
+  </data>
+  <data name="停止服务" xml:space="preserve">
+    <value>サービスを停止する</value>
+  </data>
+  <data name="停止服务 " xml:space="preserve">
+    <value>サービスを停止する </value>
+  </data>
+  <data name="全选" xml:space="preserve">
+    <value>すべて選択</value>
+  </data>
+  <data name="JSON 行文件" xml:space="preserve">
+    <value>JSONラインファイル</value>
+  </data>
+  <data name="共 {0} 条执行记录" xml:space="preserve">
+    <value>{0} 件の実行記録</value>
+  </data>
+  <data name="复制此条记录" xml:space="preserve">
+    <value>この記録をコピーする</value>
+  </data>
+  <data name="当前没有可导出的执行记录" xml:space="preserve">
+    <value>エクスポートする実行レコードがありません</value>
+  </data>
+  <data name="执行历史暂时无法读取：" xml:space="preserve">
+    <value>実行履歴は一時的に利用できません: </value>
+  </data>
+  <data name="暂无匹配的执行记录" xml:space="preserve">
+    <value>一致する実行レコードはありません</value>
+  </data>
+  <data name="未知规则" xml:space="preserve">
+    <value>不明なルール</value>
+  </data>
+  <data name="全部" xml:space="preserve">
+    <value>全て</value>
+  </data>
+  <data name="全部分组" xml:space="preserve">
+    <value>すべてのグループ</value>
+  </data>
+  <data name="全部已断开" xml:space="preserve">
+    <value>すべて切断されました</value>
+  </data>
+  <data name="全部已连接" xml:space="preserve">
+    <value>すべて接続されています</value>
+  </data>
+  <data name="全部满足" xml:space="preserve">
+    <value>全員揃った</value>
+  </data>
+  <data name="全部状态" xml:space="preserve">
+    <value>すべての州</value>
+  </data>
+  <data name="全部类型" xml:space="preserve">
+    <value>全種類</value>
+  </data>
+  <data name="全部规则" xml:space="preserve">
+    <value>すべてのルール</value>
+  </data>
+  <data name="共 " xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="共 {0} 条记录（保留 {1} 天）" xml:space="preserve">
+    <value>{0} エントリ (保持期間: {1} 日)</value>
+  </data>
+  <data name="关于" xml:space="preserve">
+    <value>バージョン情報</value>
+  </data>
+  <data name="关闭" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
+  <data name="关闭程序" xml:space="preserve">
+    <value>プログラムを閉じる</value>
+  </data>
+  <data name="关闭程序（" xml:space="preserve">
+    <value>後でアプリを閉じます </value>
+  </data>
+  <data name="关闭窗口时最小化到托盘（不退出）" xml:space="preserve">
+    <value>ウィンドウを閉じるときにトレイを最小化します (終了しない)</value>
+  </data>
+  <data name="其中 " xml:space="preserve">
+    <value>このうち、 </value>
+  </data>
+  <data name="内还没有条件，请往组内添加设备条件或删除该组。" xml:space="preserve">
+    <value> 条件は含まれていません。デバイス条件を追加するか、グループを削除します。</value>
+  </data>
+  <data name="决定组内多个子条件的组合方式；取反 = 至少一个子条件不满足" xml:space="preserve">
+    <value>グループ内の子条件をどのように組み合わせるかを決定します。否定 = 少なくとも 1 つの子条件が満たされていません</value>
+  </data>
+  <data name="决定组内子条件的组合方式；取反 = 至少一个子条件不满足（建议只放一个子条件）" xml:space="preserve">
+    <value>このグループの子条件をどのように組み合わせるか。どれも = 少なくとも 1 人の子供が満たされていません (1 人の子供を維持することが推奨されます)</value>
+  </data>
+  <data name="冷却时间" xml:space="preserve">
+    <value>クールダウン</value>
+  </data>
+  <data name="分组" xml:space="preserve">
+    <value> グループ</value>
+  </data>
+  <data name="分组「" xml:space="preserve">
+    <value>グループ &quot;</value>
+  </data>
+  <data name="分组：" xml:space="preserve">
+    <value>グループ： </value>
+  </data>
+  <data name="切换后需重启应用生效" xml:space="preserve">
+    <value>この変更を有効にするには、アプリを再起動してください</value>
+  </data>
+  <data name="切换监控状态失败：" xml:space="preserve">
+    <value>監視の切り替えに失敗しました: </value>
+  </data>
+  <data name="列表里显示的名称；留空则使用设备原始名称" xml:space="preserve">
+    <value>リストに表示される名前。デバイスの元の名前を使用するには空のままにしてください</value>
+  </data>
+  <data name="删除" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="删除规则" xml:space="preserve">
+    <value>ルールの削除</value>
+  </data>
+  <data name="删除规则失败" xml:space="preserve">
+    <value>ルールの削除に失敗しました</value>
+  </data>
+  <data name="删除这一条" xml:space="preserve">
+    <value>このエントリを削除します</value>
+  </data>
+  <data name="别名" xml:space="preserve">
+    <value>エイリアス</value>
+  </data>
+  <data name="刷新服务列表" xml:space="preserve">
+    <value>サービスリストを更新する</value>
+  </data>
+  <data name="前三项单位为毫秒，均填 0 表示不限制；次数上限在 daemon 重启后重置。" xml:space="preserve">
+    <value>最初の 3 つの値はミリ秒単位です。 0 は無制限を意味します。デーモンが再起動すると、トリガーの上限がリセットされます。</value>
+  </data>
+  <data name="勾选的设备已不在列表中，请重新勾选。" xml:space="preserve">
+    <value>選択したデバイスはリストに表示されなくなります。もう一度選択してください。</value>
+  </data>
+  <data name="包含" xml:space="preserve">
+    <value>含まれています</value>
+  </data>
+  <data name="匹配属性" xml:space="preserve">
+    <value>一致プロパティ</value>
+  </data>
+  <data name="匹配方式" xml:space="preserve">
+    <value>マッチモード</value>
+  </data>
+  <data name="单实例" xml:space="preserve">
+    <value>単一インスタンス</value>
+  </data>
+  <data name="单文件上限 (KB)" xml:space="preserve">
+    <value>最大ファイルサイズ (KB)</value>
+  </data>
+  <data name="卷标" xml:space="preserve">
+    <value>ボリュームラベル</value>
+  </data>
+  <data name="卷标 " xml:space="preserve">
+    <value>ボリュームラベル </value>
+  </data>
+  <data name="原启动项已处于启用状态" xml:space="preserve">
+    <value>元のスタートアップ エントリはすでに有効になっています</value>
+  </data>
+  <data name="取反" xml:space="preserve">
+    <value>否定する</value>
+  </data>
+  <data name="取反（" xml:space="preserve">
+    <value>どれも(</value>
+  </data>
+  <data name="取消" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="取消忽略" xml:space="preserve">
+    <value>無視しない</value>
+  </data>
+  <data name="取消忽略 " xml:space="preserve">
+    <value>無視しない </value>
+  </data>
+  <data name="取消忽略此设备" xml:space="preserve">
+    <value>このデバイスを無視する</value>
+  </data>
+  <data name="取消编辑" xml:space="preserve">
+    <value>編集をキャンセルする</value>
+  </data>
+  <data name="取消选择" xml:space="preserve">
+    <value>選択をクリア</value>
+  </data>
+  <data name="另有 " xml:space="preserve">
+    <value>さらに、 </value>
+  </data>
+  <data name="台满足状态，" xml:space="preserve">
+    <value> デバイスのマッチング状態、 </value>
+  </data>
+  <data name="台设备。" xml:space="preserve">
+    <value> 台。</value>
+  </data>
+  <data name="台，" xml:space="preserve">
+    <value> 台、 </value>
+  </data>
+  <data name="同时禁用所选 Windows 启动项（保留原名称，之后可点「恢复自启动」还原）" xml:space="preserve">
+    <value>また、選択した Windows スタートアップ エントリを無効にします (元の名前は保持されます。後で「自動起動の復元」を使用して復元できます)。</value>
+  </data>
+  <data name="同类设备接入数量" xml:space="preserve">
+    <value>このタイプの接続されたデバイスの数</value>
+  </data>
+  <data name="名称" xml:space="preserve">
+    <value>名前</value>
+  </data>
+  <data name="名称匹配（设备名/网卡名/别名，留空不限）" xml:space="preserve">
+    <value>名前の一致 (デバイス名 / アダプター名 / エイリアス、空白 = 任意)</value>
+  </data>
+  <data name="名称模式" xml:space="preserve">
+    <value>名前パターン</value>
+  </data>
+  <data name="后台服务" xml:space="preserve">
+    <value>バックグラウンドサービス</value>
+  </data>
+  <data name="后台服务已连接" xml:space="preserve">
+    <value>デーモンが接続されました</value>
+  </data>
+  <data name="后台服务未连接" xml:space="preserve">
+    <value>デーモンが接続されていません</value>
+  </data>
+  <data name="否" xml:space="preserve">
+    <value>いいえ</value>
+  </data>
+  <data name="含 " xml:space="preserve">
+    <value>含まれています </value>
+  </data>
+  <data name="启动" xml:space="preserve">
+    <value>開始</value>
+  </data>
+  <data name="启动 Everything" xml:space="preserve">
+    <value> すべてを起動する</value>
+  </data>
+  <data name="启动 Terminal" xml:space="preserve">
+    <value> 起動ターミナル</value>
+  </data>
+  <data name="启动中" xml:space="preserve">
+    <value>起動</value>
+  </data>
+  <data name="启动延迟（毫秒）" xml:space="preserve">
+    <value>起動遅延 (ミリ秒)</value>
+  </data>
+  <data name="启动文件夹（公共）" xml:space="preserve">
+    <value>起動フォルダ(全ユーザー)</value>
+  </data>
+  <data name="启动文件夹（当前用户）" xml:space="preserve">
+    <value>起動フォルダ（現在のユーザー）</value>
+  </data>
+  <data name="启动时最小化到托盘" xml:space="preserve">
+    <value>起動時にトレイに最小化する</value>
+  </data>
+  <data name="启动服务" xml:space="preserve">
+    <value>サービス開始</value>
+  </data>
+  <data name="启动服务 " xml:space="preserve">
+    <value>サービス開始 </value>
+  </data>
+  <data name="启动程序" xml:space="preserve">
+    <value>プログラムを起動する</value>
+  </data>
+  <data name="启动项名称为空，无法禁用" xml:space="preserve">
+    <value>スタートアップ エントリ名が空です。無効にできません</value>
+  </data>
+  <data name="启用" xml:space="preserve">
+    <value>有効にする</value>
+  </data>
+  <data name="启用日志记录" xml:space="preserve">
+    <value>ロギングを有効にする</value>
+  </data>
+  <data name="过滤投屏与网络发现设备（DLNA / UPnP / WSD）" xml:space="preserve">
+    <value>キャストおよびネットワーク検出デバイスのフィルタリング (DLNA / UPnP / WSD)</value>
+  </data>
+  <data name="启用此规则" xml:space="preserve">
+    <value>このルールを有効にする</value>
+  </data>
+  <data name="启用规则" xml:space="preserve">
+    <value>有効なルール</value>
+  </data>
+  <data name="周末" xml:space="preserve">
+    <value>週末</value>
+  </data>
+  <data name="命中 " xml:space="preserve">
+    <value> 一致した </value>
+  </data>
+  <data name="命令行参数" xml:space="preserve">
+    <value>コマンドライン引数</value>
+  </data>
+  <data name="唤起后管道仍未就绪。" xml:space="preserve">
+    <value>デーモンを起動した後もパイプの準備ができていません。</value>
+  </data>
+  <data name="唤起失败（找不到 daemon 或启动被拦截）。" xml:space="preserve">
+    <value>デーモンの起動に失敗しました (見つからないかブロックされました)。</value>
+  </data>
+  <data name="唤起成功，已接入。" xml:space="preserve">
+    <value>デーモンが起動して接続されました。</value>
+  </data>
+  <data name="回退演示数据源。" xml:space="preserve">
+    <value>デモ データ ソースにフォールバックします。</value>
+  </data>
+  <data name="在组内新建条件" xml:space="preserve">
+    <value>グループ内の新しい状態</value>
+  </data>
+  <data name="型号" xml:space="preserve">
+    <value>モデル</value>
+  </data>
+  <data name="型号 " xml:space="preserve">
+    <value>モデル </value>
+  </data>
+  <data name="基于此设备自动生成规则" xml:space="preserve">
+    <value>このデバイスからルールを作成する</value>
+  </data>
+  <data name="填写匹配方式与设备状态后点右上角保存" xml:space="preserve">
+    <value> 一致モードとデバイスの状態を入力し、右上の [保存] をクリックします。</value>
+  </data>
+  <data name="填写名称与程序路径后点右上角保存" xml:space="preserve">
+    <value>名前とプログラムのパスを入力し、右上の「保存」をクリックします。</value>
+  </data>
+  <data name="复制" xml:space="preserve">
+    <value>重複</value>
+  </data>
+  <data name="复制规则失败" xml:space="preserve">
+    <value>ルールの複製に失敗しました</value>
+  </data>
+  <data name="外接显示器断开时关闭全屏游戏" xml:space="preserve">
+    <value>外部ディスプレイが切断されたときに全画面表示のゲームを終了する</value>
+  </data>
+  <data name="外观" xml:space="preserve">
+    <value>外観</value>
+  </data>
+  <data name="外设" xml:space="preserve">
+    <value>周辺</value>
+  </data>
+  <data name="多实例策略" xml:space="preserve">
+    <value>インスタンスポリシー</value>
+  </data>
+  <data name="多实例：" xml:space="preserve">
+    <value>インスタンス: </value>
+  </data>
+  <data name="多选工具条" xml:space="preserve">
+    <value> 複数選択ツールバー</value>
+  </data>
+  <data name="大于" xml:space="preserve">
+    <value>より大きい</value>
+  </data>
+  <data name="大于等于" xml:space="preserve">
+    <value>以上</value>
+  </data>
+  <data name="失败" xml:space="preserve">
+    <value>失敗した</value>
+  </data>
+  <data name="存储" xml:space="preserve">
+    <value>ストレージ</value>
+  </data>
+  <data name="存在未指定设备的条件，请补全或删除。" xml:space="preserve">
+    <value>一部の条件にはデバイスが設定されていません。完了するか削除してください。</value>
+  </data>
+  <data name="存在未选择服务名的服务动作，请补全或删除。" xml:space="preserve">
+    <value>一部のサービス アクションにはサービス名が設定されていません。完了するか削除してください。</value>
+  </data>
+  <data name="完成" xml:space="preserve">
+    <value>終わり</value>
+  </data>
+  <data name="完整配置（规则 / 设置 / 设备元数据）已导出到 " xml:space="preserve">
+    <value>完全な構成 (ルール / 設定 / デバイス メタ) が次の場所にエクスポートされました </value>
+  </data>
+  <data name="实时设备状态与识别信息" xml:space="preserve">
+    <value>ライブデバイスのステータスと識別</value>
+  </data>
+  <data name="剩余容量" xml:space="preserve">
+    <value>フリースペース</value>
+  </data>
+  <data name="容量" xml:space="preserve">
+    <value>容量</value>
+  </data>
+  <data name="容量 " xml:space="preserve">
+    <value>容量 </value>
+  </data>
+  <data name="容量文本" xml:space="preserve">
+    <value>容量テキスト</value>
+  </data>
+  <data name="宽限期（毫秒）" xml:space="preserve">
+    <value>猶予期間 (ミリ秒)</value>
+  </data>
+  <data name="导入失败：" xml:space="preserve">
+    <value>インポートに失敗しました: </value>
+  </data>
+  <data name="导入失败：所选启动项均无法解析出目标程序。" xml:space="preserve">
+    <value>インポートに失敗しました: 選択されたスタートアップ エントリをターゲット プログラムに解決できませんでした。</value>
+  </data>
+  <data name="导入成功，已覆盖并写盘" xml:space="preserve">
+    <value>インポートは成功しました。設定が上書きされて保存されました</value>
+  </data>
+  <data name="导入所选" xml:space="preserve">
+    <value>選択したインポート</value>
+  </data>
+  <data name="导入配置" xml:space="preserve">
+    <value>構成をインポートする</value>
+  </data>
+  <data name="导入配置预览" xml:space="preserve">
+    <value>インポート構成のプレビュー</value>
+  </data>
+  <data name="导入：" xml:space="preserve">
+    <value>輸入： </value>
+  </data>
+  <data name="导出失败：" xml:space="preserve">
+    <value>エクスポートに失敗しました: </value>
+  </data>
+  <data name="导出日志" xml:space="preserve">
+    <value>ログのエクスポート</value>
+  </data>
+  <data name="导出配置" xml:space="preserve">
+    <value>設定のエクスポート</value>
+  </data>
+  <data name="将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。&#10;未保存的设置修改将丢失。" xml:space="preserve">
+    <value> アプリは管理者として再起動されます。現在 1 つの UAC 確認が必要であり、今後の起動では UAC プロンプトは表示されません。&#10;保存されていない設定変更は失われます。</value>
+  </data>
+  <data name="将以管理员身份重启应用：本次需要一次 UAC 确认，之后启动不再弹 UAC。\n未保存的设置修改将丢失。" xml:space="preserve">
+    <value> アプリは管理者として再起動されます。現在 1 つの UAC 確認が必要であり、今後の起動では UAC プロンプトは表示されません。&#10;保存されていない設定変更は失われます。</value>
+  </data>
+  <data name="将删除提权计划任务，并以标准权限重启应用。&#10;未保存的设置修改将丢失。" xml:space="preserve">
+    <value> 昇格されたスケジュールされたタスクは削除され、アプリは標準の権限で再起動されます。&#10;保存されていない設定変更は失われます。</value>
+  </data>
+  <data name="将删除提权计划任务，并以标准权限重启应用。\n未保存的设置修改将丢失。" xml:space="preserve">
+    <value> 昇格されたスケジュールされたタスクは削除され、アプリは標準の権限で再起動されます。&#10;保存されていない設定変更は失われます。</value>
+  </data>
+  <data name="将启动" xml:space="preserve">
+    <value>起動します</value>
+  </data>
+  <data name="将所有设置恢复为默认值？需点击「保存设置」后写入。" xml:space="preserve">
+    <value>すべての設定をデフォルトにリセットしますか? 「設定を保存」をクリックして書き込みます。</value>
+  </data>
+  <data name="小于" xml:space="preserve">
+    <value>未満</value>
+  </data>
+  <data name="小于等于" xml:space="preserve">
+    <value>以下</value>
+  </data>
+  <data name="尚无排除条件。新建条件时勾选「添加为排除条件」即可加入。" xml:space="preserve">
+    <value>除外条件はまだありません。条件を追加する場合は「除外として追加」にチェックを入れてください。</value>
+  </data>
+  <data name="尚无触发条件。点上方「新建条件」添加第一个条件。" xml:space="preserve">
+    <value>発動条件はまだありません。上の「新しい条件」をクリックして最初の条件を追加します。</value>
+  </data>
+  <data name="尚未检测到设备，可到「设备」页扫描。" xml:space="preserve">
+    <value>まだデバイスが検出されていません。 [デバイス] ページを開いてスキャンします。</value>
+  </data>
+  <data name="尚未绑定服务。点上方「新建服务」添加动作。" xml:space="preserve">
+    <value>バインドされたサービスはまだありません。アクションを追加するには、上の「新しいサービス」をクリックします。</value>
+  </data>
+  <data name="尚未绑定程序。点上方「新建程序」添加，或用「从启动项导入」批量添加。" xml:space="preserve">
+    <value>バインドされたプログラムはまだありません。上の「新しいプログラム」をクリックするか、「スタートアップからインポート」を使用して一括で追加します。</value>
+  </data>
+  <data name="属性" xml:space="preserve">
+    <value>財産</value>
+  </data>
+  <data name="属性值（留空不限）" xml:space="preserve">
+    <value>プロパティ値 (空白 = 任意)</value>
+  </data>
+  <data name="属性模式" xml:space="preserve">
+    <value>プロパティパターン</value>
+  </data>
+  <data name="工作日" xml:space="preserve">
+    <value>平日</value>
+  </data>
+  <data name="工作目录" xml:space="preserve">
+    <value>作業ディレクトリ</value>
+  </data>
+  <data name="已" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="已保存条件。" xml:space="preserve">
+    <value>条件が保存されました。</value>
+  </data>
+  <data name="已保存条件组。" xml:space="preserve">
+    <value>条件グループが保存されました。</value>
+  </data>
+  <data name="已停止" xml:space="preserve">
+    <value>停止しました</value>
+  </data>
+  <data name="已关闭管理员运行，之后启动回到标准权限。" xml:space="preserve">
+    <value>管理者の実行は無効になっています。将来の開始では標準の権利が使用されます。</value>
+  </data>
+  <data name="已删除 " xml:space="preserve">
+    <value>削除されました </value>
+  </data>
+  <data name="已删除该条目。" xml:space="preserve">
+    <value> エントリを削除しました。</value>
+  </data>
+  <data name="已勾选 " xml:space="preserve">
+    <value>選択済み </value>
+  </data>
+  <data name="已匹配" xml:space="preserve">
+    <value>一致しました</value>
+  </data>
+  <data name="已取消导入，配置未改动" xml:space="preserve">
+    <value>輸入はキャンセルされました。設定は変更されていません</value>
+  </data>
+  <data name="已取消管理员授权" xml:space="preserve">
+    <value>管理者の同意がキャンセルされました</value>
+  </data>
+  <data name="已取消管理员授权，保持以标准权限运行。" xml:space="preserve">
+    <value>管理者の同意がキャンセルされました。標準権限で実行します。</value>
+  </data>
+  <data name="已取消编辑。" xml:space="preserve">
+    <value>編集がキャンセルされました。</value>
+  </data>
+  <data name="已启用" xml:space="preserve">
+    <value>有効</value>
+  </data>
+  <data name="已在运行，将激活已有窗口" xml:space="preserve">
+    <value>すでに実行中です。既存のウィンドウをアクティブにします</value>
+  </data>
+  <data name="已在运行，按策略询问用户" xml:space="preserve">
+    <value>すでに実行中です。ポリシーにはユーザーに尋ねるとあります</value>
+  </data>
+  <data name="已在运行，按策略跳过" xml:space="preserve">
+    <value>すでに実行中です。ポリシーによりスキップされました</value>
+  </data>
+  <data name="已处理" xml:space="preserve">
+    <value>加工済み</value>
+  </data>
+  <data name="已完成" xml:space="preserve">
+    <value>完了</value>
+  </data>
+  <data name="已导入 " xml:space="preserve">
+    <value>輸入品 </value>
+  </data>
+  <data name="已导出 {0} 条日志到 {1}" xml:space="preserve">
+    <value>{0} エントリを {1} にエクスポートしました</value>
+  </data>
+  <data name="已将 " xml:space="preserve">
+    <value>移転しました </value>
+  </data>
+  <data name="已忽略" xml:space="preserve">
+    <value>無視されました</value>
+  </data>
+  <data name="已恢复 Windows 启动项：" xml:space="preserve">
+    <value>復元された Windows スタートアップ エントリ: </value>
+  </data>
+  <data name="已把 " xml:space="preserve">
+    <value>移転しました </value>
+  </data>
+  <data name="已挂载" xml:space="preserve">
+    <value>取り付け済み</value>
+  </data>
+  <data name="已提交，但回读值不一致（daemon 可能未接续配置）。" xml:space="preserve">
+    <value>送信されましたが、リードバックが異なります (デーモンが構成を保持していない可能性があります)。</value>
+  </data>
+  <data name="已提交，回读失败：" xml:space="preserve">
+    <value>提出済み。リードバックが失敗しました: </value>
+  </data>
+  <data name="已插入时的启动策略" xml:space="preserve">
+    <value>プラグイン時にポリシーを起動する</value>
+  </data>
+  <data name="已断开" xml:space="preserve">
+    <value>切断されました</value>
+  </data>
+  <data name="已新增" xml:space="preserve">
+    <value>追加した </value>
+  </data>
+  <data name="已暂停" xml:space="preserve">
+    <value>一時停止中</value>
+  </data>
+  <data name="已更新" xml:space="preserve">
+    <value>更新されました </value>
+  </data>
+  <data name="已有运行实例，按策略跳过" xml:space="preserve">
+    <value>実行中のインスタンスが存在します。ポリシーによりスキップされました</value>
+  </data>
+  <data name="已注册免 UAC 提权任务，之后启动均以管理员运行。" xml:space="preserve">
+    <value>昇格タスクが登録されました。今後は UAC なしで管理者として実行されます。</value>
+  </data>
+  <data name="已禁用" xml:space="preserve">
+    <value>無効</value>
+  </data>
+  <data name="已运行则跳过" xml:space="preserve">
+    <value>実行中の場合はスキップします</value>
+  </data>
+  <data name="已连接" xml:space="preserve">
+    <value>接続済み</value>
+  </data>
+  <data name="已连接设备" xml:space="preserve">
+    <value>接続されたデバイス</value>
+  </data>
+  <data name="已退出编辑并放弃未保存的更改。" xml:space="preserve">
+    <value>編集を終了し、保存されていない変更を破棄しました。</value>
+  </data>
+  <data name="已选 " xml:space="preserve">
+    <value>選択済み </value>
+  </data>
+  <data name="已选 {0} 台设备" xml:space="preserve">
+    <value>{0} 台のデバイスを選択済み</value>
+  </data>
+  <data name="已重试" xml:space="preserve">
+    <value>再試行しました</value>
+  </data>
+  <data name="常规" xml:space="preserve">
+    <value>一般的な</value>
+  </data>
+  <data name="常规行为、外观、监控与数据维护" xml:space="preserve">
+    <value>一般的な動作、外観、監視、およびデータのメンテナンス</value>
+  </data>
+  <data name="应用" xml:space="preserve">
+    <value>アプリケーション</value>
+  </data>
+  <data name="延迟中" xml:space="preserve">
+    <value>遅れています</value>
+  </data>
+  <data name="延迟（毫秒）" xml:space="preserve">
+    <value>遅延 (ミリ秒)</value>
+  </data>
+  <data name="建规则" xml:space="preserve">
+    <value>ルールの作成</value>
+  </data>
+  <data name="开启后应用与监控 daemon 以管理员运行，规则触发的服务启停不再弹 UAC；首次开启需一次 UAC 确认（注册提权计划任务）并重启应用。" xml:space="preserve">
+    <value>有効にすると、UI と監視デーモンが管理者として実行され、サービス アクションによって UAC プロンプトがトリガーされなくなります。初回セットアップでは、1 回の UAC 確認 (昇格されたスケジュールされたタスクの登録) とアプリの再起動が必要です。</value>
+  </data>
+  <data name="开始" xml:space="preserve">
+    <value>開始</value>
+  </data>
+  <data name="开机自动启动（随 Windows 登录）" xml:space="preserve">
+    <value>Windows で自動的に起動する</value>
+  </data>
+  <data name="开机补触发一次（满足即执行）" xml:space="preserve">
+    <value>起動時に 1 回トリガー (満足すれば実行)</value>
+  </data>
+  <data name="异常" xml:space="preserve">
+    <value>例外</value>
+  </data>
+  <data name="引用: " xml:space="preserve">
+    <value>参照元: </value>
+  </data>
+  <data name="当前以标准权限运行，服务控制等提权操作将按需弹 UAC" xml:space="preserve">
+    <value>標準の権限で実行します。サービス制御などの高度なアクションにより、必要に応じて UAC が要求されます</value>
+  </data>
+  <data name="当前以管理员权限运行（本次为手动提权，尚未注册免 UAC 任务）" xml:space="preserve">
+    <value>管理者として実行中 (このセッションは手動で昇格、UAC タスクは登録されていません)</value>
+  </data>
+  <data name="当前以管理员权限运行；此后所有启动均免 UAC" xml:space="preserve">
+    <value>管理者として実行します。今後の起動はすべて UAC をスキップします</value>
+  </data>
+  <data name="当前在线" xml:space="preserve">
+    <value>現在オンライン中</value>
+  </data>
+  <data name="当前条件求值" xml:space="preserve">
+    <value>現状評価</value>
+  </data>
+  <data name="当前条件组" xml:space="preserve">
+    <value>現状グループ</value>
+  </data>
+  <data name="当前没有可导出的日志记录" xml:space="preserve">
+    <value>エクスポートするログ エントリがありません</value>
+  </data>
+  <data name="当前设备状态" xml:space="preserve">
+    <value>現在のデバイスのステータス</value>
+  </data>
+  <data name="当前：" xml:space="preserve">
+    <value>現在： </value>
+  </data>
+  <data name="快捷方式无目标路径" xml:space="preserve">
+    <value>ショートカットにターゲット パスがありません</value>
+  </data>
+  <data name="忽略" xml:space="preserve">
+    <value>無視する</value>
+  </data>
+  <data name="忽略 " xml:space="preserve">
+    <value>無視する </value>
+  </data>
+  <data name="忽略此设备" xml:space="preserve">
+    <value>このデバイスを無視する</value>
+  </data>
+  <data name="忽略设备" xml:space="preserve">
+    <value>デバイスを無視する</value>
+  </data>
+  <data name="总线" xml:space="preserve">
+    <value>バス</value>
+  </data>
+  <data name="恢复" xml:space="preserve">
+    <value>再開する</value>
+  </data>
+  <data name="恢复中" xml:space="preserve">
+    <value>再開中</value>
+  </data>
+  <data name="恢复失败：" xml:space="preserve">
+    <value>復元に失敗しました: </value>
+  </data>
+  <data name="恢复标准权限" xml:space="preserve">
+    <value>標準権限を復元する</value>
+  </data>
+  <data name="恢复监控" xml:space="preserve">
+    <value>監視を再開する</value>
+  </data>
+  <data name="恢复自启动" xml:space="preserve">
+    <value>スタートアップ エントリを復元する</value>
+  </data>
+  <data name="恢复默认" xml:space="preserve">
+    <value>デフォルトに戻す</value>
+  </data>
+  <data name="恢复默认设置" xml:space="preserve">
+    <value>デフォルトにリセットする</value>
+  </data>
+  <data name="成功" xml:space="preserve">
+    <value>成功しました</value>
+  </data>
+  <data name="戴尔 U2723QE" xml:space="preserve">
+    <value>デル U2723QE</value>
+  </data>
+  <data name="所在组逻辑" xml:space="preserve">
+    <value>グループロジック</value>
+  </data>
+  <data name="手动" xml:space="preserve">
+    <value>マニュアル</value>
+  </data>
+  <data name="手动扫描设备" xml:space="preserve">
+    <value>デバイスを手動でスキャンする</value>
+  </data>
+  <data name="打印队列" xml:space="preserve">
+    <value>プリントキュー</value>
+  </data>
+  <data name="打开目录失败：" xml:space="preserve">
+    <value>フォルダーを開けませんでした: </value>
+  </data>
+  <data name="打开配置目录" xml:space="preserve">
+    <value>設定フォルダーを開く</value>
+  </data>
+  <data name="执行中" xml:space="preserve">
+    <value>実行中</value>
+  </data>
+  <data name="执行前向用户询问" xml:space="preserve">
+    <value>実行前にユーザーに確認する</value>
+  </data>
+  <data name="执行次数：" xml:space="preserve">
+    <value>実行: </value>
+  </data>
+  <data name="执行策略" xml:space="preserve">
+    <value>実行方針</value>
+  </data>
+  <data name="执行策略：" xml:space="preserve">
+    <value>実行ポリシー: </value>
+  </data>
+  <data name="批量删除" xml:space="preserve">
+    <value>選択したものを削除</value>
+  </data>
+  <data name="批量启用" xml:space="preserve">
+    <value>選択したものを有効にする</value>
+  </data>
+  <data name="批量禁用" xml:space="preserve">
+    <value>選択したものを無効にする</value>
+  </data>
+  <data name="把已选 " xml:space="preserve">
+    <value>選択したものを移動 </value>
+  </data>
+  <data name="把本条移动到指定的条件组，或移回根组；也可直接按住把手拖到组行下方" xml:space="preserve">
+    <value> この行を指定された条件グループに移動するか、ルートに戻します。ハンドルをグループ行の下にドラッグすることもできます</value>
+  </data>
+  <data name="把设备归入某个分组，便于筛选和用 group:分组名 作为规则条件；留空表示不分组" xml:space="preserve">
+    <value>デバイスをフィルタリングおよび group:&lt;name&gt; ルール条件のグループに追加します。グループがない場合は空のままにしておきます</value>
+  </data>
+  <data name="拔掉显示器关闭游戏" xml:space="preserve">
+    <value>ディスプレイが接続されていないときにゲームを終了する</value>
+  </data>
+  <data name="拖动排序" xml:space="preserve">
+    <value> ドラッグして並べ替えます</value>
+  </data>
+  <data name="指定设备" xml:space="preserve">
+    <value>特定のデバイス</value>
+  </data>
+  <data name="按分组" xml:space="preserve">
+    <value>グループ別</value>
+  </data>
+  <data name="按名称" xml:space="preserve">
+    <value>名前で</value>
+  </data>
+  <data name="按属性匹配" xml:space="preserve">
+    <value>プロパティによる一致</value>
+  </data>
+  <data name="按无线网卡当前连接的 SSID 判断，不扫描附近网络；没有无线网卡时本条件不成立。" xml:space="preserve">
+    <value>Wi-Fi アダプターの現在の SSID に基づきます。近くのネットワークはスキャンされません。 Wi-Fi アダプターが存在しない場合は満たされません。</value>
+  </data>
+  <data name="按有线网卡物理链路判断，取代上方设备状态；禁用的网卡不计入「未连接」。" xml:space="preserve">
+    <value>有線アダプターの物理リンクに基づいて、上記のデバイス状態を置き換えます。無効になっているアダプターは切断されたものとしてカウントされません。</value>
+  </data>
+  <data name="按类型" xml:space="preserve">
+    <value>種類別</value>
+  </data>
+  <data name="按连接状态" xml:space="preserve">
+    <value>接続状態別</value>
+  </data>
+  <data name="按键" xml:space="preserve">
+    <value>鍵</value>
+  </data>
+  <data name="排除条件" xml:space="preserve">
+    <value>除外条件</value>
+  </data>
+  <data name="排除条件 —— 命中，本规则被否决：" xml:space="preserve">
+    <value>除外 — 一致、ルール拒否: </value>
+  </data>
+  <data name="排除条件 —— 未命中，不拦截触发：" xml:space="preserve">
+    <value>除外 - 一致しません、トリガーはブロックされません: </value>
+  </data>
+  <data name="排除条件仅用于命中时否决规则，不参与开机启动策略。" xml:space="preserve">
+    <value>除外は、一致した場合にのみルールを拒否します。これらはブートスタート ポリシーには参加しません。</value>
+  </data>
+  <data name="排除条件（任一命中即否决）—— 命中，本规则被否决：" xml:space="preserve">
+    <value>除外 (任意の一致拒否) — 一致、ルール拒否: </value>
+  </data>
+  <data name="排除条件（任一命中即否决）—— 未命中，不拦截触发：" xml:space="preserve">
+    <value>除外 (一致拒否) — 一致せず、トリガーはブロックされません: </value>
+  </data>
+  <data name="接上键盘开工作区" xml:space="preserve">
+    <value>キーボード接続時に仕事用アプリを開く</value>
+  </data>
+  <data name="接入数量" xml:space="preserve">
+    <value>接続数</value>
+  </data>
+  <data name="接入数量 " xml:space="preserve">
+    <value>接続数 </value>
+  </data>
+  <data name="接入数量阈值请输入 0~64 的整数。" xml:space="preserve">
+    <value>接続数のしきい値は 0 ～ 64 の整数である必要があります。</value>
+  </data>
+  <data name="描述（可选）" xml:space="preserve">
+    <value>説明 (オプション)</value>
+  </data>
+  <data name="提权任务删除失败，可尝试以管理员运行后再关闭此开关。" xml:space="preserve">
+    <value>昇格タスクの削除に失敗しました。管理者として実行してみて、再度オフに切り替えてください。</value>
+  </data>
+  <data name="提权操作失败：" xml:space="preserve">
+    <value>昇格に失敗しました: </value>
+  </data>
+  <data name="提示窗口" xml:space="preserve">
+    <value>プロンプトウィンドウ</value>
+  </data>
+  <data name="提示：" xml:space="preserve">
+    <value>ヒント： </value>
+  </data>
+  <data name="提示：U盘/移动硬盘/SD 卡以卷标、盘符、容量匹配；卷实体继承物理盘分类，插入后等待挂载完成再匹配卷标。下方「接入数量」可限定插入台数。" xml:space="preserve">
+    <value>ヒント: USB ドライブ/ポータブル ディスク/SD カードは、ボリューム ラベル、ドライブ文字、容量によって一致します。ボリューム項目はディスク カテゴリを継承し、マウントの完了後にラベルと一致します。以下の「接続数」により、挿入する数が制限されます。</value>
+  </data>
+  <data name="提示：「全部满足」= 组内每个子条件都成立；「任一满足」= 至少一个成立；「取反」= 至少一个子条件不成立（等价于「非全部满足」，建议只放一个子条件）。根组逻辑在返回列表后直接修改。点右上角「保存」写回列表，「取消编辑」放弃本次改动。" xml:space="preserve">
+    <value>ヒント: 「すべて満たされた」 = すべての子の条件が成立します。 「満たされたもの」 = 少なくとも 1 つが成立します。 「否定」 = 少なくとも 1 つの子条件が満たされていません (「すべてが満たされていない」と同等、単一の子条件を使用します)。リストに戻った後、ルート グループ ロジックを直接編集できます。 「保存」をクリックして確定するか、「キャンセル」をクリックして編集を破棄します。</value>
+  </data>
+  <data name="提示：一条规则可绑定多个服务，按列表顺序依次执行。勾选多项可批量禁用/启用/删除；按住行尾把手拖动可调整执行顺序；行尾「⋯」提供单条操作；设备拔出时选择「保持运行」可让服务继续在后台工作。" xml:space="preserve">
+    <value>ヒント: ルールは複数のサービスをバインドし、リスト順に実行できます。一括で無効化/有効化/削除するには複数の行を選択します。行の末尾にあるハンドルをドラッグして順序を変更します。 「...」は行ごとのアクションを提供します。デバイスの切断時に「実行を続ける」を選択すると、サービスがバックグラウンドで継続されます。</value>
+  </data>
+  <data name="提示：一条规则可绑定多个程序，按列表顺序依次启动。勾选多项可批量禁用/启用/删除；按住行尾把手拖动可调整启动顺序；行尾「⋯」提供单条操作；点「编辑所选」进入编辑页。" xml:space="preserve">
+    <value>ヒント: ルールは、リスト順に起動される複数のプログラムをバインドできます。一括で無効化/有効化/削除するには複数の行を選択します。行の末尾にあるハンドルをドラッグして順序を変更します。 「...」は行ごとのアクションを提供します。 「選択したものを編集」をクリックしてエディタを開きます。</value>
+  </data>
+  <data name="新设备按属性匹配即可；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式。" xml:space="preserve">
+    <value>新しいデバイスはプロパティで照合できます。ラベル／SSID は含む・完全一致・ワイルドカード・正規表現・含まないの 5 モードに対応。</value>
+  </data>
+  <data name="提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入）。" xml:space="preserve">
+    <value>ヒント: モデルまたはデバイス ID による一致が表示されます。以下の「同種接続数」は例: 「1より大きい」（外部ディスプレイが接続されている）。</value>
+  </data>
+  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。名称/SSID 支持包含、精确、通配符、正则、不包含五种模式。" xml:space="preserve">
+    <value>ヒント: 有線アダプターでは、接続/切断されたリンク状態が提供されます。 Wi-Fi アダプターは、特定の SSID または任意の SSID への接続/切断を提供します。名前/SSID のサポートは、含むモード、正確なモード、ワイルドカード モード、含まないモード、および正規表現モードです。</value>
+  </data>
+  <data name="提示：点右上角「保存」写入列表，「取消编辑」放弃本次改动并返回列表。" xml:space="preserve">
+    <value>ヒント: 右上の「保存」をクリックしてリストにコミットするか、「編集をキャンセル」をクリックして破棄して戻ります。</value>
+  </data>
+  <data name="提示：选择一级分类后可选属性与专有设置随之变化；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。" xml:space="preserve">
+    <value>ヒント: 使用可能なプロパティと特定の設定は、最上位のカテゴリによって異なります。ボリューム ラベル/SSID のサポートは、含む、正確、ワイルドカード、含まない、および正規表現モード (デフォルトでは大文字と小文字が区別されません)。</value>
+  </data>
+  <data name="提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数。" xml:space="preserve">
+    <value>ヒント: マウス/キーボード/カメラ/マイクはデバイス名またはデバイス ID によって一致します。以下の「接続数」は、接続されるそのような周辺機器の数を制限します。</value>
+  </data>
+  <data name="插入与拔出动作均为「不动作」，该条目没有意义；请至少设置一个时机。" xml:space="preserve">
+    <value>接続アクションと切断アクションはどちらも「アクションなし」です。このエントリは無意味です。少なくとも 1 つのタイミングを設定します。</value>
+  </data>
+  <data name="搜索事件、设备或结果" xml:space="preserve">
+    <value>イベント、デバイス、または結果を検索する</value>
+  </data>
+  <data name="搜索程序名称或路径" xml:space="preserve">
+    <value>プログラム名またはパスを検索する</value>
+  </data>
+  <data name="搜索规则名称" xml:space="preserve">
+    <value>検索ルール名</value>
+  </data>
+  <data name="搜索设备名称或标识" xml:space="preserve">
+    <value>デバイス名またはIDを検索する</value>
+  </data>
+  <data name="摄像头" xml:space="preserve">
+    <value>カメラ</value>
+  </data>
+  <data name="操作说明：「条件组」是逻辑判断容器（全部满足 / 任一满足 / 取反），与设备页的「设备组」不是一回事。已有条件入组有三种方式：① 行尾「⋯ → 移入条件组」；② 勾选多项后点「移入条件组」批量转移；③ 按住行尾把手拖到组行下方自动入组（拖到组外即移回根组）。也可勾选条件组后点「新建条件」，或点组行「⋯ → 在组内新建条件」。「取反」= 组内至少有一个子条件不满足（建议只放一个子条件）。" xml:space="preserve">
+    <value>使用方法: 「条件グループ」は論理コンテナ (すべて満たされた/いずれか満たされた/否定) であり、[デバイス] ページの「デバイス グループ」とは異なります。既存の条件をグループに移動する 3 つの方法: (1) 行「... -&gt; 条件グループに移動」; (2) 複数の行を選択し、「条件グループに移動」をクリックします。 (3) 行ハンドルをグループ行の下にドラッグします (ドラッグするとルートに戻ります)。グループを選択して「新しい条件」をクリックするか、グループの「... -&gt; グループ内の新しい条件」を使用することもできます。 「否定」 = 少なくとも 1 つの子条件が満たされていません (1 つの子条件を使用します)。</value>
+  </data>
+  <data name="放弃更改" xml:space="preserve">
+    <value>変更を破棄する</value>
+  </data>
+  <data name="数据与维护" xml:space="preserve">
+    <value>データとメンテナンス</value>
+  </data>
+  <data name="整条规则的条件判断（根组）" xml:space="preserve">
+    <value>ルール全体（ルートグループ）の条件評価</value>
+  </data>
+  <data name="文本文件" xml:space="preserve">
+    <value>テキストファイル</value>
+  </data>
+  <data name="断开" xml:space="preserve">
+    <value>切断されました</value>
+  </data>
+  <data name="断开 SSID " xml:space="preserve">
+    <value>SSIDから切断されました </value>
+  </data>
+  <data name="断开: " xml:space="preserve">
+    <value>切断: </value>
+  </data>
+  <data name="断开不动作" xml:space="preserve">
+    <value>切断: アクションなし</value>
+  </data>
+  <data name="断开后执行自定义程序（延迟 " xml:space="preserve">
+    <value>切断後にカスタム プログラムを実行 (遅延) </value>
+  </data>
+  <data name="断开指定 SSID（当前未连接）" xml:space="preserve">
+    <value>指定したSSIDから切断されました（現在接続されていません）</value>
+  </data>
+  <data name="拔出时动作" xml:space="preserve">
+    <value>プラグを抜いたときのアクション</value>
+  </data>
+  <data name="拔出时启动的程序（自定义动作）" xml:space="preserve">
+    <value>プラグを抜いたときに起動するプログラム (カスタムアクション)</value>
+  </data>
+  <data name="新实例" xml:space="preserve">
+    <value>新しいインスタンス</value>
+  </data>
+  <data name="新建" xml:space="preserve">
+    <value>新しい</value>
+  </data>
+  <data name="新建实例" xml:space="preserve">
+    <value>新しいインスタンス</value>
+  </data>
+  <data name="新建服务" xml:space="preserve">
+    <value>新サービス</value>
+  </data>
+  <data name="新建服务动作" xml:space="preserve">
+    <value>新しいサービスアクション</value>
+  </data>
+  <data name="新建条件" xml:space="preserve">
+    <value>新品の状態</value>
+  </data>
+  <data name="新建条件组" xml:space="preserve">
+    <value>新しい条件グループ</value>
+  </data>
+  <data name="新建程序" xml:space="preserve">
+    <value>新しいプログラム</value>
+  </data>
+  <data name="新建规则" xml:space="preserve">
+    <value>新しいルール</value>
+  </data>
+  <data name="新条件将加入：" xml:space="preserve">
+    <value>新しい条件が以下に追加されます: </value>
+  </data>
+  <data name="新条件将加入：根组" xml:space="preserve">
+    <value>新しい条件が次の場所に追加されます: ルート グループ</value>
+  </data>
+  <data name="新组保存后为空组（永不成立），请再往组内添加设备条件；取反 = 至少一个子条件不满足" xml:space="preserve">
+    <value>新しいグループは空のまま (一度も満たされていない) 保存されます。それにデバイス条件を追加します。どれも = 少なくとも 1 人の子供に会っていない</value>
+  </data>
+  <data name="新规则" xml:space="preserve">
+    <value>新しいルール</value>
+  </data>
+  <data name="无法" xml:space="preserve">
+    <value>できません </value>
+  </data>
+  <data name="无法打开 HKLM 启动项审批键，请以管理员身份运行后重试" xml:space="preserve">
+    <value>HKLM 起動承認キーを開けません。管理者として実行して再試行してください</value>
+  </data>
+  <data name="无法打开启动项审批键" xml:space="preserve">
+    <value>起動承認キーが開けない</value>
+  </data>
+  <data name="无法打开启动项注册表键（HKLM 需要管理员权限）" xml:space="preserve">
+    <value>スタートアップ レジストリ キーを開けません (HKLM には管理者権限が必要です)</value>
+  </data>
+  <data name="无法打开操作菜单：" xml:space="preserve">
+    <value>行メニューを開けませんでした: </value>
+  </data>
+  <data name="无法确定程序路径" xml:space="preserve">
+    <value>アプリのパスを特定できません</value>
+  </data>
+  <data name="无线网络" xml:space="preserve">
+    <value>Wi-Fi</value>
+  </data>
+  <data name="无线网络 " xml:space="preserve">
+    <value>Wi-Fi </value>
+  </data>
+  <data name="无线网络：SSID 连接 / 断开" xml:space="preserve">
+    <value>Wi-Fi：SSID接続中／切断中</value>
+  </data>
+  <data name="无（按上方设备状态）" xml:space="preserve">
+    <value>なし (上記のデバイス状態を使用)</value>
+  </data>
+  <data name="日志" xml:space="preserve">
+    <value>ログ</value>
+  </data>
+  <data name="日志保留天数" xml:space="preserve">
+    <value>ログの保存日数</value>
+  </data>
+  <data name="日志单文件上限" xml:space="preserve">
+    <value>最大ログファイルサイズ</value>
+  </data>
+  <data name="日志暂时无法读取：" xml:space="preserve">
+    <value>ログが一時的に読み取れなくなります: </value>
+  </data>
+  <data name="日志目录" xml:space="preserve">
+    <value>ログディレクトリ</value>
+  </data>
+  <data name="日志等级" xml:space="preserve">
+    <value>ログレベル</value>
+  </data>
+  <data name="时间" xml:space="preserve">
+    <value>時間</value>
+  </data>
+  <data name="是" xml:space="preserve">
+    <value>はい</value>
+  </data>
+  <data name="隐藏分类" xml:space="preserve">
+    <value>隠しカテゴリ</value>
+  </data>
+  <data name="勾选要隐藏的分类" xml:space="preserve">
+    <value>非表示にするカテゴリを選択してください</value>
+  </data>
+  <data name="投屏与网络发现设备（DLNA / UPnP / WSD）" xml:space="preserve">
+    <value>キャストおよびネットワーク検出デバイス (DLNA / UPnP / WSD)</value>
+  </data>
+  <data name="Tip.Device.HiddenTypes" xml:space="preserve">
+    <value>非表示にするカテゴリにチェックを入れます。キャストおよびネットワーク検出デバイスはデフォルトで非表示になります</value>
+  </data>
+  <data name="显示器" xml:space="preserve">
+    <value>画面</value>
+  </data>
+  <data name="显示器布局变更" xml:space="preserve">
+    <value>表示レイアウト変更</value>
+  </data>
+  <data name="显示器防抖" xml:space="preserve">
+    <value>ディスプレイのデバウンス</value>
+  </data>
+  <data name="显示已忽略" xml:space="preserve">
+    <value>無視された表示</value>
+  </data>
+  <data name="暂停中" xml:space="preserve">
+    <value>一時停止中</value>
+  </data>
+  <data name="暂停监控" xml:space="preserve">
+    <value>監視を一時停止する</value>
+  </data>
+  <data name="暂无事件记录" xml:space="preserve">
+    <value>イベントはまだ記録されていません</value>
+  </data>
+  <data name="暂无匹配的日志记录" xml:space="preserve">
+    <value>一致するログエントリがありません</value>
+  </data>
+  <data name="暂无可诊断的规则。" xml:space="preserve">
+    <value>診断するためのルールはありません。</value>
+  </data>
+  <data name="暂无规则，点击「新建规则」开始创建" xml:space="preserve">
+    <value>まだルールはありません。 「新しいルール」をクリックしてルールを作成します</value>
+  </data>
+  <data name="更多" xml:space="preserve">
+    <value> もっと</value>
+  </data>
+  <data name="更多操作" xml:space="preserve">
+    <value> さらなるアクション</value>
+  </data>
+  <data name="更新规则" xml:space="preserve">
+    <value>更新ルール</value>
+  </data>
+  <data name="最小化启动" xml:space="preserve">
+    <value>最小化して開始</value>
+  </data>
+  <data name="最近事件" xml:space="preserve">
+    <value>最近の出来事</value>
+  </data>
+  <data name="最近相关日志" xml:space="preserve">
+    <value>最近の関連ログ</value>
+  </data>
+  <data name="最近结果：" xml:space="preserve">
+    <value>最終結果: </value>
+  </data>
+  <data name="最近结果：尚无执行记录" xml:space="preserve">
+    <value>最終結果: 実行されませんでした</value>
+  </data>
+  <data name="有未保存的修改" xml:space="preserve">
+    <value>未保存の変更</value>
+  </data>
+  <data name="有未保存的更改，点右上角保存" xml:space="preserve">
+    <value>保存されていない変更。右上の「保存」をクリックします</value>
+  </data>
+  <data name="有线网卡" xml:space="preserve">
+    <value>イーサネットアダプター</value>
+  </data>
+  <data name="有线网卡：连接 / 未连接" xml:space="preserve">
+    <value>イーサネットアダプタ: 接続/切断</value>
+  </data>
+  <data name="有线网络" xml:space="preserve">
+    <value>有線ネットワーク</value>
+  </data>
+  <data name="服务 " xml:space="preserve">
+    <value>サービス </value>
+  </data>
+  <data name="服务列表加载失败：" xml:space="preserve">
+    <value>サービスリストのロードに失敗しました: </value>
+  </data>
+  <data name="服务动作" xml:space="preserve">
+    <value>サービスアクション</value>
+  </data>
+  <data name="动作链步骤" xml:space="preserve">
+    <value>アクションチェーンステップ</value>
+  </data>
+  <data name="服务控制" xml:space="preserve">
+    <value>サービス制御</value>
+  </data>
+  <data name="服务目录中未找到该服务（可仍保存，规则触发时按名称尝试控制）。" xml:space="preserve">
+    <value>サービスがシステム カタログに見つかりません (保存は可能ですが、ルールがトリガーされると名前で制御しようとします)。</value>
+  </data>
+  <data name="服务（输入即按包含过滤服务名与显示名）" xml:space="preserve">
+    <value>サービス (サービス名と表示名をフィルタリングするために入力します)</value>
+  </data>
+  <data name="未分组" xml:space="preserve">
+    <value>グループ化されていない</value>
+  </data>
+  <data name="未处理异常已拦截（外部依赖不可用）：" xml:space="preserve">
+    <value>未処理の例外がキャッチされました (外部依存関係は利用できません): </value>
+  </data>
+  <data name="未扫描到 Windows 启动项。" xml:space="preserve">
+    <value>Windows スタートアップ エントリが見つかりません。</value>
+  </data>
+  <data name="未检测到运行实例，将启动" xml:space="preserve">
+    <value>実行中のインスタンスはありません。起動します</value>
+  </data>
+  <data name="未知" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="未知错误" xml:space="preserve">
+    <value>不明なエラー</value>
+  </data>
+  <data name="未绑定程序" xml:space="preserve">
+    <value>アプリバインドなし</value>
+  </data>
+  <data name="未设置程序路径，无法启动" xml:space="preserve">
+    <value>アプリのパスが設定されていません。起動できません</value>
+  </data>
+  <data name="未设置（默认开机补触发一次）" xml:space="preserve">
+    <value>未設定 (デフォルト: 起動時に 1 回トリガー)</value>
+  </data>
+  <data name="未运行" xml:space="preserve">
+    <value>稼働していない</value>
+  </data>
+  <data name="未连接" xml:space="preserve">
+    <value>切断されました</value>
+  </data>
+  <data name="未连接任何 SSID" xml:space="preserve">
+    <value>どのSSIDにも接続されていません</value>
+  </data>
+  <data name="未选择任何启动项。" xml:space="preserve">
+    <value>起動エントリが選択されていません。</value>
+  </data>
+  <data name="本条件将加入的组" xml:space="preserve">
+    <value>この条件で結合するグループ</value>
+  </data>
+  <data name="本组逻辑" xml:space="preserve">
+    <value>グループロジック</value>
+  </data>
+  <data name="本页尚未保存的修改也会丢失。" xml:space="preserve">
+    <value>このページの保存されていない変更も失われます。</value>
+  </data>
+  <data name="权限说明：启动或停止 Windows 服务通常需要管理员授权。规则触发时若权限不足，会弹出一次系统确认框（UAC）合并执行本条规则的全部服务动作；部分服务被禁用或不接受停止指令时会在日志中说明原因。" xml:space="preserve">
+    <value>権限: Windows サービスを開始または停止するには、通常、管理者権限が必要です。十分な権限を持たずにルールがトリガーされると、そのルールのすべてのサービス アクションをまとめて承認するための 1 つの UAC プロンプトが表示されます。サービスが無効になっている場合、または停止コマンドを拒否した場合、その理由がログに書き込まれます。</value>
+  </data>
+  <data name="条件「" xml:space="preserve">
+    <value>状態 &quot;</value>
+  </data>
+  <data name="条件提示-存储" xml:space="preserve">
+    <value>ヒント: USB ドライブ/ポータブル ディスク/SD カードは、ボリューム ラベル、ドライブ文字、容量によって一致します。ボリューム項目はディスク カテゴリを継承し、マウントの完了後にラベルと一致します。以下の「接続数」により、挿入する数が制限されます。</value>
+  </data>
+  <data name="条件未满足" xml:space="preserve">
+    <value>条件が満たされていません</value>
+  </data>
+  <data name="条件满足" xml:space="preserve">
+    <value>条件が満たされました</value>
+  </data>
+  <data name="条件组 " xml:space="preserve">
+    <value>条件グループ </value>
+  </data>
+  <data name="条件组「" xml:space="preserve">
+    <value>条件グループ「</value>
+  </data>
+  <data name="条件组：" xml:space="preserve">
+    <value>条件グループ: </value>
+  </data>
+  <data name="条件解释" xml:space="preserve">
+    <value>状態説明</value>
+  </data>
+  <data name="架构" xml:space="preserve">
+    <value>建築</value>
+  </data>
+  <data name="标准" xml:space="preserve">
+    <value>標準</value>
+  </data>
+  <data name="根组" xml:space="preserve">
+    <value>ルートグループ</value>
+  </data>
+  <data name="根组逻辑" xml:space="preserve">
+    <value>ルートグループロジック</value>
+  </data>
+  <data name="根组（" xml:space="preserve">
+    <value>ルートグループ (</value>
+  </data>
+  <data name="根组（移出条件组）" xml:space="preserve">
+    <value>ルートグループ（条件グループ外への移動）</value>
+  </data>
+  <data name="概览" xml:space="preserve">
+    <value>概要</value>
+  </data>
+  <data name="模拟刚插入（走完整插入链路）" xml:space="preserve">
+    <value>接続しただけのシミュレーション (完全なプラグイン フロー)</value>
+  </data>
+  <data name="次数上限" xml:space="preserve">
+    <value>トリガーキャップ</value>
+  </data>
+  <data name="正则" xml:space="preserve">
+    <value>正規表現</value>
+  </data>
+  <data name="正则 " xml:space="preserve">
+    <value>正規表現 </value>
+  </data>
+  <data name="正则表达式无效：" xml:space="preserve">
+    <value> 正規表現が無効です: </value>
+  </data>
+  <data name="正在加载系统服务列表…" xml:space="preserve">
+    <value>システムサービスリストを読み込み中…</value>
+  </data>
+  <data name="正在生效" xml:space="preserve">
+    <value>アクティブ</value>
+  </data>
+  <data name="正常" xml:space="preserve">
+    <value>普通</value>
+  </data>
+  <data name="此处只读展示所在组逻辑；若要修改，返回列表后点该组行「⋯ → 编辑条件组」" xml:space="preserve">
+    <value>ここではグループ ロジックは読み取り専用です。変更するには、リストに戻り、グループ行メニュー「⋯ → 条件グループの編集」を使用します。</value>
+  </data>
+  <data name="此操作不可撤销。" xml:space="preserve">
+    <value>これを元に戻すことはできません。</value>
+  </data>
+  <data name="此操作不可撤销（系统会自动保留最近 3 份备份）。" xml:space="preserve">
+    <value>これを元に戻すことはできません (システムは最後の 3 つのバックアップを自動的に保持します)。</value>
+  </data>
+  <data name="「关闭程序」先友好关闭，超时后按强制选项结束进程；其余动作按所选语义执行。" xml:space="preserve">
+    <value>「プログラムを閉じる」は、最初に正常な終了を試行し、猶予期間後に強制された場合はプロセスを終了します。他のアクションは、選択されたセマンティクスに従います。</value>
+  </data>
+  <data name="每天" xml:space="preserve">
+    <value>毎日</value>
+  </data>
+  <data name="没有匹配当前筛选条件的设备。" xml:space="preserve">
+    <value>現在のフィルターに一致するデバイスはありません。</value>
+  </data>
+  <data name="没有可移动的条件（可能已经在目标组中）。" xml:space="preserve">
+    <value>移動する条件はありません (すでにターゲット グループに含まれている可能性があります)。</value>
+  </data>
+  <data name="没有可试运行的规则。" xml:space="preserve">
+    <value>予行演習をするルールはありません。</value>
+  </data>
+  <data name="没有权限修改启动项，请检查文件或注册表权限。" xml:space="preserve">
+    <value>スタートアップ エントリを変更する権限がありません。ファイルまたはレジストリのアクセス許可を確認してください。</value>
+  </data>
+  <data name="没有权限写入系统级启动项（HKLM）。请以管理员身份运行主界面后再恢复。" xml:space="preserve">
+    <value>システムレベルのスタートアップエントリ (HKLM) を書き込む権限がありません。メイン UI を管理者として実行し、再度復元します。</value>
+  </data>
+  <data name="没有符合条件的日志记录" xml:space="preserve">
+    <value>現在のフィルタに一致するログ エントリはありません</value>
+  </data>
+  <data name="没有符合条件的程序" xml:space="preserve">
+    <value>現在のフィルターに一致するプログラムはありません</value>
+  </data>
+  <data name="浅色" xml:space="preserve">
+    <value>ライト</value>
+  </data>
+  <data name="测试" xml:space="preserve">
+    <value>テスト</value>
+  </data>
+  <data name="测试规则失败" xml:space="preserve">
+    <value>ルールのテストに失敗しました</value>
+  </data>
+  <data name="测试规则：" xml:space="preserve">
+    <value>テストルール: </value>
+  </data>
+  <data name="浏览…" xml:space="preserve">
+    <value>ブラウズ...</value>
+  </data>
+  <data name="消息" xml:space="preserve">
+    <value>メッセージ</value>
+  </data>
+  <data name="深色" xml:space="preserve">
+    <value>暗い</value>
+  </data>
+  <data name="添加为排除条件（满足包含条件但命中排除时不触发）" xml:space="preserve">
+    <value>除外として追加 (包含が一致し、除外も一致する場合はトリガーされません)</value>
+  </data>
+  <data name="清空排除" xml:space="preserve">
+    <value>除外を明確にする</value>
+  </data>
+  <data name="清除选择" xml:space="preserve">
+    <value>選択をクリア</value>
+  </data>
+  <data name="满足" xml:space="preserve">
+    <value>会った</value>
+  </data>
+  <data name="满足包含条件且未命中任何排除条件时才触发；多条排除之间为「任一命中即排除」" xml:space="preserve">
+    <value>包含条件が一致し、除外条件が一致しない場合にのみトリガーされます。単一の除外によってトリガーが阻止される</value>
+  </data>
+  <data name="演示数据源不支持导入配置" xml:space="preserve">
+    <value>デモ データ ソースは構成インポートをサポートしていません</value>
+  </data>
+  <data name="演示数据源不支持导出配置" xml:space="preserve">
+    <value>デモ データ ソースは構成のエクスポートをサポートしていません</value>
+  </data>
+  <data name="演示源：不执行真实操作" xml:space="preserve">
+    <value>デモソース: 実際のアクションは実行されません</value>
+  </data>
+  <data name="演示源：已模拟" xml:space="preserve">
+    <value>デモソース: シミュレート</value>
+  </data>
+  <data name="激活" xml:space="preserve">
+    <value>活性化</value>
+  </data>
+  <data name="激活已有窗口" xml:space="preserve">
+    <value>既存のウィンドウをアクティブにする</value>
+  </data>
+  <data name="版本 " xml:space="preserve">
+    <value>バージョン </value>
+  </data>
+  <data name="版本 1.0.0" xml:space="preserve">
+    <value>バージョン1.0.0</value>
+  </data>
+  <data name="版本与架构信息" xml:space="preserve">
+    <value>バージョンとアーキテクチャ</value>
+  </data>
+  <data name="状态" xml:space="preserve">
+    <value>状態</value>
+  </data>
+  <data name="状态未知" xml:space="preserve">
+    <value>状態不明</value>
+  </data>
+  <data name="状态稳定次数" xml:space="preserve">
+    <value>安定状態数</value>
+  </data>
+  <data name="生效说明：触发延迟期内条件若失效则取消本次执行；冷却时间按两次实际执行之间的间隔计算；重连宽限内设备重新连接会撤销断开动作，不关闭程序也不停止服务；次数上限仅统计当前 daemon 运行期间；时间窗只拦截触发，不会主动结束窗外已启动的程序。" xml:space="preserve">
+    <value>実行に関する注意事項: トリガー遅延中に条件の保持が停止した場合、保留中の実行はキャンセルされます。クールダウンは実際の実行の間に測定されます。猶予期間内に再接続すると切断アクションがキャンセルされるため、プログラムやサービスは停止されません。トリガーの上限は、現在のデーモン セッション内でのみカウントされます。タイム ウィンドウはトリガーをブロックしますが、ウィンドウ外ですでに開始されたプログラムは終了しません。</value>
+  </data>
+  <data name="用此设备新建规则" xml:space="preserve">
+    <value>このデバイスでルールを作成する</value>
+  </data>
+  <data name="界面语言" xml:space="preserve">
+    <value>UI言語</value>
+  </data>
+  <data name="界面语言已保存，重启应用后完全生效。" xml:space="preserve">
+    <value>UI言語が保存されました。アプリを再起動すると完全に有効になります。</value>
+  </data>
+  <data name="留空则使用设备原名称" xml:space="preserve">
+    <value>デバイスの元の名前を使用するには、空のままにしておきます</value>
+  </data>
+  <data name="留空表示未分组" xml:space="preserve">
+    <value>グループがない場合は空のままにしておきます</value>
+  </data>
+  <data name="监控" xml:space="preserve">
+    <value>監視</value>
+  </data>
+  <data name="监控状态" xml:space="preserve">
+    <value>監視状況</value>
+  </data>
+  <data name="盘符" xml:space="preserve">
+    <value>ドライブ文字</value>
+  </data>
+  <data name="盘符 " xml:space="preserve">
+    <value>ドライブ文字 </value>
+  </data>
+  <data name="看门狗已恢复 daemon 连接。" xml:space="preserve">
+    <value>ウォッチドッグはデーモン接続を復元しました。</value>
+  </data>
+  <data name="硬件事件与规则执行记录" xml:space="preserve">
+    <value>ハードウェア イベントとルールの実行履歴</value>
+  </data>
+  <data name="硬件事件驱动的应用程序启动管理器" xml:space="preserve">
+    <value>ハードウェアイベント駆動型のアプリケーションランチャー</value>
+  </data>
+  <data name="硬件事件驱动的应用自动化总览" xml:space="preserve">
+    <value>ハードウェア イベント駆動型の自動化の概要</value>
+  </data>
+  <data name="确定删除规则" xml:space="preserve">
+    <value>ルールの削除 </value>
+  </data>
+  <data name="确认删除" xml:space="preserve">
+    <value>削除の確認</value>
+  </data>
+  <data name="确认导入" xml:space="preserve">
+    <value>インポートの確認</value>
+  </data>
+  <data name="确认将覆盖当前全部规则、设置与设备元数据？" xml:space="preserve">
+    <value>これにより、現在のルール、設定、デバイスのメタデータがすべて上書きされます。続く？</value>
+  </data>
+  <data name="示例规则" xml:space="preserve">
+    <value>ルールの例</value>
+  </data>
+  <data name="禁用" xml:space="preserve">
+    <value>無効にする</value>
+  </data>
+  <data name="禁用这一条（保留但不再生效）" xml:space="preserve">
+    <value>このエントリを無効にする (保持されますが、有効ではなくなります)</value>
+  </data>
+  <data name="移入条件组" xml:space="preserve">
+    <value>条件グループに移動</value>
+  </data>
+  <data name="移到分组" xml:space="preserve">
+    <value>グループに移動</value>
+  </data>
+  <data name="移动" xml:space="preserve">
+    <value>動く</value>
+  </data>
+  <data name="移动 " xml:space="preserve">
+    <value>移転しました </value>
+  </data>
+  <data name="移动分组失败：" xml:space="preserve">
+    <value>グループへの移動に失敗しました: </value>
+  </data>
+  <data name="移动硬盘" xml:space="preserve">
+    <value>外付けハードドライブ</value>
+  </data>
+  <data name="程序: " xml:space="preserve">
+    <value>アプリ: </value>
+  </data>
+  <data name="程序「" xml:space="preserve">
+    <value>アプリ &quot;</value>
+  </data>
+  <data name="程序控制" xml:space="preserve">
+    <value>プログラム制御</value>
+  </data>
+  <data name="程序路径" xml:space="preserve">
+    <value>プログラムパス</value>
+  </data>
+  <data name="等于" xml:space="preserve">
+    <value>等しい</value>
+  </data>
+  <data name="等待 IPC 通道繁忙超时（另一请求未返回）" xml:space="preserve">
+    <value>ビジーな IPC チャネルの待機中にタイムアウトしました (別の要求が未処理)</value>
+  </data>
+  <data name="等待中" xml:space="preserve">
+    <value>待っている</value>
+  </data>
+  <data name="等待进程" xml:space="preserve">
+    <value>処理を待つ</value>
+  </data>
+  <data name="简体中文" xml:space="preserve">
+    <value>簡体字中国語</value>
+  </data>
+  <data name="繁體中文" xml:space="preserve">
+    <value>繁体字中国語</value>
+  </data>
+  <data name="管理员" xml:space="preserve">
+    <value>管理者</value>
+  </data>
+  <data name="管道已断开" xml:space="preserve">
+    <value>パイプが外れている</value>
+  </data>
+  <data name="类型" xml:space="preserve">
+    <value>タイプ</value>
+  </data>
+  <data name="精确" xml:space="preserve">
+    <value>ちょうど</value>
+  </data>
+  <data name="系统内共有 " xml:space="preserve">
+    <value>がある </value>
+  </data>
+  <data name="结束" xml:space="preserve">
+    <value>終わり</value>
+  </data>
+  <data name="结果" xml:space="preserve">
+    <value>結果</value>
+  </data>
+  <data name="统计满足上方分类/名称/属性筛选且已接入的设备台数，再与阈值比较。" xml:space="preserve">
+    <value>上記のカテゴリ/名前/プロパティ フィルターに一致する接続されているデバイスをカウントし、しきい値と比較します。</value>
+  </data>
+  <data name="编辑" xml:space="preserve">
+    <value>編集</value>
+  </data>
+  <data name="编辑所选" xml:space="preserve">
+    <value>選択したものを編集</value>
+  </data>
+  <data name="编辑服务动作" xml:space="preserve">
+    <value>サービスアクションの編集</value>
+  </data>
+  <data name="编辑条件" xml:space="preserve">
+    <value>編集条件</value>
+  </data>
+  <data name="编辑条件组" xml:space="preserve">
+    <value>条件グループの編集</value>
+  </data>
+  <data name="编辑程序" xml:space="preserve">
+    <value>アプリの編集</value>
+  </data>
+  <data name="编辑规则" xml:space="preserve">
+    <value>ルールの編集</value>
+  </data>
+  <data name="编辑这一条" xml:space="preserve">
+    <value>このエントリを編集する</value>
+  </data>
+  <data name="缺少来源信息，无法恢复" xml:space="preserve">
+    <value>ソース情報が欠落しています。復元できません</value>
+  </data>
+  <data name="网卡" xml:space="preserve">
+    <value>ネットワークアダプター</value>
+  </data>
+  <data name="网卡名" xml:space="preserve">
+    <value>アダプタ名</value>
+  </data>
+  <data name="网络" xml:space="preserve">
+    <value>ネットワーク</value>
+  </data>
+  <data name="罗技 M720 鼠标" xml:space="preserve">
+    <value>ロジクール M720 マウス</value>
+  </data>
+  <data name="罗技 USB 接收器" xml:space="preserve">
+    <value>ロジクール USB レシーバー</value>
+  </data>
+  <data name="耳机连接触发专注模式" xml:space="preserve">
+    <value>ヘッドセット接続時のフォーカスモード</value>
+  </data>
+  <data name="自动" xml:space="preserve">
+    <value>自動</value>
+  </data>
+  <data name="自动化规则" xml:space="preserve">
+    <value>自動化ルール</value>
+  </data>
+  <data name="自定义" xml:space="preserve">
+    <value>カスタム</value>
+  </data>
+  <data name="自定义动作" xml:space="preserve">
+    <value>カスタムアクション</value>
+  </data>
+  <data name="蓝牙" xml:space="preserve">
+    <value>ブルートゥース</value>
+  </data>
+  <data name="蓝牙扫描超时" xml:space="preserve">
+    <value>Bluetooth スキャンのタイムアウト</value>
+  </data>
+  <data name="蓝牙耳机连接后静音提醒（示例，未启用）" xml:space="preserve">
+    <value>Bluetooth ヘッドセット接続時に通知をミュートする (例: 無効)</value>
+  </data>
+  <data name="蓝牙防抖" xml:space="preserve">
+    <value>Bluetooth デバウンス</value>
+  </data>
+  <data name="蓝牙音频" xml:space="preserve">
+    <value>Bluetoothオーディオ</value>
+  </data>
+  <data name="蓝牙鼠标" xml:space="preserve">
+    <value>Bluetoothマウス</value>
+  </data>
+  <data name="规则: " xml:space="preserve">
+    <value>ルール： </value>
+  </data>
+  <data name="规则关联的程序与运行状态" xml:space="preserve">
+    <value>ルールにバインドされたプログラムとその実行ステータス</value>
+  </data>
+  <data name="规则变化：+" xml:space="preserve">
+    <value>ルール変更: +</value>
+  </data>
+  <data name="规则名称" xml:space="preserve">
+    <value>ルール名</value>
+  </data>
+  <data name="规则已拉起且仍在运行" xml:space="preserve">
+    <value>ルールに従って起動され、まだ実行中</value>
+  </data>
+  <data name="规则暂时无法读取：" xml:space="preserve">
+    <value>ルールが一時的に読めません: </value>
+  </data>
+  <data name="规则级执行策略" xml:space="preserve">
+    <value>ルールレベルの実行ポリシー</value>
+  </data>
+  <data name="规则触发" xml:space="preserve">
+    <value>ルールトリガー</value>
+  </data>
+  <data name="规则诊断" xml:space="preserve">
+    <value>ルール診断</value>
+  </data>
+  <data name="触发: " xml:space="preserve">
+    <value>トリガー： </value>
+  </data>
+  <data name="触发延迟" xml:space="preserve">
+    <value>トリガー遅延</value>
+  </data>
+  <data name="警告" xml:space="preserve">
+    <value>警告</value>
+  </data>
+  <data name="计划动作" xml:space="preserve">
+    <value>計画されたアクション</value>
+  </data>
+  <data name="设备" xml:space="preserve">
+    <value>デバイス</value>
+  </data>
+  <data name="设备ID" xml:space="preserve">
+    <value>デバイスID</value>
+  </data>
+  <data name="设备专有设置" xml:space="preserve">
+    <value>デバイス固有の設定</value>
+  </data>
+  <data name="设备列表暂时无法读取：" xml:space="preserve">
+    <value>デバイスリストが一時的に読み取れません: </value>
+  </data>
+  <data name="设备拔出时" xml:space="preserve">
+    <value>デバイス上でプラグを抜きます</value>
+  </data>
+  <data name="设备接入" xml:space="preserve">
+    <value>接続されたデバイス</value>
+  </data>
+  <data name="设备插入时" xml:space="preserve">
+    <value>デバイス上のプラグイン</value>
+  </data>
+  <data name="设备断开" xml:space="preserve">
+    <value>デバイスが切断されました</value>
+  </data>
+  <data name="设备拔出时 · 本程序的停止策略" xml:space="preserve">
+    <value>デバイスの取り外し時 - このプログラムの停止ポリシー</value>
+  </data>
+  <data name="设备标识（输入即按包含过滤，可手输未连接设备）" xml:space="preserve">
+    <value>デバイス ID (部分文字列でフィルタリングするタイプ。切断されたデバイスは手動で入力できます)</value>
+  </data>
+  <data name="设备状态" xml:space="preserve">
+    <value>デバイスの状態</value>
+  </data>
+  <data name="设备监控防抖（毫秒）：状态抖动过滤窗口" xml:space="preserve">
+    <value>デバイス デバウンス (ミリ秒): 状態のフラッピングをフィルターします。</value>
+  </data>
+  <data name="设备移除" xml:space="preserve">
+    <value>デバイスの取り外し</value>
+  </data>
+  <data name="设备：" xml:space="preserve">
+    <value>デバイス： </value>
+  </data>
+  <data name="设置" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="设置别名与分组" xml:space="preserve">
+    <value>エイリアスとグループを設定する</value>
+  </data>
+  <data name="设置别名与分组 · " xml:space="preserve">
+    <value>エイリアスとグループ · </value>
+  </data>
+  <data name="设置变化：" xml:space="preserve">
+    <value>設定変更: </value>
+  </data>
+  <data name="设置已与配置文件同步" xml:space="preserve">
+    <value>設定は構成ファイルと同期されます</value>
+  </data>
+  <data name="设置已保存" xml:space="preserve">
+    <value>設定が保存されました</value>
+  </data>
+  <data name="诊断" xml:space="preserve">
+    <value>診断</value>
+  </data>
+  <data name="诊断只读反映当前设备状态与引擎运行情况，不会启动或关闭任何程序。" xml:space="preserve">
+    <value>診断は読み取り専用で、現在のデバイスの状態とエンジンの状態を反映します。アプリは起動または終了されません。</value>
+  </data>
+  <data name="诊断失败" xml:space="preserve">
+    <value>診断に失敗しました</value>
+  </data>
+  <data name="诊断：" xml:space="preserve">
+    <value>診断： </value>
+  </data>
+  <data name="诊断：—" xml:space="preserve">
+    <value>診断: —</value>
+  </data>
+  <data name="试运行" xml:space="preserve">
+    <value>ドライラン</value>
+  </data>
+  <data name="试运行全部规则" xml:space="preserve">
+    <value>すべてのルールを予行演習する</value>
+  </data>
+  <data name="试运行只求值设备条件与程序状态，不会启动或关闭任何程序。" xml:space="preserve">
+    <value>ドライランでは、デバイスの状態とアプリの状態のみが評価されます。アプリは起動または終了されません。</value>
+  </data>
+  <data name="试运行失败" xml:space="preserve">
+    <value>ドライランが失敗しました</value>
+  </data>
+  <data name="试运行草稿" xml:space="preserve">
+    <value>ドライランドラフト</value>
+  </data>
+  <data name="试运行草稿：" xml:space="preserve">
+    <value>ドライランドラフト: </value>
+  </data>
+  <data name="询问" xml:space="preserve">
+    <value>聞く</value>
+  </data>
+  <data name="询问用户" xml:space="preserve">
+    <value>ユーザーに質問する</value>
+  </data>
+  <data name="该程序不是 Windows 启动项导入，暂不支持恢复自启动" xml:space="preserve">
+    <value>このアプリは Windows スタートアップ エントリからインポートされたものではありません。自動起動の復元はサポートされていません</value>
+  </data>
+  <data name="该类别暂不支持自动禁用" xml:space="preserve">
+    <value>このカテゴリは自動無効化をまだサポートしていません</value>
+  </data>
+  <data name="该设备已插入时的启动策略" xml:space="preserve">
+    <value>このデバイスが接続されているときにポリシーを起動します</value>
+  </data>
+  <data name="该设备组已插入时的启动策略" xml:space="preserve">
+    <value>このデバイス グループが接続されているときにポリシーを起動します</value>
+  </data>
+  <data name="请先勾选要编辑的条件或条件组（行首复选框）。" xml:space="preserve">
+    <value>まず、編集する条件または条件グループにチェックを入れます (行の先頭のチェックボックス)。</value>
+  </data>
+  <data name="请先在列表选中一个程序。" xml:space="preserve">
+    <value>まずリストからアプリを選択します。</value>
+  </data>
+  <data name="请先完善程序表单再导入：" xml:space="preserve">
+    <value> インポートする前にアプリのフォームに記入します。</value>
+  </data>
+  <data name="请先选中要编辑的服务动作。" xml:space="preserve">
+    <value>まず、編集するサービス アクションを選択します。</value>
+  </data>
+  <data name="请先选中要编辑的程序。" xml:space="preserve">
+    <value>まず編集するアプリを選択します。</value>
+  </data>
+  <data name="请先选择或输入设备，再保存条件。" xml:space="preserve">
+    <value>条件を保存する前にデバイスを選択または入力します。</value>
+  </data>
+  <data name="请填写程序名称（选择 exe 后会自动填充）。" xml:space="preserve">
+    <value>アプリ名を入力します (exe を選択すると自動入力されます)。</value>
+  </data>
+  <data name="请填写程序路径。" xml:space="preserve">
+    <value>アプリのパスを入力します。</value>
+  </data>
+  <data name="请至少关联一个启用的程序或有效的服务动作。" xml:space="preserve">
+    <value>少なくとも 1 つの有効なアプリまたは有効なサービス アクションを関連付けます。</value>
+  </data>
+  <data name="请至少添加一个触发条件；仅有排除条件不会触发规则。" xml:space="preserve">
+    <value>少なくとも 1 つのトリガー条件を追加します。除外だけではルールがトリガーされることはありません。</value>
+  </data>
+  <data name="请输入规则名称。" xml:space="preserve">
+    <value>ルール名を入力します。</value>
+  </data>
+  <data name="请选择分类、专有设置，或填写名称/属性匹配内容，再保存条件。" xml:space="preserve">
+    <value>条件を保存する前に、カテゴリまたは特定の設定を選択するか、名前/プロパティの一致テキストを入力します。</value>
+  </data>
+  <data name="请选择或输入服务名。" xml:space="preserve">
+    <value>サービス名を選択または入力します。</value>
+  </data>
+  <data name="调试" xml:space="preserve">
+    <value>デバッグ</value>
+  </data>
+  <data name="超时强制结束" xml:space="preserve">
+    <value>タイムアウト時に強制終了する</value>
+  </data>
+  <data name="跟随系统" xml:space="preserve">
+    <value>システム設定に従う</value>
+  </data>
+  <data name="路径缺失" xml:space="preserve">
+    <value>パスがありません</value>
+  </data>
+  <data name="跳过" xml:space="preserve">
+    <value>スキップ</value>
+  </data>
+  <data name="跳过（单实例）" xml:space="preserve">
+    <value> スキップされました (単一インスタンス)</value>
+  </data>
+  <data name="跳过（已运行）" xml:space="preserve">
+    <value> スキップされました (すでに実行中)</value>
+  </data>
+  <data name="输入名称、分组、类型或设备 Id" xml:space="preserve">
+    <value>名前、グループ、タイプ、またはデバイス ID を入力してください</value>
+  </data>
+  <data name="运行中" xml:space="preserve">
+    <value>ランニング</value>
+  </data>
+  <data name="运行中的程序" xml:space="preserve">
+    <value>プログラムの実行</value>
+  </data>
+  <data name="运行状态" xml:space="preserve">
+    <value>実行ステータス</value>
+  </data>
+  <data name="作用于整条规则的触发与恢复时机；0 = 不限制" xml:space="preserve">
+    <value>トリガータイミング</value>
+  </data>
+  <data name="这条规则做什么" xml:space="preserve">
+    <value>このルールが何をするのか</value>
+  </data>
+  <data name="进入编辑失败：" xml:space="preserve">
+    <value>編集モードに入ることができませんでした: </value>
+  </data>
+  <data name="进程退出" xml:space="preserve">
+    <value>プロセスが終了しました</value>
+  </data>
+  <data name="连接到 SSID " xml:space="preserve">
+    <value>SSIDに接続しました </value>
+  </data>
+  <data name="连接到任意 SSID" xml:space="preserve">
+    <value>任意のSSIDに接続</value>
+  </data>
+  <data name="连接到指定 SSID" xml:space="preserve">
+    <value>指定したSSIDに接続しました</value>
+  </data>
+  <data name="连接异常" xml:space="preserve">
+    <value>接続エラー</value>
+  </data>
+  <data name="连接异常：" xml:space="preserve">
+    <value>接続エラー: </value>
+  </data>
+  <data name="连接状态" xml:space="preserve">
+    <value>接続状態</value>
+  </data>
+  <data name="适用日" xml:space="preserve">
+    <value>対象日</value>
+  </data>
+  <data name="选中的设备会统一移到这个分组；留空表示取消分组" xml:space="preserve">
+    <value>選択したデバイスはこのグループに移動されます。グループを解除するには空のままにしてください</value>
+  </data>
+  <data name="选择当前 SSID 或直接输入" xml:space="preserve">
+    <value>現在の SSID を選択するか、直接入力します。</value>
+  </data>
+  <data name="选择服务与动作后点右上角保存" xml:space="preserve">
+    <value>サービスとアクションを選択し、右上の「保存」をクリックします</value>
+  </data>
+  <data name="选择本组逻辑后点右上角保存" xml:space="preserve">
+    <value>グループ ロジックを選択し、右上の [保存] をクリックします。</value>
+  </data>
+  <data name="选择本行" xml:space="preserve">
+    <value> この行を選択してください</value>
+  </data>
+  <data name="选择设备与状态后点右上角保存" xml:space="preserve">
+    <value>デバイスと状態を選択し、右上の「保存」をクリックします</value>
+  </data>
+  <data name="通信" xml:space="preserve">
+    <value>コミュニケーション</value>
+  </data>
+  <data name="通用串行总线" xml:space="preserve">
+    <value>ユニバーサルシリアルバス</value>
+  </data>
+  <data name="通配 " xml:space="preserve">
+    <value>ワイルドカード </value>
+  </data>
+  <data name="通配符" xml:space="preserve">
+    <value>ワイルドカード</value>
+  </data>
+  <data name="不包含" xml:space="preserve">
+    <value>含まれていない</value>
+  </data>
+  <data name="不含 " xml:space="preserve">
+    <value>含まれていない </value>
+  </data>
+  <data name="逻辑" xml:space="preserve">
+    <value>論理</value>
+  </data>
+  <data name="逻辑卷" xml:space="preserve">
+    <value>論理ボリューム</value>
+  </data>
+  <data name="配置备份自动轮转，保留最近 3 份；可从备份还原完整配置。" xml:space="preserve">
+    <value>構成バックアップは自動的にローテーションされ、最新の 3 つのコピーが保持されます。任意のバックアップから完全な構成を復元できます。</value>
+  </data>
+  <data name="配置预览失败" xml:space="preserve">
+    <value>構成のプレビューに失敗しました</value>
+  </data>
+  <data name="重启" xml:space="preserve">
+    <value>再起動</value>
+  </data>
+  <data name="重启并提权" xml:space="preserve">
+    <value>昇格した状態で再起動します</value>
+  </data>
+  <data name="重复事件抑制" xml:space="preserve">
+    <value>重複イベントの抑制</value>
+  </data>
+  <data name="重复事件抑制（毫秒）" xml:space="preserve">
+    <value>重複イベントの抑制 (ミリ秒)</value>
+  </data>
+  <data name="重扫设备失败: " xml:space="preserve">
+    <value>デバイスの再スキャンに失敗しました: </value>
+  </data>
+  <data name="重新同步后台服务状态失败：" xml:space="preserve">
+    <value>バックグラウンド サービスの状態を再同期できませんでした: </value>
+  </data>
+  <data name="重新启用这一条" xml:space="preserve">
+    <value>このエントリを再度有効にします</value>
+  </data>
+  <data name="重新扫描" xml:space="preserve">
+    <value>再スキャン</value>
+  </data>
+  <data name="重新扫描失败：" xml:space="preserve">
+    <value>再スキャンに失敗しました: </value>
+  </data>
+  <data name="重连后等待 IPC 通道超时" xml:space="preserve">
+    <value>再接続後の IPC チャネルの待機中にタイムアウトが発生しました</value>
+  </data>
+  <data name="重连后管道仍不可用" xml:space="preserve">
+    <value>再接続後もパイプは使用できません</value>
+  </data>
+  <data name="重连宽限" xml:space="preserve">
+    <value>猶予を再接続する</value>
+  </data>
+  <data name="链路" xml:space="preserve">
+    <value>リンク</value>
+  </data>
+  <data name="链路状态" xml:space="preserve">
+    <value>リンク状態</value>
+  </data>
+  <data name="错误" xml:space="preserve">
+    <value>エラー</value>
+  </data>
+  <data name="键盘" xml:space="preserve">
+    <value>キーボード</value>
+  </data>
+  <data name="键盘连接时启动常用办公软件" xml:space="preserve">
+    <value>キーボード接続時に Office アプリを起動する</value>
+  </data>
+  <data name="隐藏启动" xml:space="preserve">
+    <value>隠し起動</value>
+  </data>
+  <data name="项目地址" xml:space="preserve">
+    <value>プロジェクトホーム</value>
+  </data>
+  <data name="预计延迟 " xml:space="preserve">
+    <value>予想される遅延 </value>
+  </data>
+  <data name="麦克风" xml:space="preserve">
+    <value>マイクロフォン</value>
+  </data>
+  <data name="鼠标" xml:space="preserve">
+    <value>ねずみ</value>
+  </data>
+  <data name="！" xml:space="preserve">
+    <value>！</value>
+  </data>
+  <data name="（" xml:space="preserve">
+    <value> (</value>
+  </data>
+  <data name="（不限属性）" xml:space="preserve">
+    <value>(どんな物件でも)</value>
+  </data>
+  <data name="（不限属性） " xml:space="preserve">
+    <value>(どんな物件でも) </value>
+  </data>
+  <data name="（仍可手输服务名）" xml:space="preserve">
+    <value>(サービス名は手動で入力できます)</value>
+  </data>
+  <data name="（可在组行「⋯ → 编辑条件组」改本组逻辑）" xml:space="preserve">
+    <value> (行メニュー「⋯ → 条件グループの編集」でグループロジックを変更)</value>
+  </data>
+  <data name="（已禁用的服务无法启动）" xml:space="preserve">
+    <value>(無効化されたサービスは開始できません)</value>
+  </data>
+  <data name="（总计 " xml:space="preserve">
+    <value> （合計 </value>
+  </data>
+  <data name="（无条件）" xml:space="preserve">
+    <value>(条件なし)</value>
+  </data>
+  <data name="（未绑定程序）" xml:space="preserve">
+    <value>(アプリバインドなし)</value>
+  </data>
+  <data name="（未设置路径）" xml:space="preserve">
+    <value>(パスが設定されていません)</value>
+  </data>
+  <data name="（空组，永不成立）" xml:space="preserve">
+    <value>(空のグループ、一度も会ったことがない)</value>
+  </data>
+  <data name="（规则已禁用）" xml:space="preserve">
+    <value>(ルールは無効です)</value>
+  </data>
+  <data name="）" xml:space="preserve">
+    <value>)</value>
+  </data>
+  <data name="，" xml:space="preserve">
+    <value>、 </value>
+  </data>
+  <data name="，实际 " xml:space="preserve">
+    <value>、得た </value>
+  </data>
+  <data name="，整条规则顶层）" xml:space="preserve">
+    <value>、ルールのトップレベル)</value>
+  </data>
+  <data name="：" xml:space="preserve">
+    <value>: </value>
+  </data>
+  <data name="：不满足" xml:space="preserve">
+    <value>: 満たされていません</value>
+  </data>
+  <data name="：命中 " xml:space="preserve">
+    <value>: 一致しました </value>
+  </data>
+  <data name="：当前 " xml:space="preserve">
+    <value>： 現在 </value>
+  </data>
+  <data name="：满足" xml:space="preserve">
+    <value>: 会った</value>
+  </data>
+  <data name="；" xml:space="preserve">
+    <value>; </value>
+  </data>
+  <data name="？" xml:space="preserve">
+    <value>?</value>
+  </data>
+  <data name="版本" xml:space="preserve">
+    <value>バージョン</value>
+  </data>
+  <data name="主题保存失败：" xml:space="preserve">
+    <value>テーマの保存に失敗しました: </value>
+  </data>
+  <data name="读取主题设置失败，使用系统默认：" xml:space="preserve">
+    <value>システムのデフォルトを使用してテーマ設定を読み取ることができませんでした: </value>
+  </data>
+  <data name="例如「USB 大于等于 2」= 接入 2 台及以上 USB 设备时成立（按物理设备去重）。" xml:space="preserve">
+    <value>例えば「USB &gt;= 2」 = 2 つ以上の USB デバイスが接続されている場合に満たされます (物理デバイスによって重複排除されています)。</value>
+  </data>
+  <data name="提示：U盘/移动硬盘/SD 卡以卷标、盘符、容量匹配；卷实体继承物理盘分类，插入后等待挂载完成再匹配卷标。下方「接入数量」按物理设备去重统计同类台数（同一 U 盘的接口与卷只计 1 台）。" xml:space="preserve">
+    <value>ヒント: USB フラッシュ ドライブ/ポータブル ハード ドライブ/SD カードをボリューム ラベル、ドライブ文字、または容量で照合します。ボリューム エンティティは物理ディスク カテゴリを継承し、ボリューム ラベルはマウントの完了後に照合されます。以下の「接続数」は、重複排除を行った同じタイプの物理デバイスをカウントします (1 つの USB ドライブのインターフェイスとボリュームは 1 としてカウントされます)。</value>
+  </data>
+  <data name="提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入，按物理设备去重）。" xml:space="preserve">
+    <value>ヒント: モデルまたはデバイス ID によって表示を照合します。以下の「同じタイプの接続数」を例のように設定します。 「1 より大きい」(外部モニターが接続されており、物理デバイスによって重複排除されている)。</value>
+  </data>
+  <data name="提示：有线网卡可选「已连接/未连接」链路条件；无线网卡可选「连接到/断开指定或任意 SSID」。所有网络类型也支持「同类设备接入数量」。名称/SSID 支持包含、精确、通配符、正则、不包含五种模式。" xml:space="preserve">
+    <value>ヒント: 有線アダプターは「リンクの接続/切断」をサポートしています。ワイヤレス アダプターは、「指定されたまたは任意の SSID への接続/切断」をサポートします。すべてのネットワーク タイプは、「同じタイプの接続数」もサポートします。名前/SSID は、含むモード、正確なモード、ワイルドカード モード、含まれないモード、および正規表現モードをサポートします。</value>
+  </data>
+  <data name="提示：选择一级分类后可选属性与专有设置随之变化；所有分类都支持「同类设备接入数量」（按物理设备去重），卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。" xml:space="preserve">
+    <value>ヒント: 使用可能なプロパティと特定の条件は、選択したカテゴリに従います。すべてのカテゴリは「同じタイプの接続数」(物理デバイスによって重複排除) をサポートし、ボリューム ラベル/SSID のサポートは、含む、正確、ワイルドカード、含まない、および正規表現モード (デフォルトでは大文字と小文字が区別されません) をサポートします。</value>
+  </data>
+  <data name="提示：鼠标/键盘/摄像头/麦克风以设备名或设备 ID 匹配；下方「接入数量」可限定同类外设接入台数（按物理设备去重）。" xml:space="preserve">
+    <value>ヒント: マウス、キーボード、カメラ、マイクをデバイス名またはデバイス ID で照合します。以下の「接続数」は、接続されている同じタイプの周辺機器の数を制限します (物理デバイスによって重複排除されています)。</value>
+  </data>
+  <data name="统计满足上方分类/名称/属性筛选且已接入的物理设备台数（同物理设备多接口/卷只计一次），再与阈值比较。" xml:space="preserve">
+    <value>上記のカテゴリ/名前/プロパティ フィルターに一致する接続された物理デバイスをカウントし (1 つの物理デバイスの複数のインターフェイスまたはボリュームは 1 回カウントされます)、しきい値と比較します。</value>
+  </data>
+  <data name="基础设置" xml:space="preserve">
+    <value>基本</value>
+  </data>
+  <data name="高级设置" xml:space="preserve">
+    <value>高度な</value>
+  </data>
+  <data name="动作链: " xml:space="preserve">
+    <value>アクションチェーン: </value>
+  </data>
+  <data name="动作链: {0}" xml:space="preserve">
+    <value>アクションチェーン: {0}</value>
+  </data>
+  <data name="动作链" xml:space="preserve">
+    <value>アクションチェーン</value>
+  </data>
+  <data name="场景" xml:space="preserve">
+    <value>シーン</value>
+  </data>
+  <data name="场景名称不能为空" xml:space="preserve">
+    <value>シーン名を空にすることはできません</value>
+  </data>
+  <data name="未选择场景" xml:space="preserve">
+    <value>シーンが選択されていません</value>
+  </data>
+  <data name="请先在下拉框中选择一个场景。" xml:space="preserve">
+    <value>まずリストからシーンを選択してください。</value>
+  </data>
+  <data name="应用场景" xml:space="preserve">
+    <value>適用シーン</value>
+  </data>
+  <data name="应用场景失败" xml:space="preserve">
+    <value>シーンの適用に失敗しました</value>
+  </data>
+  <data name="新建场景" xml:space="preserve">
+    <value>新しいシーン</value>
+  </data>
+  <data name="场景将保存当前已启用的规则（场景内规则启用，其余禁用）。" xml:space="preserve">
+    <value>シーンには、現在有効なルールが保存されます (シーン内のルールは有効で、その他は無効です)。</value>
+  </data>
+  <data name="重命名" xml:space="preserve">
+    <value>名前の変更</value>
+  </data>
+  <data name="重命名场景" xml:space="preserve">
+    <value>シーンの名前を変更する</value>
+  </data>
+  <data name="删除场景" xml:space="preserve">
+    <value>シーンの削除</value>
+  </data>
+  <data name="保存场景失败" xml:space="preserve">
+    <value>シーンの保存に失敗しました</value>
+  </data>
+  <data name="确认删除场景" xml:space="preserve">
+    <value>シーン削除の確認</value>
+  </data>
+  <data name="确定删除场景「{0}」吗？规则本身不受影响。" xml:space="preserve">
+    <value>シーン「{0}」を削除しますか?ルール自体は影響を受けません。</value>
+  </data>
+  <data name="场景删除失败" xml:space="preserve">
+    <value>シーンの削除に失敗しました</value>
+  </data>
+  <data name="选择场景（互斥启用一组规则）" xml:space="preserve">
+    <value>シーンを選択してください</value>
+  </data>
+  <data name="导出" xml:space="preserve">
+    <value>輸出</value>
+  </data>
+  <data name="导入规则" xml:space="preserve">
+    <value>インポートルール</value>
+  </data>
+  <data name="导出规则失败" xml:space="preserve">
+    <value>ルールのエクスポートに失敗しました</value>
+  </data>
+  <data name="导入规则失败" xml:space="preserve">
+    <value>ルールのインポートに失敗しました</value>
+  </data>
+  <data name="导入规则成功" xml:space="preserve">
+    <value>インポートされたルール</value>
+  </data>
+  <data name="已导入规则「{0}」。" xml:space="preserve">
+    <value>ルール「{0}」がインポートされました。</value>
+  </data>
+  <data name="JSON 文件" xml:space="preserve">
+    <value>JSONファイル</value>
+  </data>
+  <data name="确定" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="按此设备过滤" xml:space="preserve">
+    <value>このデバイスでフィルタリングする</value>
+  </data>
+  <data name="按此规则过滤" xml:space="preserve">
+    <value>このルールでフィルタリングする</value>
+  </data>
+  <data name="清除过滤" xml:space="preserve">
+    <value>クリアフィルター</value>
+  </data>
+  <data name="清空日志" xml:space="preserve">
+    <value>ログをクリアする</value>
+  </data>
+  <data name="清空" xml:space="preserve">
+    <value>クリア</value>
+  </data>
+  <data name="确认清空日志" xml:space="preserve">
+    <value>ログのクリアを確認する</value>
+  </data>
+  <data name="将清空全部历史日志，此操作不可撤销。" xml:space="preserve">
+    <value>すべての履歴ログがクリアされます。この操作は元に戻すことができません。</value>
+  </data>
+  <data name="清空日志失败" xml:space="preserve">
+    <value>ログのクリアに失敗しました</value>
+  </data>
+  <data name="复制此条日志" xml:space="preserve">
+    <value>このログエントリをコピーします</value>
+  </data>
+  <data name="已按以下条件过滤：" xml:space="preserve">
+    <value>フィルタリング: </value>
+  </data>
+  <data name="设备：{0}" xml:space="preserve">
+    <value>デバイス: {0}</value>
+  </data>
+  <data name="规则：{0}" xml:space="preserve">
+    <value>ルール: {0}</value>
+  </data>
+  <data name="规则「{0}」导入成功" xml:space="preserve">
+    <value>ルール「{0}」がインポートされました</value>
+  </data>
+  <data name="没有可选的场景" xml:space="preserve">
+    <value>利用可能なシーンがありません</value>
+  </data>
+  <data name="按规则名称或描述筛选列表" xml:space="preserve">
+    <value>ルール名または説明によるリストのフィルター処理</value>
+  </data>
+  <data name="状态筛选" xml:space="preserve">
+    <value>状態フィルター</value>
+  </data>
+  <data name="新建场景需要先有已启用的规则" xml:space="preserve">
+    <value>シーンを作成する前に少なくとも 1 つのルールを有効にしてください</value>
+  </data>
+  <data name="提示：切换到场景会立即改变规则的启用状态" xml:space="preserve">
+    <value>ヒント: シーンを切り替えると、ルールの有効状態がすぐに変わります</value>
+  </data>
+  <data name="事件源" xml:space="preserve">
+    <value>イベントソース</value>
+  </data>
+  <data name="事件源类型" xml:space="preserve">
+    <value>イベントソースの種類</value>
+  </data>
+  <data name="事件源（进程/窗口/定时）" xml:space="preserve">
+    <value>イベントソース（プロセス/ウィンドウ/スケジュール）</value>
+  </data>
+  <data name="进程" xml:space="preserve">
+    <value>プロセス</value>
+  </data>
+  <data name="前台窗口" xml:space="preserve">
+    <value>前景ウィンドウ</value>
+  </data>
+  <data name="定时" xml:space="preserve">
+    <value>スケジュール</value>
+  </data>
+  <data name="任意进程" xml:space="preserve">
+    <value>あらゆるプロセス</value>
+  </data>
+  <data name="进程名或路径（如 chrome.exe）" xml:space="preserve">
+    <value>プロセス名またはパス (例: chrome.exe)</value>
+  </data>
+  <data name="匹配模式" xml:space="preserve">
+    <value>マッチモード</value>
+  </data>
+  <data name="标题匹配模式" xml:space="preserve">
+    <value>タイトルマッチモード</value>
+  </data>
+  <data name="类名匹配模式" xml:space="preserve">
+    <value>クラスマッチモード</value>
+  </data>
+  <data name="前台窗口标题（留空不限）" xml:space="preserve">
+    <value>前景ウィンドウのタイトル (空白 = 任意)</value>
+  </data>
+  <data name="窗口类名（留空不限，如 Chrome_WidgetWin_1）" xml:space="preserve">
+    <value>ウィンドウ クラス (空白 = 任意、例: Chrome_WidgetWin_1)</value>
+  </data>
+  <data name="窗口标题" xml:space="preserve">
+    <value>ウィンドウのタイトル</value>
+  </data>
+  <data name="窗口类名" xml:space="preserve">
+    <value>ウィンドウクラス</value>
+  </data>
+  <data name="标题" xml:space="preserve">
+    <value>タイトル</value>
+  </data>
+  <data name="类名" xml:space="preserve">
+    <value>クラス</value>
+  </data>
+  <data name="触发时刻（HH:MM）" xml:space="preserve">
+    <value>トリガー時間 (HH:MM)</value>
+  </data>
+  <data name="适用星期（至少选一天）" xml:space="preserve">
+    <value>曜日 (少なくとも 1 つ選択してください)</value>
+  </data>
+  <data name="周一" xml:space="preserve">
+    <value>月</value>
+  </data>
+  <data name="周二" xml:space="preserve">
+    <value>火</value>
+  </data>
+  <data name="周三" xml:space="preserve">
+    <value>水</value>
+  </data>
+  <data name="周四" xml:space="preserve">
+    <value>木</value>
+  </data>
+  <data name="周五" xml:space="preserve">
+    <value>金</value>
+  </data>
+  <data name="周六" xml:space="preserve">
+    <value>土</value>
+  </data>
+  <data name="周日" xml:space="preserve">
+    <value>太陽</value>
+  </data>
+  <data name=" 未运行" xml:space="preserve">
+    <value> 走っていない</value>
+  </data>
+  <data name=" 运行中" xml:space="preserve">
+    <value> 走っている</value>
+  </data>
+  <data name="未选星期" xml:space="preserve">
+    <value>日が選択されていません</value>
+  </data>
+  <data name="请填写进程名或路径（如 chrome.exe），再保存条件。" xml:space="preserve">
+    <value>条件を保存する前に、プロセス名またはパス (例: chrome.exe) を入力します。</value>
+  </data>
+  <data name="前台窗口条件请至少填写「窗口标题」或「窗口类名」之一。" xml:space="preserve">
+    <value>前景ウィンドウ条件には、少なくともウィンドウ タイトルまたはウィンドウ クラスが必要です。</value>
+  </data>
+  <data name="定时条件的时间格式应为 HH:MM（如 08:00），请重新填写。" xml:space="preserve">
+    <value>スケジュール時刻には HH:MM 形式を使用する必要があります (例: 08:00)。再入力してください。</value>
+  </data>
+  <data name="定时条件至少选择一天。" xml:space="preserve">
+    <value>スケジュール条件として少なくとも 1 日を選択してください。</value>
+  </data>
+  <data name="进程正则表达式无效：" xml:space="preserve">
+    <value>プロセスの正規表現が無効です: </value>
+  </data>
+  <data name="动作链：存在命令为空的「执行命令」步骤，请补全或删除。" xml:space="preserve">
+    <value>アクションチェーン: 「コマンドの実行」ステップには空のコマンドラインがあります。完了するか削除してください。</value>
+  </data>
+  <data name="动作链：存在未选择服务的「服务控制」步骤，请补全或删除。" xml:space="preserve">
+    <value>アクション チェーン: 「サービス コントロール」ステップにはサービスが選択されていません。完了するか削除してください。</value>
+  </data>
+  <data name="动作链：存在未选择目标规则的「触发规则」步骤，请补全或删除。" xml:space="preserve">
+    <value>アクション チェーン: 「トリガー ルール」ステップにはターゲット ルールが選択されていません。完了するか削除してください。</value>
+  </data>
+  <data name="动作链：存在未选择程序的「启动程序」步骤，请补全或删除。" xml:space="preserve">
+    <value>アクション チェーン: 「アプリの実行」ステップではアプリが選択されていません。完了するか削除してください。</value>
+  </data>
+  <data name="动作链：等待步骤的延迟必须在 0~600000 毫秒之间（当前 " xml:space="preserve">
+    <value>アクション チェーン: 待機ステップの遅延は 0 ～ 600000 ミリ秒以内である必要があります (現在 </value>
+  </data>
+  <data name="动作链：等待步骤的延迟必须在 0~600000 毫秒之间（当前 {step.DelayMs}）。" xml:space="preserve">
+    <value>アクション チェーン: 待機ステップの遅延は 0 ～ 600000 ミリ秒の範囲内である必要があります (現在は {0})。</value>
+  </data>
+  <data name="新建步骤" xml:space="preserve">
+    <value>新たな一歩</value>
+  </data>
+  <data name="编辑步骤" xml:space="preserve">
+    <value>ステップの編集</value>
+  </data>
+  <data name="步骤类型" xml:space="preserve">
+    <value>ステップタイプ</value>
+  </data>
+  <data name="启用此步骤" xml:space="preserve">
+    <value>このステップを有効にする</value>
+  </data>
+  <data name="动作" xml:space="preserve">
+    <value>アクション</value>
+  </data>
+  <data name="执行前向用户询问确认" xml:space="preserve">
+    <value>実行前にユーザーに確認を求める</value>
+  </data>
+  <data name="要启动的程序（来自本规则已绑定的程序）" xml:space="preserve">
+    <value>起動するアプリ (このルールにバインドされたアプリから)</value>
+  </data>
+  <data name="服务名（SCM 键名，输入即按包含过滤）" xml:space="preserve">
+    <value>サービス名 (SCM キー、包含によってフィルタリングするためのタイプ)</value>
+  </data>
+  <data name="例如：Spooler" xml:space="preserve">
+    <value>例えばスプーラ</value>
+  </data>
+  <data name="例如：shutdown /s /t 60" xml:space="preserve">
+    <value>例えばシャットダウン /s /t 60</value>
+  </data>
+  <data name="等待命令完成并记录退出码（超时或规则断开时终止整个进程树）" xml:space="preserve">
+    <value>完了を待って終了コードを記録します (タイムアウトまたはルール切断によりプロセス ツリー全体が強制終了されます)</value>
+  </data>
+  <data name="等待超时（毫秒，0 = 不限时；仅勾选等待时生效）" xml:space="preserve">
+    <value>待機タイムアウト (ミリ秒、0 = 無制限、待機が有効な場合にのみ適用されます)</value>
+  </data>
+  <data name="操作" xml:space="preserve">
+    <value>アクション</value>
+  </data>
+  <data name="目标规则" xml:space="preserve">
+    <value>ターゲットルール</value>
+  </data>
+  <data name="命令行（cmd.exe /c 执行）" xml:space="preserve">
+    <value>コマンドライン (cmd.exe /c 経由で実行)</value>
+  </data>
+  <data name="工作目录（可留空，默认沿用程序目录）" xml:space="preserve">
+    <value>作業ディレクトリ (オプション、デフォルトはアプリディレクトリ)</value>
+  </data>
+  <data name="填写步骤参数后点右上角保存" xml:space="preserve">
+    <value>ステップパラメータを入力し、右上の「保存」をクリックします</value>
+  </data>
+  <data name="尚无动作链步骤。点上方「新建步骤」添加。" xml:space="preserve">
+    <value>アクションチェーンのステップはまだありません。上の「新しいステップ」をクリックして追加します。</value>
+  </data>
+  <data name="规则触发后，在启动程序/服务动作之后按列表顺序依次执行这些步骤。可组合等待、启动程序、服务控制、触发其它规则（带防循环保护）、执行命令。" xml:space="preserve">
+    <value>ルールが起動された後、アプリ/サービスのアクションの後に、これらのステップがリストの順序で実行されます。待機、アプリの実行、サービス制御を組み合わせて、別のルールをトリガーし (ループ保護を使用して)、コマンドを実行できます。</value>
+  </data>
+  <data name="说明：动作链在条件满足并执行本规则的程序/服务动作之后执行；等待步骤可被规则取消中断；「触发其它规则」最多嵌套 8 层并自动拦截循环引用。" xml:space="preserve">
+    <value>注: アクション チェーンは、条件が満たされ、このルールのアプリ/サービス アクションが終了した後に実行されます。ルールがキャンセルされると、待機ステップが中断されることがあります。 「別のルールをトリガー」は最大 8 レベルまでネストし、循環参照を自動的にブロックします。</value>
+  </data>
+  <data name="等待" xml:space="preserve">
+    <value>待って</value>
+  </data>
+  <data name="触发规则" xml:space="preserve">
+    <value>トリガールール</value>
+  </data>
+  <data name="执行命令" xml:space="preserve">
+    <value>コマンドの実行</value>
+  </data>
+  <data name="等待时长（毫秒）" xml:space="preserve">
+    <value>待機時間 (ミリ秒)</value>
+  </data>
+  <data name="启动程序 " xml:space="preserve">
+    <value>アプリを実行する </value>
+  </data>
+  <data name="触发规则 " xml:space="preserve">
+    <value>トリガールール </value>
+  </data>
+  <data name="执行命令 " xml:space="preserve">
+    <value>コマンドの実行 </value>
+  </data>
+  <data name="等待 " xml:space="preserve">
+    <value>待って </value>
+  </data>
+  <data name="等待 {s.DelayMs} 毫秒" xml:space="preserve">
+    <value>{0}ミリ秒待ちます</value>
+  </data>
+  <data name="定时 " xml:space="preserve">
+    <value>スケジュール </value>
+  </data>
+  <data name="定时 {s.ScheduleTimeText} · {dayText}" xml:space="preserve">
+    <value>スケジュール {0} · {1}</value>
+  </data>
+  <data name="（未选择）" xml:space="preserve">
+    <value>(選択されていません)</value>
+  </data>
+  <data name="（空）" xml:space="preserve">
+    <value>（空の）</value>
+  </data>
+  <data name="请先勾选要编辑的步骤。" xml:space="preserve">
+    <value>最初に編集するステップにチェックを入れます。</value>
+  </data>
+  <data name="请先勾选要移动的步骤。" xml:space="preserve">
+    <value>最初に移動するにはステップにチェックを入れます。</value>
+  </data>
+  <data name="请填写或选择服务名。" xml:space="preserve">
+    <value>サービス名を入力または選択します。</value>
+  </data>
+  <data name="请填写要执行的命令行。" xml:space="preserve">
+    <value>実行するコマンドラインを入力します。</value>
+  </data>
+  <data name="请选择要启动的程序。" xml:space="preserve">
+    <value>起動するアプリを選択します。</value>
+  </data>
+  <data name="请选择要触发的目标规则。" xml:space="preserve">
+    <value>トリガーするターゲット ルールを選択します。</value>
+  </data>
+  <data name="等待时长请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>待機時間を 0 ～ 600000 ミリ秒の整数で入力します。</value>
+  </data>
+  <data name="等待超时请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>待機タイムアウトを 0 ～ 600000 ミリ秒の整数で入力します。</value>
+  </data>
+  <data name="本规则尚未绑定任何程序，请先在「程序控制」页添加程序。" xml:space="preserve">
+    <value>このルールにはまだアプリがバインドされていません。まず「アプリコントロール」タブに追加します。</value>
+  </data>
+  <data name="已保存动作链步骤。" xml:space="preserve">
+    <value>アクションステップが保存されました。</value>
+  </data>
+  <data name="请至少关联一个启用的程序、有效的服务动作或动作链步骤。" xml:space="preserve">
+    <value>少なくとも 1 つの有効なアプリ、有効なサービス アクション、またはアクション チェーン ステップをリンクします。</value>
+  </data>
+  <data name="撤销" xml:space="preserve">
+    <value>元に戻す</value>
+  </data>
+  <data name="重做" xml:space="preserve">
+    <value>やり直し</value>
+  </data>
+  <data name="上移" xml:space="preserve">
+    <value>上に移動</value>
+  </data>
+  <data name="下移" xml:space="preserve">
+    <value>下に移動</value>
+  </data>
+  <data name="已撤销上一步修改。" xml:space="preserve">
+    <value>最後の変更を元に戻します。</value>
+  </data>
+  <data name="已重做修改。" xml:space="preserve">
+    <value>変更をやり直しました。</value>
+  </data>
+  <data name="规则导出失败" xml:space="preserve">
+    <value>ルールのエクスポートに失敗しました</value>
+  </data>
+  <data name="规则文件格式不正确" xml:space="preserve">
+    <value>無効なルールファイル形式です</value>
+  </data>
+  <data name="删除场景失败" xml:space="preserve">
+    <value>シーンの削除に失敗しました</value>
+  </data>
+  <data name="Tip.Editor.Undo" xml:space="preserve">
+    <value>条件/アプリ/サービス/アクション チェーンに対する最後の変更を元に戻す (Ctrl+Z)</value>
+  </data>
+  <data name="Tip.Editor.Redo" xml:space="preserve">
+    <value>元に戻した変更をやり直す (Ctrl+Y)</value>
+  </data>
+  <data name="Tip.Editor.SourceType" xml:space="preserve">
+    <value>イベント ソースの種類: プロセス (実行中かどうか) / フォアグラウンド ウィンドウ (タイトルまたはクラス) / スケジュール (毎日の時刻)</value>
+  </data>
+  <data name="Tip.Editor.SourceProcessEvent" xml:space="preserve">
+    <value>実行中 = 一致するプロセスが存在する場合に満たされます。実行されていない = 何も存在しない場合に満たされる</value>
+  </data>
+  <data name="Tip.Editor.ActionKind" xml:space="preserve">
+    <value>アクションを選択：待機 / アプリ / サービス / コマンド / ルール / オーディオ / ファイル</value>
+  </data>
+  <data name="Tip.Log.Clear" xml:space="preserve">
+    <value>すべての履歴ログをクリアします (確認を求めます)</value>
+  </data>
+  <data name="Tip.Log.ClearFilter" xml:space="preserve">
+    <value>デバイスまたはルールごとのクイック フィルターをクリアします</value>
+  </data>
+  <data name="Tip.Rule.Export" xml:space="preserve">
+    <value>このルールを JSON ファイルにエクスポートします (他のマシンにインポート可能)</value>
+  </data>
+  <data name="Tip.Rule.Import" xml:space="preserve">
+    <value>JSON ファイルから 1 つのルールをインポートします。競合する ID は再生成され、重複する名前には「(2)」という接尾辞が付けられます。既存のルールが上書きされることはありません。</value>
+  </data>
+  <data name="Tip.Scene.Apply" xml:space="preserve">
+    <value>選択したシーン内のすべてのルールをただちに有効にし、他のすべてのルールを無効にします (ルールは削除されません)。シーンを編集した後、ここで、またはトレイ メニューからシーンを適用して、変更を有効にします。</value>
+  </data>
+  <data name="Tip.Scene.New" xml:space="preserve">
+    <value>現在有効になっているすべてのルールを新しいシーンとして保存します。特定のルールを選択するには、最初にシーンを作成してから、ルールの編集を使用します。</value>
+  </data>
+  <data name="Tip.Scene.Rename" xml:space="preserve">
+    <value>ルールや現在の有効状態に影響を与えることなく、選択したシーンの名前を変更します。</value>
+  </data>
+  <data name="Tip.Scene.Delete" xml:space="preserve">
+    <value>選択したシーン エントリのみを削除します。ルール自体とその有効な状態は変更されません。これを元に戻すことはできません。</value>
+  </data>
+  <data name="Scene.ApplyFail" xml:space="preserve">
+    <value>シーンの適用に失敗しました</value>
+  </data>
+  <data name="Scene.Cancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="Scene.Delete" xml:space="preserve">
+    <value>削除</value>
+  </data>
+  <data name="Scene.DeleteBody" xml:space="preserve">
+    <value>シーン「{0}」を削除しますか?ルール自体は影響を受けません。</value>
+  </data>
+  <data name="Scene.DeleteFail" xml:space="preserve">
+    <value>シーンの削除に失敗しました</value>
+  </data>
+  <data name="Scene.DeleteTitle" xml:space="preserve">
+    <value>シーン削除の確認</value>
+  </data>
+  <data name="Scene.NameEmpty" xml:space="preserve">
+    <value>シーン名を空にすることはできません</value>
+  </data>
+  <data name="Scene.NewBody" xml:space="preserve">
+    <value>シーンには、現在有効なルールが保存されます (シーン内のルールは有効で、その他はすべて無効になります)。</value>
+  </data>
+  <data name="Scene.NewTitle" xml:space="preserve">
+    <value>新しいシーン</value>
+  </data>
+  <data name="Scene.None" xml:space="preserve">
+    <value>シーンが選択されていません</value>
+  </data>
+  <data name="Scene.NoneBody" xml:space="preserve">
+    <value>まずリストからシーンを選択してください。</value>
+  </data>
+  <data name="Scene.RenameTitle" xml:space="preserve">
+    <value>シーンの名前を変更する</value>
+  </data>
+  <data name="Scene.SaveFail" xml:space="preserve">
+    <value>シーンの保存に失敗しました</value>
+  </data>
+  <data name="Rule.ExportFail" xml:space="preserve">
+    <value>ルールのエクスポートに失敗しました</value>
+  </data>
+  <data name="Rule.ImportDone" xml:space="preserve">
+    <value>インポートされたルール</value>
+  </data>
+  <data name="Rule.ImportDoneBody" xml:space="preserve">
+    <value>ルール「{0}」がインポートされました。</value>
+  </data>
+  <data name="Rule.ImportFail" xml:space="preserve">
+    <value>ルールのインポートに失敗しました</value>
+  </data>
+  <data name="Rule.JsonFile" xml:space="preserve">
+    <value>JSONファイル</value>
+  </data>
+  <data name="」的" xml:space="preserve">
+    <value>」 </value>
+  </data>
+  <data name="未命名" xml:space="preserve">
+    <value>(名前なし)</value>
+  </data>
+  <data name="」未设置程序路径。" xml:space="preserve">
+    <value>「」にはアプリのパスが設定されていません。</value>
+  </data>
+  <data name="已创建：" xml:space="preserve">
+    <value>作成: </value>
+  </data>
+  <data name="已保存更改：" xml:space="preserve">
+    <value>保存済み: </value>
+  </data>
+  <data name="已创建服务动作：" xml:space="preserve">
+    <value>作成されたサービス アクション: </value>
+  </data>
+  <data name="已保存更改服务动作：" xml:space="preserve">
+    <value>保存されたサービスアクション: </value>
+  </data>
+  <data name="项。" xml:space="preserve">
+    <value> 件。</value>
+  </data>
+  <data name="不匹配" xml:space="preserve">
+    <value>一致しない</value>
+  </data>
+  <data name="查看全部" xml:space="preserve">
+    <value>すべて見る</value>
+  </data>
+  <data name="基础信息" xml:space="preserve">
+    <value>基本情報</value>
+  </data>
+  <data name="触发条件" xml:space="preserve">
+    <value>トリガー条件</value>
+  </data>
+  <data name="满足以下条件时执行本规则的动作；支持指定设备、按属性匹配与事件源（进程 / 前台窗口 / 定时）。" xml:space="preserve">
+    <value>アクションは、これらの条件が満たされた場合に実行されます。特定のデバイス、属性マッチング、イベント ソース (プロセス / フォアグラウンド ウィンドウ / スケジュールされた時間) をサポートします。</value>
+  </data>
+  <data name="设备条件满足后按列表顺序依次启动的程序。" xml:space="preserve">
+    <value>デバイスの条件が満たされると、プログラムはリストの順序で起動されます。</value>
+  </data>
+  <data name="随设备插入 / 拔出启停的 Windows 服务，按列表顺序依次执行。" xml:space="preserve">
+    <value>デバイスの接続/切断時に Windows サービスが開始または停止され、リストの順序で実行されます。</value>
+  </data>
+  <data name="程序" xml:space="preserve">
+    <value>プログラム</value>
+  </data>
+  <data name="使用说明" xml:space="preserve">
+    <value>説明書</value>
+  </data>
+  <data name="路径与所属规则" xml:space="preserve">
+    <value>パスとルール</value>
+  </data>
+  <data name="尚未关联任何程序" xml:space="preserve">
+    <value>まだプログラムがリンクされていません</value>
+  </data>
+  <data name="尚未关联任何程序。在规则编辑器里为规则绑定程序后会显示在这里。" xml:space="preserve">
+    <value>まだリンクされているプログラムはありません。プログラムをルール エディターのルールにバインドすると、ここに表示されます。</value>
+  </data>
+  <data name="没有符合筛选条件的规则" xml:space="preserve">
+    <value>現在のフィルターに一致するルールはありません</value>
+  </data>
+  <data name="多个场景互斥启用规则：应用后仅场景内规则启用，其余禁用。" xml:space="preserve">
+    <value>シーンはルール グループを排他的に有効にします。シーンを適用すると、そのルールが有効になり、残りのルールが無効になります。</value>
+  </data>
+  <data name="防抖过滤（毫秒）" xml:space="preserve">
+    <value>デバウンスフィルター (ミリ秒)</value>
+  </data>
+  <data name="设备状态变化后等待该时长再确认，过滤瞬时抖动。" xml:space="preserve">
+    <value>一時的なジッターをフィルタリングするために、デバイスの状態が変化した後、確認するまでこの時間待ってください。</value>
+  </data>
+  <data name="稳定判定" xml:space="preserve">
+    <value>安定性チェック</value>
+  </data>
+  <data name="同一设备短时间内反复上报相同事件时丢弃重复项。" xml:space="preserve">
+    <value>同じデバイスが短期間に同じイベントを繰り返し報告する場合、重複を削除します。</value>
+  </data>
+  <data name="Tip.Overview.ViewAllDevices" xml:space="preserve">
+    <value>[デバイス] ページを開いてすべてのデバイスとフィルターを表示します</value>
+  </data>
+  <data name="Tip.Overview.ViewAllEvents" xml:space="preserve">
+    <value>すべてのイベント レコードを確認するには、[ログ] ページを開いてください。</value>
+  </data>
+  <data name="项目与运行状态" xml:space="preserve">
+    <value>プロジェクトと実行時のステータス</value>
+  </data>
+  <data name="内容" xml:space="preserve">
+    <value>コンテンツ</value>
+  </data>
+  <data name="Scene.EditTitle" xml:space="preserve">
+    <value>シーンルールを編集する</value>
+  </data>
+  <data name="Scene.Edit" xml:space="preserve">
+    <value>ルールの編集</value>
+  </data>
+  <data name="Scene.Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Scene.RulesEmpty" xml:space="preserve">
+    <value>まだルールはありません。まずルールを作成します。</value>
+  </data>
+  <data name="Tip.Scene.Edit" xml:space="preserve">
+    <value>選択したシーンに含めるルールにチェックを入れて保存します。これはシーン リストを更新するだけです。 [シーンを適用] をクリックするか、トレイ メニューから切り替えて、有効にするルールを変更します。</value>
+  </data>
+  <data name="Tip.Scene.Card" xml:space="preserve">
+    <value>シーンはルール セットを切り替えるためのショートカットです。1 つを適用するとそのルールが有効になり、他のルールはすべて無効になります。トレイアイコンのコンテキストメニューからシーンを切り替えることもできます。</value>
+  </data>
+  <data name="Tip.Scene.Combo" xml:space="preserve">
+    <value>適用または管理するシーンを選択します。括弧内の数字は、含まれるルールの数です。リストが空の場合は、最初に [新しいシーン] を使用します。</value>
+  </data>
+  <data name="暂无规则，请先创建规则。" xml:space="preserve">
+    <value>まだルールはありません。まずルールを作成します。</value>
+  </data>
+  <data name="编辑场景规则" xml:space="preserve">
+    <value>シーンルールを編集する</value>
+  </data>
+  <data name="规则" xml:space="preserve">
+    <value>ルール</value>
+  </data>
+  <data name="Tip.Rule.Group" xml:space="preserve">
+    <value>ルールは、トリガー条件が満たされたときにアプリケーションまたはサービスのアクションを実行します。シーンでは、ルール セット全体をワンクリックでオンまたはオフに切り替えることができます。</value>
+  </data>
+  <data name="Scene.ItemFmt" xml:space="preserve">
+    <value>{0} ({1} ルール)</value>
+  </data>
+  <data name="卸载" xml:space="preserve">
+    <value>アンインストール</value>
+  </data>
+  <data name="Tip.Settings.Uninstall" xml:space="preserve">
+    <value>スタートアップ エントリ、バックグラウンド サービス、昇格タスク、構成、バックアップ、ログ、UI 設定をクリアして終了します。プログラムフォルダーは後で削除できます</value>
+  </data>
+  <data name="配置与日志默认位于程序（exe）同级的 config 与 logs 目录；卸载按钮会清除自启动、配置与日志等系统残留。" xml:space="preserve">
+    <value>設定とログは、デフォルトでプログラム (exe) の隣の config フォルダーと logs フォルダーに保存されます。 [アンインストール] ボタンを押すと、起動、構成、ログ、その他のシステムの残り物が消去されます。</value>
+  </data>
+  <data name="语言保存失败：" xml:space="preserve">
+    <value>言語を保存できませんでした: </value>
+  </data>
+  <data name="卸载 PlugOrbit" xml:space="preserve">
+    <value>PlugOrbit をアンインストールする</value>
+  </data>
+  <data name="卸载并退出" xml:space="preserve">
+    <value>アンインストールして終了する</value>
+  </data>
+  <data name="正在清除自启动、配置与日志……" xml:space="preserve">
+    <value>起動、構成、ログをクリアしています...</value>
+  </data>
+  <data name="卸载失败：" xml:space="preserve">
+    <value>アンインストールに失敗しました: </value>
+  </data>
+  <data name="以下项目未能自动清除，请手动处理：" xml:space="preserve">
+    <value>次の項目は自動的に削除できませんでした。手動で処理してください:</value>
+  </data>
+  <data name="以下已转移的 Windows 启动项未能恢复，请在任务管理器「启动」页手动启用：" xml:space="preserve">
+    <value>次の転送された Windows スタートアップ項目は復元できませんでした。 [タスク マネージャー] &gt; [スタートアップ] で再度有効にしてください。</value>
+  </data>
+  <data name="卸载完成，但有部分残留" xml:space="preserve">
+    <value>アンインストール済み、一部残っている</value>
+  </data>
+  <data name="将清除以下内容并退出应用：&#10;· 开机自启动（含任务管理器启动审批记录）&#10;· 后台监控服务与托盘进程&#10;· 免 UAC 提权计划任务&#10;· 配置与备份（保留默认模板 rules.default.json）&#10;· 日志与诊断文件&#10;· 界面设置与注册表残留&#10;同时恢复此前被规则禁用的 Windows 启动项。&#10;此操作不可撤销；完成后可直接删除程序目录。" xml:space="preserve">
+    <value>以下は削除され、アプリは終了します。&#10;・Windowsでの起動（タスクマネージャーの起動承認記録を含む）&#10;・バックグラウンド監視サービスとトレイ処理&#10;· 昇格スケジュールされたタスク (UAC なしの起動)&#10;· 設定とバックアップ (デフォルトのテンプレート rules.default.json は保持されます)&#10;· ログと診断ファイル&#10;· UI設定とレジストリの残り物&#10;以前にルールによって無効にされた Windows スタートアップ項目も復元されます。&#10;これを元に戻すことはできません。プログラムフォルダーは後で削除できます。</value>
+  </data>
+  <data name="将清除以下内容并退出应用：\n· 开机自启动（含任务管理器启动审批记录）\n· 后台监控服务与托盘进程\n· 免 UAC 提权计划任务\n· 配置与备份（保留默认模板 rules.default.json）\n· 日志与诊断文件\n· 界面设置与注册表残留\n同时恢复此前被规则禁用的 Windows 启动项。\n此操作不可撤销；完成后可直接删除程序目录。" xml:space="preserve">
+    <value>以下は削除され、アプリは終了します。&#10;・Windowsでの起動（タスクマネージャーの起動承認記録を含む）&#10;・バックグラウンド監視サービスとトレイ処理&#10;· 昇格スケジュールされたタスク (UAC なしの起動)&#10;· 設定とバックアップ (デフォルトのテンプレート rules.default.json は保持されます)&#10;· ログと診断ファイル&#10;· UI設定とレジストリの残り物&#10;以前にルールによって無効にされた Windows スタートアップ項目も復元されます。&#10;これを元に戻すことはできません。プログラムフォルダーは後で削除できます。</value>
+  </data>
+  <data name="恢复与异常处理" xml:space="preserve">
+    <value>リカバリとエラー処理</value>
+  </data>
+  <data name="风险与权限提示" xml:space="preserve">
+    <value>リスクと許可に関する通知</value>
+  </data>
+  <data name="上方「重连宽限 / 次数上限 / 周期重执行」属于恢复与异常处理策略：重连宽限=断开后短时间重连撤销断开动作（防抖动）；次数上限=累计触发次数上限（跨后台服务重启保留）；周期重执行=条件持续满足期间每隔 N 毫秒再执行一次。三项均填 0 表示不限制。" xml:space="preserve">
+    <value>上記の再接続猶予期間、トリガー制限、および再アーム間隔は、回復およびエラー処理ポリシーに属します。再接続猶予期間は、デバイスが直後に再接続したときに切断アクションをキャンセルします (ジッター対策)。トリガー制限は累積トリガー数を制限します (デーモンの再起動後も維持されます)。再アーム間隔は、条件が満たされている間、N ミリ秒ごとに再実行されます。 0 は、3 つすべてに制限がないことを意味します。</value>
+  </data>
+  <data name="⚠ 管理员启动会触发 UAC；强制结束可能丢失未保存数据；关闭仅结束本规则启动的实例。" xml:space="preserve">
+    <value>⚠ 管理者実行は UAC を表示します。強制終了は未保存データの損失を招く可能性があります。閉じるはこのルールが起動したインスタンスのみ終了します。</value>
+  </data>
+  <data name="⚠ 启停服务需管理员权限，可能弹出一次 UAC 合并确认；失败原因见日志。" xml:space="preserve">
+    <value>⚠ サービスの開始・停止には管理者権限が必要で、UAC 確認が一度まとめて表示される場合があります。失敗理由はログを参照。</value>
+  </data>
+  <data name="「执行命令」按原样字符串交给系统命令行执行，与「运行」对话框语义一致，可执行任意操作——请只填写你确信安全的命令；启动程序可勾选管理员权限（会触发 UAC）、打断等待中的步骤可随规则取消而中止。" xml:space="preserve">
+    <value>Run コマンドは、文字列をそのままシステム コマンド ラインに渡し ([実行] ダイアログと同じセマンティクス)、何でもできます。安全であると確信できるコマンドのみを入力してください。プログラムを起動すると、管理者権限 (UAC) を要求できます。ルールがキャンセルされると待機ステップは中止されます。</value>
+  </data>
+  <data name="」还与规则「" xml:space="preserve">
+    <value>」はまた、「</value>
+  </data>
+  <data name="」绑定" xml:space="preserve">
+    <value>」</value>
+  </data>
+  <data name="任务计划程序（" xml:space="preserve">
+    <value>タスクスケジューラ (</value>
+  </data>
+  <data name="捕获命令输出（stdout+stderr 写入日志，最多 64KB；仅勾选等待时生效）" xml:space="preserve">
+    <value>コマンド出力をキャプチャします (stdout+stderr をログに記録、最大 64KB、完了の待機が必要)</value>
+  </data>
+  <data name="音频输出" xml:space="preserve">
+    <value>音声出力</value>
+  </data>
+  <data name="音频输入" xml:space="preserve">
+    <value>音声入力</value>
+  </data>
+  <data name="例如：{0.0.0.00000000}.{...} 或 AUDIO\{...}" xml:space="preserve">
+    <value>例えば{0.0.0.00000000}.{...} または AUDIO\{...}</value>
+  </data>
+  <data name="切换默认音频设备" xml:space="preserve">
+    <value>デフォルトのオーディオデバイスを設定する</value>
+  </data>
+  <data name="播放设备（不勾选 = 录音设备）" xml:space="preserve">
+    <value>再生デバイス (チェックなし = 録音デバイス)</value>
+  </data>
+  <data name="设置音量/静音" xml:space="preserve">
+    <value>音量/ミュートの設定</value>
+  </data>
+  <data name="静音（不勾选 = 取消静音）" xml:space="preserve">
+    <value>ミュート (チェックを外す = ミュートを解除)</value>
+  </data>
+  <data name="音量百分比（0-100；留空或 -1 = 不改音量，仅切换静音）" xml:space="preserve">
+    <value>音量パーセント (0 ～ 100、空または -1 = 音量は変更せず、ミュートのみを切り替えます)</value>
+  </data>
+  <data name="音频端点 id（留空 = 当前默认播放/录音设备；也可选「音频输出/音频输入」设备）" xml:space="preserve">
+    <value>オーディオ エンドポイント ID (空 = 現在のデフォルトの再生/録音デバイス、またはオーディオ出力/オーディオ入力デバイスを選択します)</value>
+  </data>
+  <data name="交流供电（插电）" xml:space="preserve">
+    <value>AC電源の場合</value>
+  </data>
+  <data name="会话" xml:space="preserve">
+    <value>セッション</value>
+  </data>
+  <data name="会话条件" xml:space="preserve">
+    <value>セッション条件</value>
+  </data>
+  <data name="会话：已登录" xml:space="preserve">
+    <value>セッション: ログオンしました</value>
+  </data>
+  <data name="会话：未登录" xml:space="preserve">
+    <value>セッション: ログオフしました</value>
+  </data>
+  <data name="会话：解锁" xml:space="preserve">
+    <value>セッション: ロック解除済み</value>
+  </data>
+  <data name="会话：锁屏" xml:space="preserve">
+    <value>セッション: ロックされています</value>
+  </data>
+  <data name="已登录" xml:space="preserve">
+    <value>ログオンしました</value>
+  </data>
+  <data name="未登录" xml:space="preserve">
+    <value>ログオフしました</value>
+  </data>
+  <data name="正在充电" xml:space="preserve">
+    <value>充電</value>
+  </data>
+  <data name="电池供电（拔电）" xml:space="preserve">
+    <value>バッテリー駆動</value>
+  </data>
+  <data name="电源" xml:space="preserve">
+    <value>力</value>
+  </data>
+  <data name="电源条件" xml:space="preserve">
+    <value>電源状態</value>
+  </data>
+  <data name="电源：交流供电" xml:space="preserve">
+    <value>電源: AC オン</value>
+  </data>
+  <data name="电源：正在充电" xml:space="preserve">
+    <value>電源: 充電中</value>
+  </data>
+  <data name="电源：电池供电" xml:space="preserve">
+    <value>電源: バッテリー駆動</value>
+  </data>
+  <data name="电量低于阈值" xml:space="preserve">
+    <value>バッテリーがしきい値を下回っている</value>
+  </data>
+  <data name="Tip.Editor.SourcePowerCond" xml:space="preserve">
+    <value>電源状態: AC オン / バッテリーオン / バッテリーがしきい値を下回っている / 充電中</value>
+  </data>
+  <data name="Tip.Editor.SourceSessionCond" xml:space="preserve">
+    <value>セッション状態: ロック / ロック解除 / ログオン / ログオフ</value>
+  </data>
+  <data name="电源：电量低于 " xml:space="preserve">
+    <value>電源: バッテリー以下 </value>
+  </data>
+  <data name="电量阈值应为 0-100 的百分比。" xml:space="preserve">
+    <value>バッテリーしきい値は 0 ～ 100 のパーセンテージである必要があります。</value>
+  </data>
+  <data name="电量阈值（百分比）" xml:space="preserve">
+    <value>バッテリーしきい値 (%)</value>
+  </data>
+  <data name="解锁" xml:space="preserve">
+    <value>ロック解除済み</value>
+  </data>
+  <data name="锁屏" xml:space="preserve">
+    <value>ロックされています</value>
+  </data>
+  <data name="规则实时状态" xml:space="preserve">
+    <value>ライブルールステータス</value>
+  </data>
+  <data name="上次执行失败" xml:space="preserve">
+    <value>最後の実行は失敗しました</value>
+  </data>
+  <data name="上次失败：" xml:space="preserve">
+    <value>最後に失敗した: </value>
+  </data>
+  <data name="正在执行动作…" xml:space="preserve">
+    <value>アクションを実行中...</value>
+  </data>
+  <data name="命令行（用 cmd.exe /c 或 PowerShell 执行）" xml:space="preserve">
+    <value>コマンド ライン (cmd.exe /c または PowerShell によって実行)</value>
+  </data>
+  <data name="用 PowerShell 执行（脚本可含管道/变量/Get-* 等）" xml:space="preserve">
+    <value>PowerShell で実行します (スクリプトではパイプ、変数、Get-* コマンドレットなどが使用される場合があります)。</value>
+  </data>
+  <data name="Tip.Editor.ActionCmdScriptShell" xml:space="preserve">
+    <value>オンにすると PowerShell で実行、オフなら cmd.exe /c（「ファイル名を指定して実行」と同じ）</value>
+  </data>
+  <data name="命令行（cmd.exe /c 或 PowerShell 执行）" xml:space="preserve">
+    <value>コマンド ライン (cmd.exe /c または PowerShell によって実行)</value>
+  </data>
+  <data name="服务名称（如 w32time / Spooler）" xml:space="preserve">
+    <value>サービス名 (例: w32time / Spooler)</value>
+  </data>
+  <data name="服务状态" xml:space="preserve">
+    <value>サービス状態</value>
+  </data>
+  <data name="服务" xml:space="preserve">
+    <value>サービス</value>
+  </data>
+  <data name="请填写服务名称（如 w32time），再保存条件。" xml:space="preserve">
+    <value>条件を保存する前に、サービス名 (例: w32time) を入力します。</value>
+  </data>
+  <data name="（未指定）" xml:space="preserve">
+    <value>(詳細不明)</value>
+  </data>
+  <data name="Tip.Editor.SourceServiceCond" xml:space="preserve">
+    <value>サービス状態: 実行中/停止中 (Windows サービス名による、例: w32time)</value>
+  </data>
+  <data name="修改服务启动类型" xml:space="preserve">
+    <value>サービス開始タイプの変更</value>
+  </data>
+  <data name="等待服务达到目标状态" xml:space="preserve">
+    <value>サービスが目標状態に達するまで待ちます</value>
+  </data>
+  <data name="目标状态" xml:space="preserve">
+    <value>目標状態</value>
+  </data>
+  <data name="正在运行" xml:space="preserve">
+    <value>ランニング</value>
+  </data>
+  <data name="等待超时（毫秒，0 = 不限时）" xml:space="preserve">
+    <value>待機タイムアウト (ミリ秒、0 = 無制限)</value>
+  </data>
+  <data name="服务启动类型" xml:space="preserve">
+    <value>サービス開始タイプ</value>
+  </data>
+  <data name="等待达到 " xml:space="preserve">
+    <value>まで待ってください </value>
+  </data>
+  <data name="，超时 " xml:space="preserve">
+    <value>、 タイムアウト </value>
+  </data>
+  <data name=" ms" xml:space="preserve">
+    <value> MS</value>
+  </data>
+  <data name="自动 / 手动 / 已禁用" xml:space="preserve">
+    <value>自動 / 手動 / 無効</value>
+  </data>
+  <data name="服务等待超时请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>サービス待機タイムアウトは、0 ～ 600000 ミリ秒の整数である必要があります。</value>
+  </data>
+  <data name="修改服务 {tName} 启动类型为 {type}" xml:space="preserve">
+    <value>サービス {tName} の開始タイプを {type} に変更します</value>
+  </data>
+  <data name="动作链：存在未选择服务的「修改服务启动类型」步骤，请补全或删除。" xml:space="preserve">
+    <value>アクションチェーン: 「サービス開始タイプの変更」ステップではサービスが選択されていません。完了するか削除してください。</value>
+  </data>
+  <data name="设置系统音量/静音" xml:space="preserve">
+    <value>システム音量/ミュートの設定</value>
+  </data>
+  <data name="（等待达到 " xml:space="preserve">
+    <value> (まで待ってください </value>
+  </data>
+  <data name="文件操作" xml:space="preserve">
+    <value>ファイル操作</value>
+  </data>
+  <data name="复制文件" xml:space="preserve">
+    <value>ファイルのコピー</value>
+  </data>
+  <data name="复制目录（递归）" xml:space="preserve">
+    <value>ディレクトリのコピー (再帰的)</value>
+  </data>
+  <data name="移动文件 / 重命名" xml:space="preserve">
+    <value>ファイルの移動/名前変更</value>
+  </data>
+  <data name="创建目录（含父目录）" xml:space="preserve">
+    <value>ディレクトリを作成します (親を含む)</value>
+  </data>
+  <data name="源路径" xml:space="preserve">
+    <value>ソースパス</value>
+  </data>
+  <data name="目标路径" xml:space="preserve">
+    <value>宛先パス</value>
+  </data>
+  <data name="允许覆盖已存在文件" xml:space="preserve">
+    <value>既存のファイルを上書きする</value>
+  </data>
+  <data name="自动创建目标父目录" xml:space="preserve">
+    <value>ターゲットの親ディレクトリを作成する</value>
+  </data>
+  <data name="支持 %USERPROFILE% 等环境变量；默认不覆盖已有文件，不做删除。" xml:space="preserve">
+    <value>%USERPROFILE% などの環境変数をサポートします。上書きはデフォルトでオフになっており、ファイルは削除されません。</value>
+  </data>
+  <data name=" → " xml:space="preserve">
+    <value> -&gt; </value>
+  </data>
+  <data name="（允许覆盖）" xml:space="preserve">
+    <value> (上書き)</value>
+  </data>
+  <data name="文件操作：请填写源路径和目标路径。" xml:space="preserve">
+    <value>ファイル操作: ソースパスと宛先パスの両方を入力します。</value>
+  </data>
+  <data name="文件操作：目标路径不能位于源路径内部。" xml:space="preserve">
+    <value>ファイル操作: 宛先はソース パス内であってはなりません。</value>
+  </data>
+  <data name="动作步骤类型：等待 / 启动程序 / 服务控制（支持等待达到状态）/ 触发规则 / 执行命令 / 修改服务启动类型 / 文件操作" xml:space="preserve">
+    <value>アクションステップの種類: 待機 / アプリの実行 / サービス制御 (状態待機あり) / トリガールール / コマンドの実行 / サービス開始タイプの変更 / ファイル操作</value>
+  </data>
+  <data name="动作链：存在源或目标为空的「文件操作」步骤，请补全或删除。" xml:space="preserve">
+    <value>アクション チェーン: ファイル操作ステップには空のソースまたは宛先があります。完了するか削除してください。</value>
+  </data>
+  <data name="动作链：存在目标为空的「创建目录」步骤，请补全或删除。" xml:space="preserve">
+    <value>アクションチェーン: ディレクトリ作成ステップには空の宛先があります。完了するか削除してください。</value>
+  </data>
+  <data name="Tip.Editor.StartParallel" xml:space="preserve">
+    <value>チェーン内の項目を同時に実行します。それらを順番に実行するにはクリアします。</value>
+  </data>
+  <data name="停止执行链" xml:space="preserve">
+    <value>ストップチェーン</value>
+  </data>
+  <data name="停止链附加项目" xml:space="preserve">
+    <value>追加の停止ステップ</value>
+  </data>
+  <data name="删除所选" xml:space="preserve">
+    <value>選択したものを削除</value>
+  </data>
+  <data name="动作与流程控制" xml:space="preserve">
+    <value>アクションとフロー制御</value>
+  </data>
+  <data name="同阶段同时执行" xml:space="preserve">
+    <value>各ステージを同時に実行する</value>
+  </data>
+  <data name="启动执行链" xml:space="preserve">
+    <value>スタートチェーン</value>
+  </data>
+  <data name="按「触发条件 → 启动执行链 → 停止执行链 → 执行策略」的层级展示本规则的全部配置。点击任一行直达对应编辑页；在程序/服务/动作控制中添加的项目会自动出现在这里。" xml:space="preserve">
+    <value>完全なルール階層 (トリガー、開始チェーン、停止チェーン、実行ポリシー) を表示します。任意の行をクリックすると、そのエディタにジャンプします。アプリ、サービス、またはアクション コントロールに追加された項目は、ここに自動的に表示されます。</value>
+  </data>
+  <data name="新建停止步骤" xml:space="preserve">
+    <value>新しい停止ステップ</value>
+  </data>
+  <data name="条件失效或规则禁用时执行。启动链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加停止时执行的命令、音频、文件与流程控制。" xml:space="preserve">
+    <value>条件が一致しなくなった場合、またはルールが無効になった場合に実行されます。開始チェーン内の各アプリまたはサービスがどのように停止するかがここに自動的に表示されます (2 回構成する必要はありません)。以下に追加のコマンド、オーディオ、ファイル、またはフロー ステップを追加します。</value>
+  </data>
+  <data name="条件满足时执行。程序控制、服务控制、动作与流程控制添加后自动进入本链；同一阶段默认同时执行，不同阶段按阶段号先后执行。" xml:space="preserve">
+    <value>条件が満たされると実行されます。ルールに追加されたアプリ、サービス、アクション、およびフロー ステップは、このチェーンに自動的に参加します。同じステージ内のアイテムはデフォルトで同時に実行され、ステージは順番に実行されます。</value>
+  </data>
+  <data name="拔出时自动包含的动作" xml:space="preserve">
+    <value>切断時に自動的に含まれるアクション</value>
+  </data>
+  <data name="规则层级总览" xml:space="preserve">
+    <value>ルール階層の概要</value>
+  </data>
+  <data name="规则总览" xml:space="preserve">
+    <value>概要</value>
+  </data>
+  <data name="链执行顺序（自动投影）" xml:space="preserve">
+    <value>チェーンオーダー（自動投影）</value>
+  </data>
+  <data name="依次执行" xml:space="preserve">
+    <value>順次実行</value>
+  </data>
+  <data name="冷却" xml:space="preserve">
+    <value>クールダウン</value>
+  </data>
+  <data name="动作控制" xml:space="preserve">
+    <value>アクション制御</value>
+  </data>
+  <data name="同时执行" xml:space="preserve">
+    <value>同時に実行する</value>
+  </data>
+  <data name="同阶段依次执行" xml:space="preserve">
+    <value>各ステージを順番に実行する</value>
+  </data>
+  <data name="已删除拔出项。" xml:space="preserve">
+    <value>切断項目が削除されました。</value>
+  </data>
+  <data name="服务停止" xml:space="preserve">
+    <value>サービス停止</value>
+  </data>
+  <data name="流程控制" xml:space="preserve">
+    <value>フロー制御</value>
+  </data>
+  <data name="程序停止" xml:space="preserve">
+    <value>アプリの停止</value>
+  </data>
+  <data name="请先选中要删除的拔出项。" xml:space="preserve">
+    <value>最初に削除する切断アイテムを選択します。</value>
+  </data>
+  <data name="请先选中要编辑的停止步骤。" xml:space="preserve">
+    <value>最初に編集する停止ステップを選択します。</value>
+  </data>
+  <data name="阶段" xml:space="preserve">
+    <value>ステージ</value>
+  </data>
+  <data name="阶段 " xml:space="preserve">
+    <value>ステージ </value>
+  </data>
+  <data name="启动链暂无项目。点上方「程序控制」「服务控制」或「动作与流程控制」添加，添加后自动出现在这里。" xml:space="preserve">
+    <value>スタートチェーンアイテムはまだありません。上記のアプリ コントロール、サービス コントロール、またはアクションとフロー コントロールを介してアイテムを追加します。それらはここに自動的に表示されます。</value>
+  </data>
+  <data name="添加后自动进入启动执行链或停止执行链。动作控制包含命令、音频、文件与服务启动类型；流程控制包含等待与触发其它规则（带防循环保护）。同一阶段默认同时执行。" xml:space="preserve">
+    <value>追加されたアイテムは、開始チェーンまたは停止チェーンに自動的に参加します。アクション制御はコマンド、オーディオ、ファイル、サービス開始タイプをカバーします。フロー制御は待機とトリガー ルールをカバーします (ループ保護付き)。同じステージ内のアイテムはデフォルトで同時に実行されます。</value>
+  </data>
+  <data name="启动链中还没有程序或服务项，停止时无需继承任何行为。" xml:space="preserve">
+    <value>開始チェーンにはまだアプリやサービスがないため、停止時に継承するものは何もありません。</value>
+  </data>
+  <data name="停止链暂无附加项目。点上方「新建停止步骤」添加命令、音频、文件或流程控制。" xml:space="preserve">
+    <value>追加の停止ステップはまだありません。上記の [新しい停止ステップ] を使用して、コマンド、オーディオ、ファイル、またはフロー ステップを追加します。</value>
+  </data>
+  <data name="关闭抽屉" xml:space="preserve">
+    <value>引き出しを閉める</value>
+  </data>
+  <data name="关闭（Esc）" xml:space="preserve">
+    <value>閉じる (Esc)</value>
+  </data>
+  <data name="保存中…" xml:space="preserve">
+    <value>保存中…</value>
+  </data>
+  <data name="有未保存更改" xml:space="preserve">
+    <value>未保存の変更</value>
+  </data>
+  <data name="一" xml:space="preserve">
+    <value>月</value>
+  </data>
+  <data name="二" xml:space="preserve">
+    <value>火</value>
+  </data>
+  <data name="三" xml:space="preserve">
+    <value>水</value>
+  </data>
+  <data name="四" xml:space="preserve">
+    <value>木</value>
+  </data>
+  <data name="五" xml:space="preserve">
+    <value>金</value>
+  </data>
+  <data name="六" xml:space="preserve">
+    <value>土</value>
+  </data>
+  <data name="日" xml:space="preserve">
+    <value>太陽</value>
+  </data>
+  <data name="以下为本规则自定义的停止步骤，可新建、编辑、删除与拖动排序。" xml:space="preserve">
+    <value>このルールのカスタム停止ステップ: 作成、編集、削除、ドラッグして並べ替えます。</value>
+  </data>
+  <data name="以下由启动执行链中程序的停止策略与服务断开动作自动生成，修改请到「启动执行链」对应程序/服务。" xml:space="preserve">
+    <value>アプリの停止ポリシーと開始チェーン内のサービスの切断アクションから自動生成されます。開始チェーンでそれらを編集します。</value>
+  </data>
+  <data name="展开或折叠" xml:space="preserve">
+    <value>展開または折りたたむ</value>
+  </data>
+  <data name="自动生成，不可修改" xml:space="preserve">
+    <value>自動生成され、編集できません</value>
+  </data>
+  <data name="动作步骤" xml:space="preserve">
+    <value>アクションステップ</value>
+  </data>
+  <data name="已关闭编辑。" xml:space="preserve">
+    <value>編集は終了しました。</value>
+  </data>
+  <data name="条件" xml:space="preserve">
+    <value>状態</value>
+  </data>
+  <data name="确定删除该条目？此操作可通过「撤销」还原。" xml:space="preserve">
+    <value>この項目を削除しますか? 「Undo」で元に戻すことができます。</value>
+  </data>
+  <data name="确定删除选中的 {rows.Count} 项？此操作可通过「撤销」还原。" xml:space="preserve">
+    <value>選択した {rows.Count} 個の項目を削除しますか?元に戻すことで復元できます。</value>
+  </data>
+  <data name="编辑动作步骤后点保存，列表保持可见" xml:space="preserve">
+    <value>アクションステップを編集して保存します。リストは表示されたままになります</value>
+  </data>
+  <data name="编辑服务后点保存，列表保持可见" xml:space="preserve">
+    <value>サービスを編集して保存します。リストは表示されたままになります</value>
+  </data>
+  <data name="编辑条件后点保存，列表保持可见" xml:space="preserve">
+    <value>条件を編集して保存します。リストは表示されたままになります</value>
+  </data>
+  <data name="编辑程序后点保存，列表保持可见" xml:space="preserve">
+    <value>アプリを編集して保存します。リストは表示されたままになります</value>
+  </data>
+  <data name="Tip.Editor.ChainAdd" xml:space="preserve">
+    <value>チェーンに項目 (アプリケーション、サービス、アクション、またはフロー制御) を追加します。</value>
+  </data>
+  <data name="Tip.Editor.ChainEdit" xml:space="preserve">
+    <value>選択したチェーン アイテムを編集します (タイプごとに一致するフォームが開きます)。</value>
+  </data>
+  <data name="Tip.Editor.ChainUp" xml:space="preserve">
+    <value>選択した項目を 1 つ上の位置に移動します (先に実行されます)。</value>
+  </data>
+  <data name="Tip.Editor.ChainDown" xml:space="preserve">
+    <value>選択した項目を 1 つ下の位置に移動します (後で実行されます)。</value>
+  </data>
+  <data name="一条链包含全部程序、服务、动作与流程控制。按住行尾把手拖动排序；双击行或点「编辑所选」修改。同一阶段默认同时执行。" xml:space="preserve">
+    <value>1 つのチェーンにすべてのアプリケーション、サービス、アクション、フロー制御が保持されます。行ハンドルをドラッグして順序を変更します。行をダブルクリックするか、選択項目の編集を使用します。同じステージ内のアイテムはデフォルトで同時に実行されます。</value>
+  </data>
+  <data name="执行链" xml:space="preserve">
+    <value>鎖</value>
+  </data>
+  <data name="动作 / 流程控制" xml:space="preserve">
+    <value>アクション/フロー制御</value>
+  </data>
+  <data name="在链上添加项目：程序、服务、动作或流程控制" xml:space="preserve">
+    <value>チェーンに項目 (アプリケーション、サービス、アクション、またはフロー制御) を追加します。</value>
+  </data>
+  <data name="请先在链上选中要移动的项目。" xml:space="preserve">
+    <value>最初に移動するチェーン アイテムを選択します。</value>
+  </data>
+  <data name="请先在链上选中要编辑的项目。" xml:space="preserve">
+    <value>最初に編集するチェーン アイテムを選択します。</value>
+  </data>
+  <data name="链上还没有项目。点上方「新建」添加程序、服务、动作或流程控制。" xml:space="preserve">
+    <value>チェーンが空です。アプリケーション、サービス、アクション、またはフロー制御を追加するには、上の [新規] を使用します。</value>
+  </data>
+  <data name="将在保存后监听 http://127.0.0.1:" xml:space="preserve">
+    <value>保存後、http://127.0.0.1 でリッスンします。</value>
+  </data>
+  <data name="（带 Token 鉴权）" xml:space="preserve">
+    <value> (トークン認証)</value>
+  </data>
+  <data name="已关闭，外部 agent 无法访问规则接口" xml:space="preserve">
+    <value>オフ;外部エージェントはルール インターフェイスに到達できません</value>
+  </data>
+  <data name="请输入 1-65535 之间的端口号" xml:space="preserve">
+    <value>1 ～ 65535 のポートを入力してください</value>
+  </data>
+  <data name="正在连接……" xml:space="preserve">
+    <value>接続中…</value>
+  </data>
+  <data name="连接成功：" xml:space="preserve">
+    <value>接続済み: </value>
+  </data>
+  <data name="连接失败：" xml:space="preserve">
+    <value>接続に失敗しました: </value>
+  </data>
+  <data name="MCP（AI 代理接口）" xml:space="preserve">
+    <value>MCP (AI エージェント インターフェイス)</value>
+  </data>
+  <data name="开启后外部 AI 代理（MCP 客户端）可通过本机 HTTP 接口创建、编辑和管理全部规则，与界面操作走同一套校验与落盘。仅监听本机回环地址，局域网不可访问。" xml:space="preserve">
+    <value>有効にすると、外部 AI エージェント (MCP クライアント) は、UI と同じ検証と永続性を共有するローカル HTTP インターフェイスを通じてすべてのルールを作成、編集、管理できます。ループバックのみでリッスンします。 LANからは到達できません。</value>
+  </data>
+  <data name="启用 MCP 接口" xml:space="preserve">
+    <value>MCPインターフェースを有効にする</value>
+  </data>
+  <data name="保存设置后生效；接口地址 http://127.0.0.1:端口/" xml:space="preserve">
+    <value>保存後に有効になります。エンドポイント http://127.0.0.1:port/</value>
+  </data>
+  <data name="开" xml:space="preserve">
+    <value>の上</value>
+  </data>
+  <data name="关" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="端口" xml:space="preserve">
+    <value>ポート</value>
+  </data>
+  <data name="Token（可选）" xml:space="preserve">
+    <value>トークン (オプション)</value>
+  </data>
+  <data name="测试连接" xml:space="preserve">
+    <value>テスト接続</value>
+  </data>
+  <data name="Tip.Editor.PickApp" xml:space="preserve">
+    <value>アプリ起動項目を追加します。exe を選択し、引数を設定し、起動オプションを設定します。</value>
+  </data>
+  <data name="Tip.Editor.PickSvc" xml:space="preserve">
+    <value>サービス項目の追加: ローカル Windows サービスの開始/停止</value>
+  </data>
+  <data name="Tip.Editor.PickAction" xml:space="preserve">
+    <value>アクションまたはフロー ステップを追加します: wait/command/trigger rules/volume/file</value>
+  </data>
+  <data name="Tip.Editor.StopAdd" xml:space="preserve">
+    <value>切断時に実行するステップを追加します: アプリ、サービス、アクション、またはフロー制御</value>
+  </data>
+  <data name="Tip.Editor.StopEdit" xml:space="preserve">
+    <value>選択した切断項目を編集します</value>
+  </data>
+  <data name="Tip.Editor.StopDelete" xml:space="preserve">
+    <value>選択した切断アイテムを削除します</value>
+  </data>
+  <data name="暂无附加项目。点上方「新建」添加停止时执行的命令、音频、文件或流程控制。" xml:space="preserve">
+    <value>追加アイテムはまだありません。上の [新規] をクリックして、停止時に実行するコマンド、オーディオ、ファイル、またはフロー ステップを追加します。</value>
+  </data>
+  <data name="本规则自定义的停止步骤，可新建、编辑、删除与拖动排序。" xml:space="preserve">
+    <value>このルールのカスタム停止ステップ。作成、編集、削除、ドラッグして並べ替えます。</value>
+  </data>
+  <data name="程序 = 启动一个 exe；服务 = 控制一个 Windows 服务；动作 = 等待/命令/音量/文件等步骤" xml:space="preserve">
+    <value>App = exeを起動します。 Service = Windows サービスを制御します。アクション = 待機/コマンド/ボリューム/ファイルステップ</value>
+  </data>
+  <data name="选择要添加的类型" xml:space="preserve">
+    <value>追加するものを選択してください</value>
+  </data>
+  <data name="附加项目" xml:space="preserve">
+    <value>追加アイテム</value>
+  </data>
+  <data name="终止程序" xml:space="preserve">
+    <value>アプリケーションを強制終了する</value>
+  </data>
+  <data name="要终止的程序（来自本规则已绑定的程序）" xml:space="preserve">
+    <value>強制終了するアプリケーション (このルールにバインドされたアプリケーションから)</value>
+  </data>
+  <data name="优雅关闭宽限期（毫秒，0 = 不等待）" xml:space="preserve">
+    <value>クローズまでの猶予期間 (ミリ秒、0 = 待機なし)</value>
+  </data>
+  <data name="宽限期满后强制结束进程" xml:space="preserve">
+    <value>猶予期間後にプロセスを強制終了する</value>
+  </data>
+  <data name="Tip.Editor.ActionKillForce" xml:space="preserve">
+    <value>まず WM_CLOSE を送信して保存・終了を促し、タイムアウト後に強制終了（未保存データが失われる可能性）</value>
+  </data>
+  <data name="结束该程序的全部运行实例（含非本规则启动的）；推荐先用宽限期让程序正常退出，强制结束可能丢失未保存数据。" xml:space="preserve">
+    <value>アプリの実行中のすべてのインスタンス (このルールによって開始されなかったインスタンスも含む) を強制終了します。アプリが正常に終了するように猶予期間を設けてください。強制終了すると、保存されていないデータが失われる可能性があります。</value>
+  </data>
+  <data name="请选择要终止的程序。" xml:space="preserve">
+    <value>強制終了するアプリケーションを選択します。</value>
+  </data>
+  <data name="优雅关闭宽限期请输入 0~600000 的整数毫秒。" xml:space="preserve">
+    <value>猶予期間は 0 ～ 600000 ミリ秒の整数である必要があります。</value>
+  </data>
+  <data name="终止程序 " xml:space="preserve">
+    <value>アプリケーションを強制終了する </value>
+  </data>
+  <data name="（宽限期后强杀）" xml:space="preserve">
+    <value> (恵みの後の力)</value>
+  </data>
+  <data name="（仅发送关闭消息）" xml:space="preserve">
+    <value> (閉じるのみ)</value>
+  </data>
+  <data name="Tip.Editor.AppOp" xml:space="preserve">
+    <value>このプログラム項目がチェーン内で行うこと: プログラム項目を起動するか、実行中のインスタンスをすべて終了します。</value>
+  </data>
+  <data name="Tip.Editor.PickFlow" xml:space="preserve">
+    <value>フローステップを追加: 遅延待機のみ</value>
+  </data>
+  <data name="从启动项导入…" xml:space="preserve">
+    <value>スタートアップ項目からインポート…</value>
+  </data>
+  <data name="停止链程序未填写名称。" xml:space="preserve">
+    <value>ストップチェーン プログラムに名前がありません。</value>
+  </data>
+  <data name="动作链：存在未选择程序的「终止程序」步骤，请补全或删除。" xml:space="preserve">
+    <value>アクションチェーン: 「アプリケーションを強制終了」ステップではプログラムが選択されていません。記入するか削除してください。</value>
+  </data>
+  <data name="动作链：终止程序步骤的宽限期必须在 0~600000 毫秒之间（当前 {step.KillGraceMs}）。" xml:space="preserve">
+    <value>アクション チェーン: キル猶予期間は 0 ～ 600000 ミリ秒である必要があります (現在は {step.KillGraceMs})。</value>
+  </data>
+  <data name="执行动作" xml:space="preserve">
+    <value>アクション</value>
+  </data>
+  <data name="把被本规则接管/禁用的自启动项恢复为系统默认" xml:space="preserve">
+    <value>このルールによって引き継がれた/無効になったスタートアップ項目をシステムのデフォルトに復元します</value>
+  </data>
+  <data name="描述（可选）：这条规则做什么" xml:space="preserve">
+    <value>説明 (オプション): このルールの内容</value>
+  </data>
+  <data name="新建 ▾" xml:space="preserve">
+    <value>新しい▾</value>
+  </data>
+  <data name="新建动作步骤" xml:space="preserve">
+    <value>新しいアクションステップ</value>
+  </data>
+  <data name="新建流程步骤" xml:space="preserve">
+    <value>新しいフローステップ</value>
+  </data>
+  <data name="暂无附加项目。点上方「新建」添加停止时执行的程序、服务、动作或流程。" xml:space="preserve">
+    <value>追加アイテムはまだありません。停止時に実行されるプログラム、サービス、アクション、またはフローを追加するには、上の [新規] をクリックします。</value>
+  </data>
+  <data name="本规则自定义的拔出项（程序、服务、动作、流程），可新建、编辑、删除与拖动排序；双击行或点「编辑所选」修改。" xml:space="preserve">
+    <value>このルールのカスタム アンプラグ アイテム (プログラム、サービス、アクション、フロー): 作成、編集、削除、ドラッグして並べ替えます。</value>
+  </data>
+  <data name="条件失效或规则禁用时执行。启动链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加停止时执行的程序、服务、动作与流程。" xml:space="preserve">
+    <value>条件が一致しなくなった場合、またはルールが無効になった場合に実行されます。開始チェーンからの停止動作がここに自動的に投影されます。以下の停止時間プログラム、サービス、アクション、フローを追加することもできます。</value>
+  </data>
+  <data name="流程" xml:space="preserve">
+    <value>流れ</value>
+  </data>
+  <data name="等待（延时）" xml:space="preserve">
+    <value>待つ（遅延）</value>
+  </data>
+  <data name="请先在拔出链上选中要移动的项目。" xml:space="preserve">
+    <value>最初に移動する切断チェーン上の項目を選択します。</value>
+  </data>
+  <data name="请先选中要编辑的拔出项。" xml:space="preserve">
+    <value>最初に編集する切断項目を選択します。</value>
+  </data>
+  <data name="（旧版）" xml:space="preserve">
+    <value>（遺産） </value>
+  </data>
+  <data name="拔出硬件" xml:space="preserve">
+    <value>プラグを抜くとき</value>
+  </data>
+  <data name="一条链包含全部程序、服务、动作与流程控制。按住行尾把手拖动排序；双击行或点「编辑所选」修改。" xml:space="preserve">
+    <value>1 つのチェーンには、すべてのプログラム、サービス、アクション、フローが含まれます。行の末尾にあるハンドルをドラッグして順序を変更します。行をダブルクリックするか、「選択項目を編集」をクリックして編集します。</value>
+  </data>
+  <data name="条件满足时执行。程序控制、服务控制、动作与流程控制添加后自动进入本链；勾选「同时执行」时链上各项同时运行，不勾选则按列表顺序依次执行。" xml:space="preserve">
+    <value>条件が満たされると実行されます。追加されたプログラム、サービス、アクション、フローはこのチェーンに追加されます。すべての項目を一度に実行するには「同時に実行」をチェックし、リスト順に実行するにはチェックを外したままにします。</value>
+  </data>
+  <data name="插入执行链" xml:space="preserve">
+    <value>チェーンを取り付ける</value>
+  </data>
+  <data name="拔出执行链" xml:space="preserve">
+    <value>チェーンを外す</value>
+  </data>
+  <data name="按「触发条件 → 插入链 → 拔出链 → 执行策略」展示，点击任一行直达编辑。" xml:space="preserve">
+    <value>ルールの階層を表示。行をクリックすると対応する編集画面へ移動します。</value>
+  </data>
+  <data name="以下由插入执行链中程序的停止策略与服务断开动作自动生成，修改请到「插入执行链」对应程序/服务。" xml:space="preserve">
+    <value>プログラムの停止ポリシーと接続チェーン内のサービス切断アクションから生成されます。アタッチ チェーン内の対応するプログラム/サービスでそれらを編集します。</value>
+  </data>
+  <data name="条件失效或规则禁用时执行。插入执行链里每个程序、服务设置的停止方式，会自动出现在这里（不用重复配置）；下方还可追加拔出时执行的程序、服务、动作与流程。" xml:space="preserve">
+    <value>条件ベースの停止は、条件の一致が停止した場合、またはルールが無効になった場合に実行されます。アタッチ チェーンからの停止動作がここに自動的に投影されます。以下に、切り離し時のプログラム、サービス、アクション、フローを追加することもできます。</value>
+  </data>
+  <data name="插入执行链中还没有程序或服务项，拔出时无需继承任何行为。" xml:space="preserve">
+    <value>接続チェーンにはまだプログラムやサービスがありません。デタッチ時に継承するものは何もありません。</value>
+  </data>
+  <data name="NavMcp.Content" xml:space="preserve">
+    <value>MCP</value>
+  </data>
+  <data name="外部 AI 代理（MCP 客户端）通过本机 HTTP 接口管理规则" xml:space="preserve">
+    <value>外部 AI エージェント (MCP クライアント) は、ローカル HTTP インターフェイスを通じてルールを管理します</value>
+  </data>
+  <data name="已与配置文件同步" xml:space="preserve">
+    <value>構成ファイルが最新の状態になっている</value>
+  </data>
+  <data name="无项目" xml:space="preserve">
+    <value>アイテムがありません</value>
+  </data>
+  <data name="Log.Txt.Device event" xml:space="preserve">
+    <value>デバイスイベント</value>
+  </data>
+  <data name="Log.Txt.Device rescan" xml:space="preserve">
+    <value>デバイスの再スキャン</value>
+  </data>
+  <data name="Log.Txt.Action chain" xml:space="preserve">
+    <value>アクションチェーン</value>
+  </data>
+  <data name="Log.Txt.Launch app" xml:space="preserve">
+    <value>アプリを起動する</value>
+  </data>
+  <data name="Log.Txt.Close app" xml:space="preserve">
+    <value>アプリを閉じる</value>
+  </data>
+  <data name="Log.Txt.Audio action" xml:space="preserve">
+    <value>オーディオアクション</value>
+  </data>
+  <data name="Log.Txt.Audio restore" xml:space="preserve">
+    <value>オーディオの復元</value>
+  </data>
+  <data name="Log.Txt.Service action" xml:space="preserve">
+    <value>サービスアクション</value>
+  </data>
+  <data name="Log.Txt.File action" xml:space="preserve">
+    <value>ファイルアクション</value>
+  </data>
+  <data name="Log.Txt.Custom action" xml:space="preserve">
+    <value>カスタムアクション</value>
+  </data>
+  <data name="Log.Txt.Rule policy" xml:space="preserve">
+    <value>ルールポリシー</value>
+  </data>
+  <data name="Log.Txt.Config migration" xml:space="preserve">
+    <value>構成の移行</value>
+  </data>
+  <data name="Log.Txt.Config load failed" xml:space="preserve">
+    <value>構成のロードに失敗しました</value>
+  </data>
+  <data name="Log.Txt.Network monitor" xml:space="preserve">
+    <value>ネットワークモニター</value>
+  </data>
+  <data name="Log.Txt.Network monitor - SSID" xml:space="preserve">
+    <value>ネットワークモニター - SSID</value>
+  </data>
+  <data name="Log.Txt.Storage device arrival" xml:space="preserve">
+    <value>ストレージデバイスの到着</value>
+  </data>
+  <data name="Log.Txt.Volume mount wait" xml:space="preserve">
+    <value>ボリュームマウントの待機</value>
+  </data>
+  <data name="Log.Txt.Migrate startup entry" xml:space="preserve">
+    <value>スタートアップエントリを移行する</value>
+  </data>
+  <data name="Log.Txt.Matcher" xml:space="preserve">
+    <value>マッチャー</value>
+  </data>
+  <data name="Log.Txt.connected" xml:space="preserve">
+    <value>接続済み</value>
+  </data>
+  <data name="Log.Txt.disconnected" xml:space="preserve">
+    <value>切断</value>
+  </data>
+  <data name="Log.Txt.v2 -&gt; v3 done" xml:space="preserve">
+    <value>v2 -&gt; v3 完了</value>
+  </data>
+  <data name="Log.Txt.v1 -&gt; v2 done" xml:space="preserve">
+    <value>v1 -&gt; v2 完了</value>
+  </data>
+  <data name="Log.Txt.Command cancelled (user declined)" xml:space="preserve">
+    <value>コマンドがキャンセルされました (ユーザーが拒否しました)</value>
+  </data>
+  <data name="Log.Txt.Command output truncated (64KB limit)" xml:space="preserve">
+    <value>コマンド出力が切り捨てられる (64KB 制限)</value>
+  </data>
+  <data name="Log.Txt.Terminate application: path is empty" xml:space="preserve">
+    <value>アプリケーションを終了します: パスが空です</value>
+  </data>
+  <data name="Log.Txt.Timeout: physical disk arrived but no volume mount detected" xml:space="preserve">
+    <value>タイムアウト: 物理ディスクは到着しましたが、ボリューム マウントが検出されませんでした</value>
+  </data>
+  <data name="Log.Txt.rule.triggered" xml:space="preserve">
+    <value>ルールがトリガーされました</value>
+  </data>
+  <data name="Log.Txt.Rule triggered" xml:space="preserve">
+    <value>ルールがトリガーされました</value>
+  </data>
+  <data name="Log.Txt.action.result" xml:space="preserve">
+    <value>行動結果</value>
+  </data>
+  <data name="Log.Txt.Run command" xml:space="preserve">
+    <value>コマンドの実行</value>
+  </data>
+  <data name="Log.Txt.Volume enumerate" xml:space="preserve">
+    <value>ボリュームの列挙</value>
+  </data>
+  <data name="Log.Frag.Trigger count " xml:space="preserve">
+    <value>トリガー数 </value>
+  </data>
+  <data name="Log.Frag.Probe: " xml:space="preserve">
+    <value>プローブ： </value>
+  </data>
+  <data name="Log.Frag. volumes, dev=[" xml:space="preserve">
+    <value> ボリューム、dev=[</value>
+  </data>
+  <data name="Log.Frag.Device connected. " xml:space="preserve">
+    <value>デバイスが接続されました。 </value>
+  </data>
+  <data name="Log.Frag.Device disconnected. " xml:space="preserve">
+    <value>デバイスが切断されました。 </value>
+  </data>
+  <data name="Log.Frag.Started " xml:space="preserve">
+    <value>開始しました </value>
+  </data>
+  <data name="Log.Frag. launch cancelled (user declined)" xml:space="preserve">
+    <value> 起動がキャンセルされました (ユーザーが拒否しました)</value>
+  </data>
+  <data name="Log.Frag. launch cancelled" xml:space="preserve">
+    <value> 打ち上げがキャンセルされました</value>
+  </data>
+  <data name="Log.Frag. killed (PID " xml:space="preserve">
+    <value> 殺された (PID </value>
+  </data>
+  <data name="Log.Frag. kill cancelled (user declined)" xml:space="preserve">
+    <value> キルがキャンセルされました (ユーザーが拒否しました)</value>
+  </data>
+  <data name="Log.Frag. kill failed (PID " xml:space="preserve">
+    <value> 強制終了に失敗しました (PID </value>
+  </data>
+  <data name="Log.Frag.Kill application: no running instance of " xml:space="preserve">
+    <value>アプリケーションを強制終了: 実行中のインスタンスがありません </value>
+  </data>
+  <data name="Log.Frag. terminated (PID " xml:space="preserve">
+    <value> 終了 (PID </value>
+  </data>
+  <data name="Log.Frag. terminate cancelled (user declined)" xml:space="preserve">
+    <value> 終了がキャンセルされました (ユーザーが拒否しました)</value>
+  </data>
+  <data name="Log.Frag. terminate failed (PID " xml:space="preserve">
+    <value> 終了に失敗しました (PID </value>
+  </data>
+  <data name="Log.Frag.Terminate application: no running instance of " xml:space="preserve">
+    <value>アプリケーションを終了します: 実行中のインスタンスはありません </value>
+  </data>
+  <data name="Log.Frag. closed" xml:space="preserve">
+    <value> 閉まっている</value>
+  </data>
+  <data name="Log.Frag. close cancelled (user declined)" xml:space="preserve">
+    <value> クローズがキャンセルされました (ユーザーが拒否しました)</value>
+  </data>
+  <data name="Log.Frag. close failed" xml:space="preserve">
+    <value> 閉じられませんでした</value>
+  </data>
+  <data name="Log.Frag.Trigger rule " xml:space="preserve">
+    <value>トリガールール </value>
+  </data>
+  <data name="Log.Frag.Trigger rule not found: " xml:space="preserve">
+    <value>トリガールールが見つかりません: </value>
+  </data>
+  <data name="Log.Frag.Complete: " xml:space="preserve">
+    <value>完了： </value>
+  </data>
+  <data name="Log.Frag. device(s)" xml:space="preserve">
+    <value> 台</value>
+  </data>
+  <data name="Log.Frag. cancelled (user declined)" xml:space="preserve">
+    <value> キャンセルされました（ユーザーが拒否しました）</value>
+  </data>
+  <data name="Log.Frag. (fixed " xml:space="preserve">
+    <value> （修理済み </value>
+  </data>
+  <data name="Log.Frag. (PID " xml:space="preserve">
+    <value> (PID </value>
+  </data>
+  <data name="Log.Frag. -&gt; " xml:space="preserve">
+    <value> -&gt; </value>
+  </data>
+  <data name="Log.Frag.Restored default audio endpoint (" xml:space="preserve">
+    <value>デフォルトのオーディオエンドポイントを復元しました (</value>
+  </data>
+  <data name="Log.Frag.Restore default audio endpoint failed: " xml:space="preserve">
+    <value>デフォルトのオーディオエンドポイントの復元に失敗しました: </value>
+  </data>
+  <data name="Log.Frag.Restored audio volume to " xml:space="preserve">
+    <value>オーディオボリュームを次の値に戻しました </value>
+  </data>
+  <data name="Log.Frag.Restored audio mute=" xml:space="preserve">
+    <value>音声ミュートを復元しました=</value>
+  </data>
+  <data name="Log.Frag.render" xml:space="preserve">
+    <value>与える</value>
+  </data>
+  <data name="Log.Frag.Set start type of " xml:space="preserve">
+    <value>開始タイプを設定します </value>
+  </data>
+  <data name="Log.Frag.Run command: " xml:space="preserve">
+    <value>コマンドを実行します: </value>
+  </data>
+  <data name="Log.Frag.Run command cancelled (daemon shutting down): " xml:space="preserve">
+    <value>実行コマンドがキャンセルされました (デーモンがシャットダウンしました): </value>
+  </data>
+  <data name="Log.Frag.Command output: " xml:space="preserve">
+    <value>コマンド出力: </value>
+  </data>
+  <data name="Log.Frag.GetAdaptersAddresses failed: " xml:space="preserve">
+    <value>GetAdaptersAddresses が失敗しました: </value>
+  </data>
+  <data name="Log.Frag.Invalid regex downgraded to unrestricted: " xml:space="preserve">
+    <value>無効な正規表現が無制限にダウングレードされました: </value>
+  </data>
+  <data name="Log.Frag. wait aborted (config reloaded)" xml:space="preserve">
+    <value> 待機が中止されました (設定がリロードされました)</value>
+  </data>
+  <data name="PlugOrbit 是硬件事件驱动的自动化工具，MCP 服务器地址是 " xml:space="preserve">
+    <value>PlugOrbit は、ハードウェア イベント駆動型の自動化ツールです。 MCPサーバーのアドレスは </value>
+  </data>
+  <data name="，接口 URL：http://" xml:space="preserve">
+    <value>、エンドポイント URL: http://</value>
+  </data>
+  <data name="/，你可以使用 MCP 工具操作、编辑规则。" xml:space="preserve">
+    <value>/。 MCP ツールを使用してルールを操作および編集できます。</value>
+  </data>
+  <data name="可用能力：查询设备与规则、创建/修改/删除规则、试运行与诊断、启停监控与场景切换。" xml:space="preserve">
+    <value>機能: デバイスとルールのクエリ、ルールの作成/更新/削除、ドライランと診断、モニタリングの一時停止/再開、シーンの切り替え。</value>
+  </data>
+  <data name="鉴权方式：Bearer Token（请在 MCP 客户端配置 Authorization 头）。" xml:space="preserve">
+    <value>認証: ベアラー トークン (MCP クライアントで Authorization ヘッダーを構成します)。</value>
+  </data>
+  <data name="提示词（给 AI 代理）" xml:space="preserve">
+    <value>プロンプト (AI エージェント用)</value>
+  </data>
+  <data name="复制提示词" xml:space="preserve">
+    <value>プロンプトのコピー</value>
+  </data>
+  <data name="提示词已复制到剪贴板" xml:space="preserve">
+    <value>プロンプトがクリップボードにコピーされました</value>
+  </data>
+  <data name="复制失败：" xml:space="preserve">
+    <value>コピーに失敗しました: </value>
+  </data>
+  <data name="通知" xml:space="preserve">
+    <value>通知</value>
+  </data>
+  <data name="规则执行时发送 Windows 通知；需同时开启下方分项开关与单条规则内的通知开关。" xml:space="preserve">
+    <value>ルールの実行時に Windows 通知を送信します。以下のカテゴリの切り替えとルールごとの通知の切り替えが必要です。</value>
+  </data>
+  <data name="启用 Windows 通知" xml:space="preserve">
+    <value>Windows 通知を有効にする</value>
+  </data>
+  <data name="保存设置后生效；作用于所有已开启通知的规则的启动执行链" xml:space="preserve">
+    <value>設定を保存した後に有効になります。通知が有効になっているルールの開始チェーンに適用されます</value>
+  </data>
+  <data name="通知类型" xml:space="preserve">
+    <value>通知の種類</value>
+  </data>
+  <data name="运行成功" xml:space="preserve">
+    <value>実行は成功しました</value>
+  </data>
+  <data name="运行失败（含部分失败）" xml:space="preserve">
+    <value>実行失敗(部分失敗含む)</value>
+  </data>
+  <data name="测试通知" xml:space="preserve">
+    <value>テスト通知を送信する</value>
+  </data>
+  <data name="正在发送测试通知……" xml:space="preserve">
+    <value>テスト通知を送信中...</value>
+  </data>
+  <data name="测试通知已发送" xml:space="preserve">
+    <value>テスト通知が送信されました</value>
+  </data>
+  <data name="测试通知发送失败，请检查系统通知权限" xml:space="preserve">
+    <value>テスト通知の送信に失敗しました。 Windows の通知権限を確認する</value>
+  </data>
+  <data name="测试通知发送失败：" xml:space="preserve">
+    <value>テスト通知の送信に失敗しました: </value>
+  </data>
+  <data name="通知运行结果" xml:space="preserve">
+    <value>実行時に通知する</value>
+  </data>
+  <data name="Tip.Settings.NotifyEnable" xml:space="preserve">
+    <value>マスター スイッチ: ルールの実行時に Windows 通知を許可します。カテゴリの切り替えとルールごとの切り替えもオンにする必要があります</value>
+  </data>
+  <data name="Tip.Settings.NotifySuccess" xml:space="preserve">
+    <value>ルールの開始チェーン内のすべてのアクションが成功したときに通知する</value>
+  </data>
+  <data name="Tip.Settings.NotifyFailure" xml:space="preserve">
+    <value>ルールの開始チェーン内のアクションが失敗した場合に通知します。部分的な成功＋失敗を含む</value>
+  </data>
+  <data name="Tip.Settings.NotifyTest" xml:space="preserve">
+    <value>テスト Windows 通知をすぐに送信して、OS 通知のアクセス許可を確認します (マスター スイッチをバイパスします)。</value>
+  </data>
+  <data name="Tip.Editor.Notify" xml:space="preserve">
+    <value>このルールの開始チェーンが終了したときに Windows 通知を送信します。設定でマスタースイッチとカテゴリの切り替えが必要です</value>
+  </data>
+  <data name="Tip.Mcp.Prompt" xml:space="preserve">
+    <value>MCP サーバーのアドレスと機能を含む、AI エージェントのコピー準備完了プロンプト</value>
+  </data>
+  <data name="Tip.Mcp.CopyPrompt" xml:space="preserve">
+    <value>プロンプトをクリップボードにコピーします</value>
+  </data>
+  <data name="草稿已修改，保存后立即生效" xml:space="preserve">
+    <value>草案が修正されました。変更は保存後に適用されます</value>
+  </data>
+  <data name="配置触发条件与执行链，保存后立即生效" xml:space="preserve">
+    <value>トリガー条件と実行チェーンを構成します。変更は保存後に適用されます</value>
+  </data>
+  <data name="添加为排除条件" xml:space="preserve">
+    <value>除外条件として追加</value>
+  </data>
+  <data name="满足包含条件但命中任一排除条件时，规则不触发。" xml:space="preserve">
+    <value>ルールは、包含条件が一致し、除外条件が一致しない場合にのみトリガーされます。</value>
+  </data>
+  <data name="属性匹配条件" xml:space="preserve">
+    <value>プロパティの一致基準</value>
+  </data>
+  <data name="统计范围 / 专有条件" xml:space="preserve">
+    <value>範囲/デバイス固有の条件</value>
+  </data>
+  <data name="SSID 连接方式" xml:space="preserve">
+    <value>SSID接続モード</value>
+  </data>
+  <data name="已知 SSID（可选）" xml:space="preserve">
+    <value>既知の SSID (オプション)</value>
+  </data>
+  <data name="SSID 名称" xml:space="preserve">
+    <value>SSID名</value>
+  </data>
+  <data name="条件校验错误" xml:space="preserve">
+    <value>条件検証エラー</value>
+  </data>
+  <data name="1 或 0" xml:space="preserve">
+    <value>1 または 0</value>
+  </data>
+  <data name="留空不限" xml:space="preserve">
+    <value>制限を設けない場合は空のままにします</value>
+  </data>
+  <data name="接入数量（0~64 的整数）" xml:space="preserve">
+    <value>デバイス数 (0 ～ 64 の整数)</value>
+  </data>
+  <data name="日本語" xml:space="preserve">
+    <value>日本語</value>
+  </data>
+  <data name="（等待）" xml:space="preserve">
+    <value>（待機）</value>
+  </data>
+  <data name="触发时机" xml:space="preserve">
+    <value>トリガー时机</value>
+  </data>
+  <data name="触发延迟（毫秒）" xml:space="preserve">
+    <value>トリガー遅延 (ミリ秒)</value>
+  </data>
+  <data name="冷却时间（毫秒）" xml:space="preserve">
+    <value>クールダウン (ミリ秒)</value>
+  </data>
+  <data name="条件满足后等待再执行" xml:space="preserve">
+    <value>条件成立後に待機して実行</value>
+  </data>
+  <data name="两次触发的最小间隔" xml:space="preserve">
+    <value>2 回のトリガー間の最小間隔</value>
+  </data>
+  <data name="重连宽限（毫秒）" xml:space="preserve">
+    <value>再接続許容時間 (ミリ秒)</value>
+  </data>
+  <data name="周期重执行（毫秒）" xml:space="preserve">
+    <value>再実行間隔 (ミリ秒)</value>
+  </data>
+  <data name="短时重连撤销断开" xml:space="preserve">
+    <value>短時間の再接続で切断を取り消す</value>
+  </data>
+  <data name="累计上限，跨重启保留" xml:space="preserve">
+    <value>累計上限（再起動後も保持）</value>
+  </data>
+  <data name="持续满足时周期执行" xml:space="preserve">
+    <value>条件が継続中は繰り返し実行</value>
+  </data>
+</root>

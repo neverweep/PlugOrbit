@@ -11,7 +11,7 @@ v1.8.2.2 验收：启用状态列表化管理 + 拔出链文案统一 + 批量�
   A5  HlOverviewRowTemplate 行首复选框列存在，绑定 SelectCheckBoxVisibility
   A6  HlOverviewRowTemplate / HlEditorRowTemplate 禁用徽章改 HlWarningSubtleBrush 胶囊
   A7  ChainOverviewRows 链列表行 ShowSelectCheckBox = draggable
-  A8  拔出链批量工具条 StopSelectionBar/TxtStopSelCount 存在（XAML）
+  A8  拔出链批量工具条 StopSelectionBar 与固定状态 Toast StatusToastText 存在（XAML）
   A9  BarOf("stop") 映射到 StopSelectionBar；UpdateSelectionBars 覆盖 stop
   A10 RefreshKind("stop") 分支存在
   A11 「停止时自动包含的动作」已从 XAML 与两份 resw 键中移除
@@ -108,8 +108,8 @@ check("A7 ChainOverviewRows ShowSelectCheckBox = draggable",
 
 # ---- 需求 2b/3：批量控制覆盖拔出链 ----
 # A8: 停止链批量工具条
-check("A8 StopSelectionBar 工具条存在",
-      'x:Name="StopSelectionBar"' in XAML and 'x:Name="TxtStopSelCount"' in XAML)
+check("A8 StopSelectionBar 工具条存在 + 固定状态 Toast",
+      'x:Name="StopSelectionBar"' in XAML and 'x:Name="StatusToastText"' in XAML)
 check("A8b 工具条五个按钮 Tag=stop",
       XAML.count('Tag="stop" Click="BtnBatchDisable_Click"') == 1 and
       XAML.count('Tag="stop" Click="BtnBatchEnable_Click"') == 1 and
@@ -117,7 +117,7 @@ check("A8b 工具条五个按钮 Tag=stop",
       XAML.count('Tag="stop" Click="BtnSelectAll_Click"') == 1 and
       XAML.count('Tag="stop" Click="BtnSelectNone_Click"') == 1)
 # A9: BarOf/UpdateSelectionBars 覆盖 stop
-check("A9a BarOf stop 分支", '"stop" => (StopSelectionBar, TxtStopSelCount)' in XCS)
+check("A9a BarOf stop 分支", '"stop" => StopSelectionBar,' in XCS)
 check("A9b UpdateSelectionBars 含 stop",
       re.search(r'foreach \(var kind in new\[\] \{[^}]*"stop"', XCS) is not None)
 # A10: RefreshKind stop 分支

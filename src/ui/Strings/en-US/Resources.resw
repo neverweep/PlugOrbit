@@ -537,7 +537,7 @@ Unsaved setting changes will be lost.</value>
     <value>Add a device condition; select a condition group first, or use the group row menu "Add condition in group"</value>
   </data>
   <data name="Tip.Editor.AddGroup" xml:space="preserve">
-    <value>Add a nested condition group (a logic container, distinct from a Device group). Three ways to move existing conditions in: the row's '... -&gt; Move into group', multi-select + 'Move into group', or drag the row handle below the group row. 'Negate' = at least one child condition is false; keep one child per group.</value>
+    <value>Add a nested condition group; move conditions via row menu, multi-select or drag. See README.</value>
   </data>
   <data name="Tip.Editor.AppAdmin" xml:space="preserve">
     <value>Launch the app elevated (may trigger UAC)</value>
@@ -594,7 +594,7 @@ Unsaved setting changes will be lost.</value>
     <value>Type to filter known devices; you can also enter an unseen device ID or group:&lt;name&gt;</value>
   </data>
   <data name="Tip.Editor.DeviceStartupPolicy" xml:space="preserve">
-    <value>When the device or device group in this condition is already plugged in at startup (no arrival event): Trigger once = evaluate with the current state and run immediately if satisfied; Snapshot only = record state, do not trigger, wait for later plug events; Simulate arrival = treat it as newly plugged in and run the full debounce/verify/dedup chain. Applies only to this rule and is saved with the condition</value>
+    <value>How to treat devices already connected at startup; applies to this rule only. See README for modes.</value>
   </data>
   <data name="Tip.Editor.DiscAction" xml:space="preserve">
     <value>What happens to this app when the device is unplugged: close / keep running / no action / custom</value>
@@ -627,7 +627,7 @@ Unsaved setting changes will be lost.</value>
     <value>Maximum number of triggers; 0 means unlimited, 1 means first trigger only. The trigger count is persisted across daemon restarts (cumulative).</value>
   </data>
   <data name="Tip.Editor.ExecRearm" xml:space="preserve">
-    <value>Re-execute this many milliseconds apart while conditions stay met; 0 means no repeat (difference from cooldown: cooldown limits the minimum gap between two triggers, this repeats periodically while the condition holds)</value>
+    <value>Re-run every N ms while conditions hold; 0 = no repeat (unlike cooldown).</value>
   </data>
   <data name="周期重执行" xml:space="preserve">
     <value>Rearm interval</value>
@@ -663,7 +663,7 @@ Unsaved setting changes will be lost.</value>
     <value>Wired NIC physical link: connected = cable plugged in and link up; disconnected = cable unplugged or link down (disabled NICs are excluded)</value>
   </data>
   <data name="Tip.Editor.Logic" xml:space="preserve">
-    <value>How child conditions combine: All met = every child holds; Any met = at least one holds; Negate = at least one child does not hold (same as 'not all met', best with one child). The root logic can be changed directly after returning to the list.</value>
+    <value>All met = every child holds; Any met = one holds; use Negate with one child.</value>
   </data>
   <data name="Tip.Editor.MatchKind" xml:space="preserve">
     <value>By device matches an ID or group; by property matches category plus name / label and other attributes, covering devices not yet seen</value>
@@ -720,7 +720,7 @@ Unsaved setting changes will be lost.</value>
     <value>Type part of a service name or display name to filter local services</value>
   </data>
   <data name="Tip.Editor.SpecificKind" xml:space="preserve">
-    <value>Device-type specific condition: wired link up/down, Wi-Fi connected to/disconnected from an SSID, or count of connected physical devices of the same type (available for every device category). Choose "None" to evaluate each device's state individually</value>
+    <value>Add device-specific conditions (link / SSID / count); None evaluates each device.</value>
   </data>
   <data name="Tip.Editor.SsidMode" xml:space="preserve">
     <value>SSID match mode: exact / contains / not-contains / wildcard / regex (case-insensitive by default)</value>
@@ -816,7 +816,7 @@ Unsaved setting changes will be lost.</value>
     <value>Pick a JSON config file, preview the differences, then confirm to overwrite and save</value>
   </data>
   <data name="Tip.Settings.Language" xml:space="preserve">
-    <value>UI language (system / Simplified Chinese / English), fully applied after restart</value>
+    <value>UI language (system / Simplified Chinese / Traditional Chinese / English and 8 more), fully applied after restart</value>
   </data>
   <data name="Tip.Settings.LogLevel" xml:space="preserve">
     <value>Minimum level recorded: error / warning / info / debug (more detail as you go)</value>
@@ -1962,8 +1962,8 @@ Unsaved setting changes will be lost.</value>
   <data name="提示：一条规则可绑定多个程序，按列表顺序依次启动。勾选多项可批量禁用/启用/删除；按住行尾把手拖动可调整启动顺序；行尾「⋯」提供单条操作；点「编辑所选」进入编辑页。" xml:space="preserve">
     <value>Tip: a rule can bind multiple programs, launched in list order. Select multiple rows for batch disable/enable/delete; drag the handle at the end of a row to reorder; "..." offers per-row actions; click "Edit selected" to open the editor.</value>
   </data>
-  <data name="提示：新增的设备（扫描到的 U盘/网络/外设）以属性匹配，无需具体设备 Id；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。" xml:space="preserve">
-    <value>Tip: newly detected devices (USB drives, networks, peripherals) are matched by property rather than a specific device ID; volume labels and SSIDs support Contains, Exact, Wildcard and Regex modes (case-insensitive by default).</value>
+  <data name="新设备按属性匹配即可；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式。" xml:space="preserve">
+    <value>Match new devices by property; labels/SSIDs support Contains, Exact, Wildcard, Regex, Not Contains.</value>
   </data>
   <data name="提示：显示器以型号或设备 ID 匹配；下方「同类设备接入数量」可设置如「大于 1」（外接屏接入）。" xml:space="preserve">
     <value>Tip: displays match by model or device ID; "same-type connected count" below can be set e.g. "greater than 1" (external display attached).</value>
@@ -2361,8 +2361,8 @@ Unsaved setting changes will be lost.</value>
   <data name="此操作不可撤销（系统会自动保留最近 3 份备份）。" xml:space="preserve">
     <value>This cannot be undone (the system keeps the last 3 backups automatically).</value>
   </data>
-  <data name="每个程序有独立的停止策略：「关闭程序」先尝试友好关闭，超过宽限期且勾选强制时结束进程；「保持运行」断开后继续运行；「不执行动作」仅记录断开事件；「自定义动作」改为启动下方指定程序。" xml:space="preserve">
-    <value>Each program has its own stop policy: "Close program" attempts a graceful close first and force-terminates after the grace period if enabled; "Keep running" continues after disconnect; "Do nothing" only logs the disconnect event; "Custom action" launches the specified program instead.</value>
+  <data name="「关闭程序」先友好关闭，超时后按强制选项结束进程；其余动作按所选语义执行。" xml:space="preserve">
+    <value>"Close program" tries a graceful close first, then ends the process if forced after the grace period; other actions follow their selected semantics.</value>
   </data>
   <data name="每天" xml:space="preserve">
     <value>Every day</value>
@@ -2567,6 +2567,9 @@ Unsaved setting changes will be lost.</value>
   </data>
   <data name="简体中文" xml:space="preserve">
     <value>Simplified Chinese</value>
+  </data>
+  <data name="繁體中文" xml:space="preserve">
+    <value>Traditional Chinese</value>
   </data>
   <data name="管理员" xml:space="preserve">
     <value>Administrator</value>
@@ -2889,8 +2892,8 @@ Unsaved setting changes will be lost.</value>
   <data name="运行状态" xml:space="preserve">
     <value>Run status</value>
   </data>
-  <data name="这些策略作用于整条规则的触发与断开时机，与每个程序的启动延迟、停止策略相互独立；所有数值填 0 表示不限制。" xml:space="preserve">
-    <value>These policies govern when the whole rule triggers and disconnects, independent of each program's startup delay and stop policy; 0 means unlimited for every value.</value>
+  <data name="作用于整条规则的触发与恢复时机；0 = 不限制" xml:space="preserve">
+    <value>Controls when this rule triggers and recovers; 0 = no limit.</value>
   </data>
   <data name="这条规则做什么" xml:space="preserve">
     <value>What this rule does</value>
@@ -3571,7 +3574,7 @@ Unsaved setting changes will be lost.</value>
     <value>Running = met when a matching process exists; Not running = met when none exists</value>
   </data>
   <data name="Tip.Editor.ActionKind" xml:space="preserve">
-    <value>Action step kind: wait / run app / service control (with optional wait-for-state) / trigger rule / run command / change service start type</value>
+    <value>Choose an action: wait / app / service / command / rule / audio / file</value>
   </data>
   <data name="Tip.Log.Clear" xml:space="preserve">
     <value>Clear all historical logs (asks for confirmation)</value>
@@ -3841,11 +3844,11 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   <data name="上方「重连宽限 / 次数上限 / 周期重执行」属于恢复与异常处理策略：重连宽限=断开后短时间重连撤销断开动作（防抖动）；次数上限=累计触发次数上限（跨后台服务重启保留）；周期重执行=条件持续满足期间每隔 N 毫秒再执行一次。三项均填 0 表示不限制。" xml:space="preserve">
     <value>The reconnect grace, trigger limit and rearm interval above belong to recovery and error-handling policy: reconnect grace cancels the disconnect action when the device reconnects shortly after (anti-jitter); trigger limit caps the cumulative trigger count (persists across daemon restarts); rearm interval re-executes every N ms while conditions stay met. 0 means no limit for all three.</value>
   </data>
-  <data name="「以管理员权限启动」会触发 UAC 并让该程序获得提权（请只对可信程序勾选）；「超时强制结束」会直接终止进程、可能丢失未保存数据；「关闭程序」会结束本规则启动的程序实例。" xml:space="preserve">
-    <value>Run as administrator triggers UAC and elevates the app (only tick for trusted programs); force-terminate on timeout kills the process outright and may lose unsaved data; close program ends the instance launched by this rule.</value>
+  <data name="⚠ 管理员启动会触发 UAC；强制结束可能丢失未保存数据；关闭仅结束本规则启动的实例。" xml:space="preserve">
+    <value>Warning: elevation triggers UAC; force-kill may lose unsaved data; Close ends only instances started by this rule.</value>
   </data>
-  <data name="启动或停止 Windows 服务属于需要管理员权限的操作：规则触发时若权限不足，会弹出一次系统确认框（UAC）合并执行本条规则的全部服务动作；部分服务被禁用或不接受停止指令时会在日志中说明原因。" xml:space="preserve">
-    <value>Starting or stopping Windows services requires administrator rights: if permissions are insufficient when the rule fires, one UAC prompt combines all service actions of this rule; disabled services or ones rejecting stop commands are explained in the log.</value>
+  <data name="⚠ 启停服务需管理员权限，可能弹出一次 UAC 合并确认；失败原因见日志。" xml:space="preserve">
+    <value>Warning: service changes need admin rights (one combined UAC prompt); see logs for failures.</value>
   </data>
   <data name="「执行命令」按原样字符串交给系统命令行执行，与「运行」对话框语义一致，可执行任意操作——请只填写你确信安全的命令；启动程序可勾选管理员权限（会触发 UAC）、打断等待中的步骤可随规则取消而中止。" xml:space="preserve">
     <value>Run command passes the string verbatim to the system command line (same semantics as the Run dialog) and can do anything — only enter commands you are sure are safe; launching a program can request administrator rights (UAC); waiting steps abort when the rule is cancelled.</value>
@@ -3980,7 +3983,7 @@ This cannot be undone. You can delete the program folder afterwards.</value>
     <value>Run with PowerShell (scripts may use pipes, variables, Get-* cmdlets, etc.)</value>
   </data>
   <data name="Tip.Editor.ActionCmdScriptShell" xml:space="preserve">
-    <value>When checked the command line is run by PowerShell (-NoProfile -NonInteractive -Command); unchecked uses cmd.exe /c like the Run dialog.</value>
+    <value>Run with PowerShell when checked; otherwise cmd.exe /c (as in Run).</value>
   </data>
   <data name="命令行（cmd.exe /c 或 PowerShell 执行）" xml:space="preserve">
     <value>Command line (run by cmd.exe /c or PowerShell)</value>
@@ -4392,7 +4395,7 @@ This cannot be undone. You can delete the program folder afterwards.</value>
     <value>Force kill process after grace period</value>
   </data>
   <data name="Tip.Editor.ActionKillForce" xml:space="preserve">
-    <value>Sends a close message (WM_CLOSE) first so the app can save data and exit; if the grace period expires and this is checked, the process is terminated (unsaved data may be lost); unchecked = close message only, never force-kills</value>
+    <value>Sends WM_CLOSE first; force-kills on timeout (may lose unsaved data).</value>
   </data>
   <data name="结束该程序的全部运行实例（含非本规则启动的）；推荐先用宽限期让程序正常退出，强制结束可能丢失未保存数据。" xml:space="preserve">
     <value>Kills all running instances of the app (including ones not started by this rule). Prefer a grace period so the app exits normally; force-killing may lose unsaved data.</value>
@@ -4485,8 +4488,8 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   <data name="拔出执行链" xml:space="preserve">
     <value>Detach chain</value>
   </data>
-  <data name="按「触发条件 → 插入执行链 → 拔出执行链 → 执行策略」的层级展示本规则的全部配置。点击任一行直达对应编辑页；在程序/服务/动作控制中添加的项目会自动出现在这里。" xml:space="preserve">
-    <value>Shows the full rule hierarchy: triggers, attach chain, detach chain, and execution policy. Click any row to jump to its editor; items added in app, service, or action controls appear here automatically.</value>
+  <data name="按「触发条件 → 插入链 → 拔出链 → 执行策略」展示，点击任一行直达编辑。" xml:space="preserve">
+    <value>Shows the rule hierarchy; click any row to jump to its editor.</value>
   </data>
   <data name="以下由插入执行链中程序的停止策略与服务断开动作自动生成，修改请到「插入执行链」对应程序/服务。" xml:space="preserve">
     <value>Generated from stop policies of programs and service disconnect actions in the attach chain; edit them in the corresponding program/service in the attach chain.</value>
@@ -4845,5 +4848,44 @@ This cannot be undone. You can delete the program folder afterwards.</value>
   </data>
   <data name="留空不限" xml:space="preserve">
     <value>Leave empty for no limit</value>
+  </data>
+  <data name="接入数量（0~64 的整数）" xml:space="preserve">
+    <value>Device count (integer 0–64)</value>
+  </data>
+  <data name="日本語" xml:space="preserve">
+    <value>Japanese</value>
+  </data>
+  <data name="（等待）" xml:space="preserve">
+    <value>(wait)</value>
+  </data>
+  <data name="触发时机" xml:space="preserve">
+    <value>Trigger timing</value>
+  </data>
+  <data name="触发延迟（毫秒）" xml:space="preserve">
+    <value>Trigger delay (ms)</value>
+  </data>
+  <data name="冷却时间（毫秒）" xml:space="preserve">
+    <value>Cooldown (ms)</value>
+  </data>
+  <data name="条件满足后等待再执行" xml:space="preserve">
+    <value>Wait after conditions are met</value>
+  </data>
+  <data name="两次触发的最小间隔" xml:space="preserve">
+    <value>Minimum gap between triggers</value>
+  </data>
+  <data name="重连宽限（毫秒）" xml:space="preserve">
+    <value>Reconnect grace (ms)</value>
+  </data>
+  <data name="周期重执行（毫秒）" xml:space="preserve">
+    <value>Rearm interval (ms)</value>
+  </data>
+  <data name="短时重连撤销断开" xml:space="preserve">
+    <value>Short reconnect cancels detach</value>
+  </data>
+  <data name="累计上限，跨重启保留" xml:space="preserve">
+    <value>Cumulative limit, kept across restarts</value>
+  </data>
+  <data name="持续满足时周期执行" xml:space="preserve">
+    <value>Repeat while conditions hold</value>
   </data>
 </root>

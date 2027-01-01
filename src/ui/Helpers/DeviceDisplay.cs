@@ -146,6 +146,9 @@ public class DeviceRowViewModel : INotifyPropertyChanged
 
     public DeviceInfo Device { get; }
 
+    /// <summary>实际设备名（原始 DeviceId），供名称悬停 ToolTip 显示。</summary>
+    public string RawId => Device.Identity.Id;
+
     /// <summary>用新的设备快照刷新显示值；值未变化的属性不触发通知。</summary>
     public void Update(DeviceInfo d)
     {

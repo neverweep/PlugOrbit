@@ -7,7 +7,9 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <Border Style="{StaticResource HlCard}" Padding="16">
+    <!-- B1：表单卡片统一收束到 HlFormMaxWidth，与条件编辑页共享左右边界 -->
+    <Border Style="{StaticResource HlCard}" Padding="16"
+            MaxWidth="{StaticResource HlFormMaxWidth}">
         <Grid RowSpacing="20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />

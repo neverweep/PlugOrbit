@@ -77,6 +77,8 @@
     <Style x:Key="HlComboBox" TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
         <Setter Property="MinHeight" Value="36" />
         <Setter Property="VerticalAlignment" Value="Center" />
+        <!-- WinUI ComboBox 默认 Left 不填列宽；此处统一 Stretch，局部显式 Left 仍可覆盖 -->
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
 
     <Style x:Key="HlNumberBox" TargetType="NumberBox">

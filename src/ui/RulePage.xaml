@@ -193,9 +193,11 @@
 
                                 <Rectangle Grid.Row="1" Style="{StaticResource HlDivider}" />
 
-                                <!-- 行 2：条件摘要 -->
+                                <!-- 行 2：条件摘要（主显友好名，悬停看实际设备名） -->
                                 <TextBlock Grid.Row="2" Style="{StaticResource HlCaption}"
-                                           TextTrimming="CharacterEllipsis">
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTipService.ToolTip="{x:Bind ConditionToolTip, Mode=OneWay}"
+                                           AutomationProperties.HelpText="{x:Bind ConditionToolTip, Mode=OneWay}">
                                     <Run Text="触发: " /><Run Text="{x:Bind ConditionSummary, Mode=OneWay}" />
                                 </TextBlock>
 
@@ -228,7 +230,7 @@
                                         <Run Text="断开: " /><Run Text="{x:Bind DisconnectSummaryText, Mode=OneWay}" />
                                     </TextBlock>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                        <Button Content="编辑" Click="BtnEdit_Click" Tag="{x:Bind Rule, Mode=OneWay}"
+                                        <Button x:Name="BtnEditRule" Content="编辑" Click="BtnEdit_Click" Tag="{x:Bind Rule, Mode=OneWay}"
                                                 loc:Localize.Tip="Tip.Rule.Edit|打开规则编辑器修改条件与动作"
                                                 Style="{StaticResource HlCompactButton}" />
                                         <Button x:Name="BtnCopyRule" Content="复制" Click="BtnCopy_Click" Tag="{x:Bind Rule, Mode=OneWay}"

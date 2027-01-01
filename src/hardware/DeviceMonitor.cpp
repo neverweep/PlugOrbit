@@ -42,7 +42,10 @@ bool DeviceMonitor::initialize(HWND hwnd, const Settings& settings, DeviceEventC
     usbNotify_ = usb_->registerNotification(hwnd);
     pnpNotify_ = pnp_->registerNotification(hwnd);
     btNotify_ = bluetooth_->registerNotification(hwnd);
-    storageNotify_ = storage_->registerNotification(hwnd);
+    StorageMonitor::NotificationHandles storageHandles;
+    storage_->registerNotification(hwnd, storageHandles);
+    storageDiskNotify_ = storageHandles.disk;
+    storageVolumeNotify_ = storageHandles.volume;
     // 投屏/网络发现设备过滤开关随设置注入（默认开，见 Settings.filterCastDevices）
     pnp_->setFilterCastDevices(settings_.filterCastDevices);
     // 状态稳定次数：网络是纯轮询通道，稳定阈值在 NetworkMonitor 轮询差分层生效
@@ -71,8 +74,8 @@ void DeviceMonitor::shutdown() {
     usb_->unregisterNotification(usbNotify_);
     pnp_->unregisterNotification(pnpNotify_);
     bluetooth_->unregisterNotification(btNotify_);
-    storage_->unregisterNotification(storageNotify_);
-    usbNotify_ = pnpNotify_ = btNotify_ = storageNotify_ = nullptr;
+    storage_->unregisterNotification({storageDiskNotify_, storageVolumeNotify_});
+    usbNotify_ = pnpNotify_ = btNotify_ = storageDiskNotify_ = storageVolumeNotify_ = nullptr;
 }
 
 bool DeviceMonitor::handleWindowMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {

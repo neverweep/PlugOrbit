@@ -1627,7 +1627,10 @@ void RuleEngine::restoreAudioSnapshots(const RulePtr& entry) {
             const int curPct = static_cast<int>(cur * 100.f + 0.5f);
             const std::wstring before = snap.restoreValue(volKey, ruleId, std::to_wstring(curPct));
             if (!before.empty()) {
-                const int beforePct = std::max(0, std::min(100, std::stoi(before)));
+                // 快照值来自运行时，异常字符串不得抛到动作线程（否则 std::terminate）
+                int beforePct = 0;
+                try { beforePct = std::max(0, std::min(100, std::stoi(before))); }
+                catch (...) { beforePct = 0; }
                 if (AudioControl::setVolume(ep, beforePct / 100.f)) {
                     HL_LOG(2, EventType::Info, L"", ruleId, L"Audio restore",
                            L"Restored audio volume to " + std::to_wstring(beforePct) + L"%: " + ep);

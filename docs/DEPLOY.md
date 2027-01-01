@@ -73,9 +73,11 @@ HKCU\Software\Microsoft\Windows\CurrentVersion\Run
 
 ## 多语言与主题
 
-- 语言资源：`src\ui\Strings\zh-CN\Resources.resw` 与 `src\ui\Strings\en-US\Resources.resw`，设置页可切换。
+- 语言资源：`src\ui\Strings\<culture>\Resources.resw`，构建时按 `lang\<culture>\Resources.resw` 复制到输出目录，由 `L10n` 直接读取（非打包 WinUI 3 不走 MRT/PRI）。
+- 内置 11 种语言：`zh-CN` 简体中文、`zh-TW` 繁體中文、`en-US` English、`ja-JP` 日本語、`ko-KR` 한국어、`de-DE` Deutsch、`fr-FR` Français、`es-ES` Español、`it-IT` Italiano、`pt-BR` Português (Brasil)、`ru-RU` Русский；设置页可切换，切换后重启生效。
+- 词条生成与校验：`scripts/build_l10n_packs.py`（带磁盘缓存的增量翻译生成），`scripts/acceptance/check_l10n.py`（11 套键集对称、非中文无 CJK、占位符一致、源码覆盖）。
 - 主题：跟随系统 / 浅色 / 深色，设置页即时预览，保存后生效。
-- 资源缺失时 UI 会回退到内置文案，不会因此崩溃。
+- 所选语言文件缺失或损坏时 UI 回退 `en-US`（不回退中文原文），不会因此崩溃。
 
 ## 卸载
 

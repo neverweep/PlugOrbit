@@ -103,7 +103,8 @@ private:
     HDEVNOTIFY usbNotify_ = nullptr;
     HDEVNOTIFY pnpNotify_ = nullptr;
     HDEVNOTIFY btNotify_ = nullptr;
-    HDEVNOTIFY storageNotify_ = nullptr;
+    HDEVNOTIFY storageDiskNotify_ = nullptr;
+    HDEVNOTIFY storageVolumeNotify_ = nullptr;
     std::unique_ptr<UsbMonitor> usb_;
     std::unique_ptr<PnpMonitor> pnp_;
     std::unique_ptr<BluetoothMonitor> bluetooth_;

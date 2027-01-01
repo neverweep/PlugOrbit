@@ -228,7 +228,9 @@
                                                 <TextBlock Grid.Column="1" Text="{x:Bind Name, Mode=OneWay}"
                                                            Style="{StaticResource HlTableText}"
                                                            VerticalAlignment="Center" Margin="0,0,8,0"
-                                                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                                           ToolTipService.ToolTip="{x:Bind RawId, Mode=OneWay}"
+                                                           AutomationProperties.HelpText="{x:Bind RawId, Mode=OneWay}" />
                                                 <!-- 连接状态：色灯紧贴文字左侧，组成一个不可分割的状态单元 -->
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
                                                             VerticalAlignment="Center">

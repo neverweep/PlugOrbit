@@ -151,7 +151,7 @@ PlugOrbit 采用「**双进程**」架构：WinUI 3 前端（`PlugOrbit.exe`）�
 - **动作链**：规则触发后按顺序执行「等待 N 毫秒 / 启动程序 / 服务启停 / 触发另一条规则 / 执行命令」；触发其它规则最多嵌套 8 层并自动拦截循环引用。执行命令默认即发即忘（与旧版本一致），勾选「等待命令完成」后记录退出码（非 0 视为失败写入日志），支持超时与规则断开时终止整个命令进程树。
 - **日志快捷过滤**：日志页右键任意一条记录，可「按此设备过滤」或「按此规则过滤」，顶部出现过滤条件条，点「清除过滤」恢复全部。
 - **托盘菜单**：右键系统托盘图标可「显示主窗口 / 暂停·恢复监控 / 设备状态 / 切换场景 / 退出程序」，菜单语言跟随界面语言，暂停状态与主界面实时同步。
-- **主题与语言**：跟随系统 / 浅色 / 深色；简体中文与 English 随时切换（切换后重启应用生效）。
+- **主题与语言**：跟随系统 / 浅色 / 深色；内置简体中文、繁體中文、English、日本語、한국어、Deutsch、Français、Español、Italiano、Português (Brasil)、Русский 共 11 种界面语言，随时切换（切换后重启应用生效）。
 
 ### 开始使用
 
@@ -321,7 +321,7 @@ Different situations usually need only one set of rules active. A scene is a **c
 - **Action chain**: after a rule triggers, run ordered steps — wait N ms, launch a program, start/stop a service, trigger another rule, or run a command; rule-to-rule triggers nest at most 8 levels and loops are rejected.
 - **Quick log filters**: right-click any log row to filter **by this device** or **by this rule**; a filter bar appears at the top and **Clear filter** restores the full list.
 - **Tray menu**: right-click the tray icon for **Show main window / Pause·Resume monitoring / Device status / Scenes / Exit**; the menu follows the UI language and the pause state stays in sync with the main window.
-- **Themes & languages**: follow system / light / dark; switch between Simplified Chinese and English (restart the app for the language change to take effect).
+- **Themes & languages**: follow system / light / dark; 11 built-in UI languages — Simplified Chinese, Traditional Chinese, English, Japanese, Korean, German, French, Spanish, Italian, Brazilian Portuguese and Russian (restart the app for the language change to take effect).
 
 ### Getting Started
 
@@ -329,7 +329,7 @@ Different situations usually need only one set of rules active. A scene is a **c
 2. Enable **Start automatically with Windows** in Settings so PlugOrbit silently stays in the tray at login without popping up the main window.
 3. Open the **Devices** page to confirm your hardware is listed, then create your first rule as described above.
 
-> Note: switching between English and Chinese requires restarting the app. Language, auto-start and theme choices are remembered (stored in `config\rules.json`). On first run the program creates `config\` and `logs\` next to the executable.
+> Note: switching the interface language requires restarting the app. Language, auto-start and theme choices are remembered (stored in `config\rules.json`). On first run the program creates `config\` and `logs\` next to the executable.
 
 ### Donation
 

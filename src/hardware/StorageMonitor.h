@@ -36,9 +36,15 @@ public:
 
     void setCallback(EventCallback cb) { callback_ = std::move(cb); }
 
-    // 注册 DBT_DEVTYP_DEVICEINTERFACE 通知（磁盘 + 卷接口），返回句柄。
-    HDEVNOTIFY registerNotification(HWND hwnd);
-    static void unregisterNotification(HDEVNOTIFY h);
+    // 注册 DBT_DEVTYP_DEVICEINTERFACE 通知（磁盘 + 卷接口各一个句柄）。
+    // 历史实现只返回第一个句柄，卷接口句柄永久泄漏；监控 stop/start 后
+    // 同一窗口会叠加多份卷广播，故改为成对保存/注销。
+    struct NotificationHandles {
+        HDEVNOTIFY disk = nullptr;
+        HDEVNOTIFY volume = nullptr;
+    };
+    void registerNotification(HWND hwnd, NotificationHandles& handles);
+    static void unregisterNotification(const NotificationHandles& handles);
 
     // 处理 WM_DEVICECHANGE 广播。命中存储类设备返回 true 并填充事件；
     // 不属于存储类的广播返回 false 交由后续模块处理。

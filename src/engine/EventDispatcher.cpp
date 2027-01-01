@@ -57,9 +57,14 @@ void EventDispatcher::dispatch(const DeviceEvent& e) {
     const bool synthetic = e.synthetic;
     int suppressMs = s.duplicateSuppressMs;
     Debouncer::instance().schedule(debounceMs, [this, id, physical, type, evType, suppressMs, synthetic] {
+        // 卷事件（VOL\...）必须按卷实体自身判活，绝不能按物理盘判活：
+        // 物理盘在线但其上卷已卸载（多分区卷卸载、重插失效化补发 VolumeUnmounted）
+        // 时 isPhysicalConnected 恒为 true，会把 false 边沿改写成 true，规则漏触发。
+        const bool isVolumeEvent = evType == EventType::VolumeMounted ||
+                                   evType == EventType::VolumeUnmounted;
         // 防抖后重新读取真实状态：快速插拔时以最终状态为准，而非原始事件。
         bool realConnected = false;
-        if (!physical.empty()) {
+        if (!isVolumeEvent && !physical.empty()) {
             realConnected = DeviceRegistry::instance().isPhysicalConnected(physical);
         } else {
             realConnected = DeviceRegistry::instance().isConnected(id);
@@ -68,11 +73,13 @@ void EventDispatcher::dispatch(const DeviceEvent& e) {
         // 事件类型必须跟随真实状态修正。原来这里是一个两分支相同的无效三元表达式，
         // 导致"插入后立即拔出"仍被标记为 DeviceArrival，日志与规则判断都会失真。
         EventType finalType = evType;
-        if (realConnected) {
+        if (isVolumeEvent) {
+            // 卷状态修正后仍保持卷事件形态，避免退化成物理盘到达/移除事件
+            finalType = realConnected ? EventType::VolumeMounted : EventType::VolumeUnmounted;
+        } else if (realConnected) {
             if (evType == EventType::DeviceRemove || evType == EventType::PnpRemove ||
                 evType == EventType::BluetoothDisconnected ||
                 evType == EventType::NetworkDisconnected ||
-                evType == EventType::VolumeUnmounted ||
                 evType == EventType::AudioOutputRemoved ||
                 evType == EventType::AudioInputRemoved)
                 finalType = EventType::DeviceArrival;
@@ -80,7 +87,6 @@ void EventDispatcher::dispatch(const DeviceEvent& e) {
             if (evType == EventType::DeviceArrival || evType == EventType::PnpArrival ||
                 evType == EventType::BluetoothConnected ||
                 evType == EventType::NetworkConnected ||
-                evType == EventType::VolumeMounted ||
                 evType == EventType::AudioOutputArrived ||
                 evType == EventType::AudioInputArrived)
                 finalType = EventType::DeviceRemove;
@@ -120,9 +126,9 @@ void EventDispatcher::dispatch(const DeviceEvent& e) {
             constexpr size_t kMaxTrackedKeys = 2048;
             if (lastProcessed_.size() >= kMaxTrackedKeys) {
                 const auto cutoff = now - std::chrono::seconds(60);
-                for (auto it = lastProcessed_.begin(); it != lastProcessed_.end(); ) {
-                    if (it->second.time < cutoff) it = lastProcessed_.erase(it);
-                    else ++it;
+                for (auto cleanIt = lastProcessed_.begin(); cleanIt != lastProcessed_.end(); ) {
+                    if (cleanIt->second.time < cutoff) cleanIt = lastProcessed_.erase(cleanIt);
+                    else ++cleanIt;
                 }
                 if (lastProcessed_.size() >= kMaxTrackedKeys) {
                     std::vector<std::pair<TimePoint, std::wstring>> aged;

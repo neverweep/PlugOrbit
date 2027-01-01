@@ -13,6 +13,8 @@ public sealed class EditorRow : INotifyPropertyChanged
     public string Kind { get; init; } = "";      // condition / exclude / app / svc
     public object Model { get; init; } = null!;  // ConditionNode / ApplicationConfig / ServiceActionConfig
     public string Text { get; init; } = "";
+    /// <summary>悬停显示的实际设备名（原始 DeviceId），与 Text 的友好名互补；空串表示无提示。</summary>
+    public string ToolTip { get; init; } = "";
     public bool Enabled { get; init; } = true;
     public bool IsGroup { get; init; }
     public int Depth { get; init; }

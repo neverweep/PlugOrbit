@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="1.10.0.0" processorArchitecture="amd64"
+  <assemblyIdentity version="1.11.0.0" processorArchitecture="amd64"
     name="PlugOrbit" type="win32"/>
   <description>Hardware event driven software launcher</description>
   <!-- 权限声明：主界面按普通用户运行（asInvoker）。需要管理员权限的操作

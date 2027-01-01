@@ -1098,3 +1098,66 @@ C++ 引擎已支持「RunService 等待达到目标状态」与 `SetServiceStart
 ### 验证与发布
 - 单测 242/242（含 NotContains 匹配与序列化往返新用例）、MCP e2e 37/37（隔离 daemon：HL_CONFIG_DIR + HL_IPC_PIPE 双环境变量）、静态验收 53/53、l10n 1607 对称。
 - 版本号同步 8 处 → 1.10.0；`artifacts/PlugOrbit-1.10.0.zip`（581 文件，88.05 MB）。
+
+## 多语言扩展：11 种界面语言（已随 v1.11.0 发布）
+
+- 新增 9 套语言资源 `src/ui/Strings/<culture>/Resources.resw`（各 1611 键）：`zh-TW` 繁體中文、`ja-JP` 日本語、`ko-KR` 한국어、`de-DE` Deutsch、`fr-FR` Français、`es-ES` Español、`it-IT` Italiano、`pt-BR` Português (Brasil)、`ru-RU` Русский；连同原有 `zh-CN`/`en-US` 共 11 种。
+- 词条生成：`scripts/build_l10n_packs.py`（Chrome `dict-chrome-ex` 批量端点 + 磁盘缓存 `scripts/l10n_cache/translations.json` + 人工术语校订 `scripts/l10n_overrides.json`，含 39×8 + 13 条高频词与动态片段覆写、孤立 `(s)` 右括号清理、占位符与首尾空格保护）。繁中从简体源转换，其余从英文源转换。
+- 运行时：`L10n.cs` 支持 `zh-TW` 与繁体系统区域自动识别；动态片段替换从「仅英文」扩展到所有非简中语言，且片段值取自当前语言（繁中/日语允许译文含汉字，改以「无简体源片段残留」判定）；新增 `L10n.Pair(zh, en)` 兼容层，补齐 `AutomationProperties.Name` 附加属性翻译。`RuleDisplay.cs` / `Models.cs` 的硬编码中英二元分支全部接入多语言。
+- 设置页新增「繁體中文」条目；`build-all.bat` 校验全部 11 套语言资源；`README.md` / `docs/DEPLOY.md` / `docs/EDITOR_LAYOUT_GUIDE.md` 同步。
+- 校验：`scripts/acceptance/check_l10n.py` 扩展为 11 套键集对称 + 占位符集合一致 + 繁体简体字守卫 + 非汉字语种无 CJK + 源码覆盖；新增 `scripts/audit_l10n_packs.py` 质量审计；新增 `scripts/verify-l10n-languages.py` 实机 UIA 验收（导航词条 + 动态状态条片段翻译 + 中文泄漏检查）。
+- 结果：check_l10n 1611×11 全绿、audit 全绿（空值/控制字符/占位符全 0，与英文雷同率 ≤3.2%）、实机 9/9 语言 PASS、中文基线 `probe-selection-bar-align.py` PASS / `verify-condition-groups.py` PASS、布局守卫 21/21、53/53；D 盘 11 语种资源与 dll/exe/pri sha256 一致，daemon 与 MCP 18 工具存活。
+
+## 持续深度优化：可靠性 / 存储边沿 / MCP / P2 布局（已随 v1.11.0 发布）
+
+### 可靠性与崩溃防护
+- `L10n.cs`：新增 `_knownTranslations`/`_localizedStrings` 幂等保护，修复 zh-TW / ja-JP 重复 `ApplyToPage` 时译文二次改写（「程式→程程式」「成功しました→しましたしました」）。
+- `ExecutionHistory.cpp`：`ParseDateStamp` + `DaysFromCivil` 替换 `std::stoll` 与 `YYYYMMDD` 数字近似，修复畸形/轮转日志文件名崩溃与 01-31→02-01 跨月误删；补跨月/跨年/畸形单测。
+- `McpServer.cpp`：`Content-Length` 严格十进制解析 + 上限 + 请求体完整性检查 + 按 `bodySize` 截断尾随字节（替换 `atoi`）。
+- `RuleEngine.cpp`：音频恢复快照 `std::stoi` 加 try/catch；`BluetoothMonitor.cpp`：`winrt::init_apartment` 加 try/catch，初始化失败退化为「未连接」而非终止进程。
+
+### 存储状态机与设备快照（本轮核心修复）
+- **`DeviceRegistry::setConnected` 不再抹掉设备元数据**：历史实现用仅含身份+状态的最小 `DeviceInfo` 调 `upsert`，把 `describe()` 刚采集的 `friendlyName` / `vid` / `pid` / `attributes` 整包清空；直接导致广播到达设备名称变空、断开侧按属性匹配（如 `media=volume` / `drive_letter`）漏判。现改为只切换状态并择优补全空缺身份字段，保留属性/忽略标记；新增 3 条单测。
+- **`EventDispatcher` 卷事件按卷实体判活**：卷事件带物理盘 `physicalId`，盘在线时 `isPhysicalConnected` 恒为真会把 `VolumeUnmounted` 强行改写成「已连接」并吞掉规则所需的 false 边沿（U 盘重插漏触发根因之一）。现按 `VolumeMounted`/`VolumeUnmounted` 直接查卷实体状态并保持卷事件形态；新增 2 条单测。
+- `StorageMonitor::registerNotification` 改为成对保存/注销磁盘与卷接口通知句柄（原返回值只保留第一个，卷句柄泄漏，监控 stop/start 后广播叠加）。
+- `waitForVolumes` 在盘已断开时终止残留补探定时器，并在新盘到达时重置重试计数；`AudioMonitor` 端点消失时仅对已登记设备切状态，避免写入空 id 条目。
+- 属性候选 `media` 补全 `physical`（物理盘属性），UI 构建同步。
+
+### MCP 增强与 P2 布局 / 多语言定稿
+- MCP 新增第 19 个工具 `history.get`（`count` / `rule_id` / `success` 过滤，与 UI 执行历史同源）；隔离 e2e 扩至 39/39。
+- `RuleEditorPage.xaml` 执行策略页 P2 语义分组、栅格对齐、Tooltip/行内说明精简；修复多列 Grid 子项漏写 `Grid.Column` 导致的重叠；`check_editor_layout.py` 布局守卫 28/28。
+- `WrapPanel.ArrangeOverride` 行内垂直居中；4 处选择计数迁至底部固定状态 Toast（用户选定方案）。
+- 11 语种词库最终 **1621 键 × 11**，人工校订 8×62 + 繁中 36 条；`check_l10n.py`、`audit_l10n_packs.py`（空值/控制字符/占位符全 0，与英文雷同率 ≤3.1%）、实机 `verify-l10n-languages.py` **9/9 PASS**（含动态片段与重复 ApplyTo 幂等性）。
+
+### 本轮验证
+- C++ Release 构建零警告；单测 **247/247**（新增 DeviceRegistry 3 条、EventDispatcher 2 条）。
+- 隔离 daemon（19377 + Bearer token）MCP e2e **39 passed, 0 failed**；实机 9377 19 工具 / 2 条规则存活、55 台设备 0 空名称、存储属性完整。
+- 静态守卫：布局 28/28、编辑器 53/53、l10n 11×1621 对称；`build-ui.bat /NoPause` Build OK。
+- D 盘同步（仅覆盖 exe/dll/pri/lang，不动 config/logs/*.log），daemon SHA256 与构建产物一致；隔离测试实例已显式回收，无双实例残留。
+
+### 友好设备名主显 + 实际设备名 ToolTip（用户请求）
+- 问题：触发条件编辑页把裸 `DeviceId`（如 `DISPLAY\\.\DISPLAY6\Monitor0`、`USB\USB\VID_…`）直接显示在输入框与候选项里，难以对应实际设备。
+- 主显友好名：`RuleEditorPage` 候选项改为 `友好名 [分组] · 类型`（同名附加 Id 尾段消歧），编辑回填走 `DeviceLabelFor`，选中候选项回填友好标签；`ParseDeviceInput` 通过双向映射表反查真实 Id，兼容手输原始 Id 与旧括号标签；`FilterDeviceLabels` 仍允许按名称/分组/类型/实际 Id 过滤。
+- 实际设备名 ToolTip：`CmbDevice` 悬停显示当前条件的原始 `DeviceId`（空输入回退操作说明，并在 `PointerEntered` 动态同步以防语言切换覆盖）；`RuleDisplay` 新增 `ConditionToolTip` / `ConditionGroupToolTip` 收集条件树原始 Id；条件行、排除行、总览摘要、规则页触发摘要、设备页与概览页名称均同步 `ToolTipService.ToolTip` 与 `AutomationProperties.HelpText`。
+- 友好名解析加固：`IpcLauncherService.ResolveDeviceName` 字典改 `OrdinalIgnoreCase`（Windows 设备路径大小写不敏感），并增加会话内 `_seenFriendlyNames`，设备短暂离线后编辑旧规则仍显示友好名。
+- 验收：新增 `scripts/verify-friendly-device-names.py`（12/12 断言 PASS，覆盖规则页/条件列表/条件编辑页/设备页/概览页，并验证保存后 `rules.json` 仍为原始 DeviceId）；`check_editor_layout.py` 扩至 **36/36**；截图目视确认 `CmbDevice` 显示 `ROG STRIX XG27UCGR · 显示器`、HelpText 为 `DISPLAY\\\.\DISPLAY6\Monitor0`；`verify-editor-row-toggle.py` 53/53、l10n 11×1621 对称；D 盘 UI 产物 sha256 同步一致。
+
+## v1.11.0（2027-01-01）
+
+### 设备显示与触发可靠性（本轮重点）
+- **友好设备名主显 + 实际设备名 ToolTip**（用户请求）：条件编辑页设备输入框/候选项主显 `友好名 [分组] · 类型`（同名附加 Id 尾段消歧），悬停 ToolTip 显示原始 DeviceId；条件行/排除行/总览摘要/规则页摘要/设备页/概览页同步；保存时反查真实 Id，`rules.json` 不被友好名污染；`ResolveDeviceName` 大小写不敏感 + 会话内名称缓存。新增 `verify-friendly-device-names.py` 12/12、布局守卫 36/36。
+- **`DeviceRegistry::setConnected` 不再抹掉设备元数据**：修复广播后设备名变空、属性丢失、断开侧属性匹配漏判（长期隐藏缺陷）。
+- **卷事件按卷实体判活**：修复盘在线时 `VolumeUnmounted` 被改写吞掉 false 边沿（U 盘重插漏触发根因）。
+- 卷通知句柄成对注册/注销；残留补探定时器在盘断开后终止；音频端点消失不再写空 id 条目；`media` 候选补 `physical`。
+
+### 可靠性修复
+- `L10n` 幂等保护（zh-TW/ja-JP 重复 ApplyTo 二次改写）；`ExecutionHistory` 日期安全解析（畸形文件名崩溃 + 跨月误删）；`McpServer` Content-Length 严格解析；音频恢复快照 `std::stoi` try/catch；蓝牙 WinRT 初始化失败退化处理。
+
+### 功能增强
+- MCP 新增第 19 个工具 `history.get`（`count`/`rule_id`/`success` 过滤，与 UI 执行历史同源）。
+- **界面语言从 2 种扩展到 11 种**：繁体中文、日语、韩语、德/法/西/意、俄语、巴西葡语；动态片段翻译与幂等性；设置页语言选择器同步。
+- 规则编辑器 P0/P1/P2 栅格与语义分组收敛；「已选 N 项」迁至底部固定状态 Toast；WrapPanel 行内垂直居中。
+
+### 验证与发布
+- C++ 单测 **247/247**（新增 DeviceRegistry 3 条、EventDispatcher 2 条）；隔离 MCP e2e **39/39**（19 工具）；布局守卫 36/36；编辑器守卫 53/53；l10n **11 语种 × 1621 键**对称，质量审计全绿，实机 9/9 语言 PASS。
+- 版本号同步 8 处 → 1.11.0；`artifacts/PlugOrbit-1.11.0.zip`（590 文件，92.78 MB，含 11 语种资源）。

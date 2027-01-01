@@ -51,8 +51,9 @@ if not exist "%CD%\release\PlugOrbit.Prompt.exe" set "MISSING=!MISSING! PlugOrbi
 if not exist "%CD%\release\PlugOrbit.ico" set "MISSING=!MISSING! PlugOrbit.ico"
 if not exist "%CD%\release\PlugOrbit.pri" set "MISSING=!MISSING! PlugOrbit.pri"
 if not exist "%CD%\release\config\rules.default.json" set "MISSING=!MISSING! config\rules.default.json"
-if not exist "%CD%\release\lang\zh-CN\Resources.resw" set "MISSING=!MISSING! lang\zh-CN\Resources.resw"
-if not exist "%CD%\release\lang\en-US\Resources.resw" set "MISSING=!MISSING! lang\en-US\Resources.resw"
+for %%L in (zh-CN zh-TW en-US ja-JP ko-KR de-DE fr-FR es-ES it-IT pt-BR ru-RU) do (
+    if not exist "%CD%\release\lang\%%L\Resources.resw" set "MISSING=!MISSING! lang\%%L\Resources.resw"
+)
 if defined MISSING (
     call :log "FAIL: release missing:!MISSING!"
     goto :fail

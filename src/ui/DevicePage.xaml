@@ -313,7 +313,9 @@
                                                       Foreground="{x:Bind IconColor, Mode=OneWay}"
                                                       VerticalAlignment="Center" />
                                             <TextBlock Text="{x:Bind Name, Mode=OneWay}"
-                                                       Style="{StaticResource HlTableText}" FontWeight="SemiBold" />
+                                                       Style="{StaticResource HlTableText}" FontWeight="SemiBold"
+                                                       ToolTipService.ToolTip="{x:Bind Id}"
+                                                       AutomationProperties.HelpText="{x:Bind Id}" />
                                             <Border Background="{ThemeResource HlSubtleBackgroundBrush}"
                                                     CornerRadius="4" Padding="6,2">
                                                 <TextBlock Text="{x:Bind TypeText, Mode=OneWay}"

@@ -154,8 +154,8 @@ std::vector<DeviceEvent> AudioMonitor::verifyAudioStates() {
         if (!present) {
             // 端点消失：查一次 Registry 拿类型（用于事件类型）
             DeviceInfo existing;
-            const DeviceType type = DeviceRegistry::instance().get(it->first, existing)
-                                        ? existing.identity.type : DeviceType::Speaker;
+            const bool known = DeviceRegistry::instance().get(it->first, existing);
+            const DeviceType type = known ? existing.identity.type : DeviceType::Speaker;
             DeviceEvent e;
             e.type = AudioRemovalEvent(type);
             e.deviceId = it->first;
@@ -163,7 +163,8 @@ std::vector<DeviceEvent> AudioMonitor::verifyAudioStates() {
             e.connected = false;
             e.timestamp = utils::Now();
             events.push_back(e);
-            DeviceRegistry::instance().setConnected(existing.identity, false);
+            // 仅在确已登记时切换状态，避免 get 失败时把空 id 写入注册表
+            if (known) DeviceRegistry::instance().setConnected(existing.identity, false);
             it = lastState_.erase(it);
             continue;
         }

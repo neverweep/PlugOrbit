@@ -15,7 +15,7 @@
 //   rule.export / rule.import
 //   scene.list / scene.apply
 //   device.list / settings.get / settings.update
-//   status.get（daemon 运行状态）
+//   status.get（daemon 运行状态）/ history.get（结构化执行历史）
 //
 // 设计约束（全部继承自 IpcServer 的冻结教训）：
 //   - 任何写都不得无限阻塞：recv/send 带超时，超时即断开；
@@ -30,6 +30,7 @@
 #include "../daemon/IpcDataHandlers.h"
 #include "../ipc/IpcServer.h"
 #include "../engine/StateManager.h"
+#include "../engine/ExecutionHistory.h"
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -220,6 +221,13 @@ Json toolsList() {
 
     arr.push_back(toolDef("status.get", "Daemon status: running, rule count, client count, "
                           "monitoring paused", Json::object()));
+
+    p = Json::object();
+    p["count"] = prop("integer", "Maximum number of recent records (1..500, default 50)");
+    p["rule_id"] = prop("string", "Optional rule id filter (exact match)");
+    p["success"] = prop("boolean", "Optional success filter");
+    arr.push_back(toolDef("history.get", "Read recent structured execution history "
+                          "(rule triggers and action results)", std::move(p)));
     return arr;
 }
 
@@ -230,6 +238,49 @@ Json toolsList() {
 // 返回 JSON-RPC result 对象（content 数组包一层文本，MCP tools/call 契约）。
 Json callTool(const std::string& name, const Json& args, std::string& callErr) {
     const bool running = hl::mcp::McpServer::instance().running();
+
+    // 结构化执行历史：直接读 ExecutionHistory 内存环（与 UI「执行历史」页签同源），
+    // 不落 IPC 数据面；支持条数 / 规则 / 成败过滤，供 MCP 客户端做触发排障。
+    if (name == "history.get") {
+        int limit = 50;
+        if (args.contains("count") && args["count"].isNumber())
+            limit = args["count"].asInt();
+        if (limit < 1) limit = 1;
+        if (limit > 500) limit = 500;
+        const std::string ruleFilter = args.contains("rule_id") && args["rule_id"].isString()
+            ? args["rule_id"].asString() : "";
+        const bool hasSuccess = args.contains("success") && args["success"].isBool();
+        const bool wantSuccess = args["success"].asBool(true);
+        // 先按条件过滤再取最近 limit 条，避免「取末 50 条再过滤」导致有过滤时结果过少。
+        // 内存环上限 500，全部取出过滤后截断即可；输出保持旧→新时间序。
+        auto all = hl::ExecutionHistory::instance().recent(500);
+        std::vector<ExecutionRecord> matched;
+        for (const auto& r : all) {
+            if (!ruleFilter.empty() && utils::WideToUtf8(r.ruleId) != ruleFilter) continue;
+            if (hasSuccess && r.success != wantSuccess) continue;
+            matched.push_back(r);
+        }
+        if (matched.size() > static_cast<size_t>(limit))
+            matched.erase(matched.begin(), matched.end() - static_cast<size_t>(limit));
+        Json records = Json::array();
+        for (const auto& r : matched) {
+            Json one;
+            std::string parseErr;
+            if (json::Json::parse(utils::WideToUtf8(FormatExecutionRecord(r)), one, parseErr))
+                records.push_back(std::move(one));
+        }
+        Json out = Json::object();
+        out["count"] = static_cast<int>(records.size());
+        out["records"] = std::move(records);
+        Json content = Json::array();
+        Json text = Json::object();
+        text["type"] = "text";
+        text["text"] = out.dump(2);
+        content.push_back(std::move(text));
+        Json result = Json::object();
+        result["content"] = std::move(content);
+        return result;
+    }
     // status.get 不走 IPC 数据面（kGetStatus 由 DaemonMain::handleIpcRequest
     // 处理，不在 daemonipc::handleDataRequest 内）：这里本地组装等价状态，
     // 字段与 IPC kStatus 响应保持一致，另附 MCP 自身运行状态（agent 排障用）。
@@ -348,7 +399,7 @@ Json dispatchRpc(const Json& req) {
         Json server = Json::object();
         server["name"] = "PlugOrbit";
         // v1.8.3：serverInfo.version 与产品版本号同步（此前硬编码 1.7.0 脱节）
-        server["version"] = "1.10.0";
+        server["version"] = "1.11.0";
         Json caps = Json::object();
         Json tools = Json::object();
         tools["listChanged"] = false;
@@ -605,11 +656,29 @@ void McpServer::handleConnection(SOCKET fd) {
     tv = kSendTimeoutMs;
     ::setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&tv), sizeof(tv));
 
-    // 读到头块结束（\r\n\r\n）
+    // 严格解析 Content-Length：只接受十进制数字且不超过上限。
+    // 原实现用 atoi，形如 "100abc" 会被当成 100、"abc" 会被当成 0，
+    // 导致请求体被忽略或截断后进入 JSON 解析，报错难以定位。
+    auto parseContentLength = [](const std::string& cl, size_t& out) -> bool {
+        if (cl.empty()) { out = 0; return true; }
+        size_t v = 0;
+        for (const char ch : cl) {
+            if (ch < '0' || ch > '9') return false;
+            if (v > static_cast<size_t>(kMaxRequestBody) / 10) return false;
+            v = v * 10 + static_cast<size_t>(ch - '0');
+            if (v > static_cast<size_t>(kMaxRequestBody)) return false;
+        }
+        out = v;
+        return true;
+    };
+
+    // 读到头块结束（\r\n\r\n）并按 Content-Length 收齐请求体
     std::string buf;
     buf.reserve(4096);
     char chunk[4096];
     size_t headEnd = std::string::npos;
+    size_t bodyLen = 0;
+    bool hasBodyLen = false;
     while (buf.size() < kMaxRequestBody) {
         const int n = ::recv(fd, chunk, sizeof(chunk), 0);
         if (n <= 0) break;
@@ -618,24 +687,32 @@ void McpServer::handleConnection(SOCKET fd) {
         if (headEnd != std::string::npos) {
             // 头已完整；按 Content-Length 继续读 body
             const std::string cl = headerValue(buf.substr(0, headEnd), "Content-Length");
-            int bodyLen = 0;
-            if (!cl.empty()) bodyLen = ::atoi(cl.c_str());
-            if (bodyLen < 0 || bodyLen > kMaxRequestBody) {
-                sendHttp(fd, 400, "application/json", "{\"error\":\"body too large\"}");
+            if (!parseContentLength(cl, bodyLen)) {
+                sendHttp(fd, 400, "application/json", "{\"error\":\"invalid or oversized Content-Length\"}");
                 ::closesocket(fd);
                 return;
             }
+            hasBodyLen = !cl.empty();
             const size_t have = buf.size() - (headEnd + 4);
-            if (have >= static_cast<size_t>(bodyLen)) break;
+            if (have >= bodyLen) break;
         }
     }
     if (headEnd == std::string::npos) {
         ::closesocket(fd);
         return;
     }
+    const size_t have = buf.size() - (headEnd + 4);
+    if (hasBodyLen && have < bodyLen) {
+        // 请求体未收齐（超时/上限截断）必须拒绝，不能拿半截 JSON 去解析。
+        sendHttp(fd, 400, "application/json", "{\"error\":\"incomplete body\"}");
+        ::closesocket(fd);
+        return;
+    }
+    // 按 Content-Length 截断，避免同一 TCP 包中流水线请求或尾随字节污染 JSON 解析。
+    const size_t bodySize = hasBodyLen ? bodyLen : have;
 
     const std::string headers = buf.substr(0, headEnd);
-    std::string body = buf.substr(headEnd + 4);
+    std::string body = buf.substr(headEnd + 4, bodySize);
 
     // CORS 预检：直接放行
     if (buf.compare(0, 5, "OPTIO") == 0) {

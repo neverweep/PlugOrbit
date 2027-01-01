@@ -136,12 +136,9 @@ public sealed partial class SettingsPage : Page
             ? DefaultLogDir : _draft.LogDirectory;
         // 语言随设置存放在 config\rules.json；草稿为空时回退读取文件，兼容旧配置无此字段。
         var lang = string.IsNullOrEmpty(_draft.Language) ? L10n.SelectedLanguage : _draft.Language;
-        CmbLanguage.SelectedIndex = lang switch
-        {
-            "zh-CN" => 1,
-            "en-US" => 2,
-            _ => 0,
-        };
+        CmbLanguage.SelectedIndex = Math.Max(0,
+            CmbLanguage.Items.Cast<ComboBoxItem>().ToList().FindIndex(item =>
+                string.Equals(item.Tag as string, lang, StringComparison.OrdinalIgnoreCase)));
         // 提权状态在每次进入页面时实测查询（任务可能被用户在系统里手动删除）
         TglRunAsAdmin.IsOn = Elevation.IsAdminLaunchActive;
         TxtAdminCaption.Text = AdminCaption();

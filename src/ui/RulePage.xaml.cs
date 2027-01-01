@@ -861,6 +861,7 @@ public class RuleCardViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusBrush)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ConditionSummary)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ConditionToolTip)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AppSummary)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisconnectSummaryText)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActionSummary)));
@@ -882,6 +883,9 @@ public class RuleCardViewModel : INotifyPropertyChanged
 
     public string ConditionSummary => L10n.Translate(
         Rule.Conditions.Children.Count == 0 ? "（无条件）" : RuleDisplay.ConditionSummary(Rule.Conditions));
+
+    /// <summary>触发条件中涉及的实际设备名（原始 DeviceId），悬停显示。</summary>
+    public string ConditionToolTip => RuleDisplay.ConditionGroupToolTip(Rule.Conditions);
 
     public string AppSummary => Rule.Applications.Count switch
     {

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""PlugOrbit MCP 18-tool E2E: every write followed by daemon liveness check."""
+"""PlugOrbit MCP 19-tool E2E: every write followed by daemon liveness check."""
 import json, subprocess, sys, urllib.request
 
 URL = "http://127.0.0.1:19377/"
@@ -48,7 +48,7 @@ def check(label, cond, detail=""):
 # ---------- 1. initialize ----------
 r = rpc(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "e2e", "version": "0"}})
 si = r["result"]["serverInfo"]
-check("initialize: serverInfo name/version", si["name"] == "PlugOrbit" and si["version"] == "1.10.0", si)
+check("initialize: serverInfo name/version", si["name"] == "PlugOrbit" and si["version"] == "1.11.0", si)
 check("initialize: protocolVersion", r["result"]["protocolVersion"] == "2025-06-18", r["result"].get("protocolVersion"))
 
 # ---------- 2. tools/list ----------
@@ -56,8 +56,9 @@ r = call_named = rpc(2, "tools/list")
 names = [t["name"] for t in r["result"]["tools"]]
 expect = {"rule.list","rule.get","rule.create","rule.update","rule.delete","rule.enable","rule.disable",
           "rule.test","rule.dry_run","rule.diagnose","rule.export","rule.import",
-          "scene.list","scene.apply","device.list","settings.get","settings.update","status.get"}
-check("tools/list: 18 tools, names exact", len(names) == 18 and set(names) == expect, names)
+          "scene.list","scene.apply","device.list","settings.get","settings.update","status.get",
+          "history.get"}
+check("tools/list: 19 tools, names exact", len(names) == 19 and set(names) == expect, names)
 
 # ---------- 3. rule.create (x2) ----------
 # 条件契约：conditions = {logic, conditions:[...]}；节点形态二（类别+属性匹配）
@@ -173,6 +174,22 @@ tst = tool_text(r)
 st = json.loads(tst)
 check("status.get fields", st.get("running") is True and "rule_count" in st and "clients" in st
       and "monitoring_paused" in st and st.get("mcp_enabled") is True, tst)
+
+# ---------- 18b. history.get (read-only structured execution history) ----------
+r = call("history.get", {"count": 10})
+th = tool_text(r)
+hj = json.loads(th)
+check("history.get shape", not r["result"].get("isError") and isinstance(hj.get("records"), list)
+      and hj.get("count") == len(hj["records"]) and len(hj["records"]) <= 10, th[:300])
+if hj["records"]:
+    rec = hj["records"][0]
+    check("history.get record fields",
+          all(k in rec for k in ("time_ms", "rule_id", "rule_name", "event_kind",
+                                 "action", "success", "detail")), rec)
+    r = call("history.get", {"count": 10, "rule_id": "no-such-rule"})
+    check("history.get rule_id filter", json.loads(tool_text(r))["count"] == 0, tool_text(r)[:200])
+r = call("history.get", {"count": 0})
+check("history.get clamps count", not r["result"].get("isError"), tool_text(r)[:200])
 
 # ---------- 19. rule.delete (x2) — the killer ----------
 r = call("rule.delete", {"id": ida})

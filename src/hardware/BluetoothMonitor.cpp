@@ -83,7 +83,11 @@ private:
     };
 
     void run() {
-        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        bool apartmentReady = false;
+        try {
+            winrt::init_apartment(winrt::apartment_type::multi_threaded);
+            apartmentReady = true;
+        } catch (...) { /* WinRT 不可用时退化为「未连接」，绝不终止进程 */ }
         for (;;) {
             Task t;
             {
@@ -94,19 +98,21 @@ private:
                 pending_.pop_front();
             }
             bool connected = false;
-            try {
-                using namespace winrt::Windows::Devices::Bluetooth;
-                auto dev = BluetoothDevice::FromBluetoothAddressAsync(t.addr).get();
-                bool classic = dev != nullptr && dev.ConnectionStatus() ==
-                                   BluetoothConnectionStatus::Connected;
-                auto le = BluetoothLEDevice::FromBluetoothAddressAsync(t.addr).get();
-                bool leOk = le != nullptr && le.ConnectionStatus() ==
-                                BluetoothConnectionStatus::Connected;
-                connected = classic || leOk;
-            } catch (...) { connected = false; }
+            if (apartmentReady) {
+                try {
+                    using namespace winrt::Windows::Devices::Bluetooth;
+                    auto dev = BluetoothDevice::FromBluetoothAddressAsync(t.addr).get();
+                    bool classic = dev != nullptr && dev.ConnectionStatus() ==
+                                       BluetoothConnectionStatus::Connected;
+                    auto le = BluetoothLEDevice::FromBluetoothAddressAsync(t.addr).get();
+                    bool leOk = le != nullptr && le.ConnectionStatus() ==
+                                    BluetoothConnectionStatus::Connected;
+                    connected = classic || leOk;
+                } catch (...) { connected = false; }
+            }
             t.prom->set_value(connected);
         }
-        winrt::uninit_apartment();
+        if (apartmentReady) winrt::uninit_apartment();
     }
 
     std::mutex mu_;

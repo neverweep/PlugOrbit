@@ -198,9 +198,9 @@ public class MatchPattern
         : Mode switch
         {
             MatchMode.Exact => $"{label}={Pattern}",
-            MatchMode.Wildcard => english ? $"{label} wildcard {Pattern}" : $"{label} 通配 {Pattern}",
-            MatchMode.Regex => english ? $"{label} regex {Pattern}" : $"{label} 正则 {Pattern}",
-            _ => english ? $"{label} contains {Pattern}" : $"{label} 含 {Pattern}",
+            MatchMode.Wildcard => L10n.Pair($"{label} 通配 {Pattern}", $"{label} wildcard {Pattern}"),
+            MatchMode.Regex => L10n.Pair($"{label} 正则 {Pattern}", $"{label} regex {Pattern}"),
+            _ => L10n.Pair($"{label} 含 {Pattern}", $"{label} contains {Pattern}"),
         };
 }
 
@@ -746,7 +746,7 @@ public class Settings
     public bool MinimizeToTrayOnStart { get; set; }
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public string Theme { get; set; } = "system";   // light / dark / system
-    public string Language { get; set; } = "auto";  // auto / zh-CN / en-US（随设置存放在 config\rules.json）
+    public string Language { get; set; } = "auto";  // auto / culture tag（随设置存放在 config\rules.json）
     public bool EnableLogging { get; set; } = false; // 默认关闭日志，避免磁盘占用
     public int LogLevel { get; set; } = 2;          // 0=Error 1=Warning 2=Info 3=Debug
     public int LogRetentionDays { get; set; } = 1;   // 默认只保留1天日志

@@ -42,6 +42,8 @@
                               Visibility="{x:Bind GroupIconVisibility}" />
                     <TextBlock Text="{x:Bind Text}" Style="{StaticResource HlBody}" FontSize="13"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               ToolTipService.ToolTip="{x:Bind ToolTip}"
+                               AutomationProperties.HelpText="{x:Bind ToolTip}"
                                Opacity="{x:Bind TextOpacity}" />
                     <!-- v1.8.2.2：禁用徽章改警示色胶囊（与总览行模板一致），一眼可辨 -->
                     <Border Background="{ThemeResource HlWarningSubtleBrush}"
@@ -120,7 +122,9 @@
                                Opacity="{x:Bind TextOpacity}" />
                     <TextBlock Text="{x:Bind Description}" Style="{StaticResource HlCaption}"
                                Foreground="{ThemeResource HlSecondaryTextBrush}" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
+                               TextTrimming="CharacterEllipsis"
+                               ToolTipService.ToolTip="{x:Bind ToolTip}"
+                               AutomationProperties.HelpText="{x:Bind ToolTip}" />
                 </StackPanel>
                 <!-- v1.8.2.2：禁用徽章改警示色胶囊（深浅色主题自动适配），一眼可辨 -->
                 <Border Grid.Column="3" Background="{ThemeResource HlWarningSubtleBrush}"
@@ -285,7 +289,7 @@
                                 <TextBlock Style="{StaticResource HlCaption}"
                                            Foreground="{ThemeResource HlSecondaryTextBrush}"
                                            TextWrapping="Wrap"
-                                           Text="按「触发条件 → 插入执行链 → 拔出执行链 → 执行策略」的层级展示本规则的全部配置。点击任一行直达对应编辑页；在程序/服务/动作控制中添加的项目会自动出现在这里。" />
+                                           Text="按「触发条件 → 插入链 → 拔出链 → 执行策略」展示，点击任一行直达编辑。" />
                             </StackPanel>
                             <Border Style="{StaticResource HlCardCompact}" Padding="8" Height="680">
                                 <ListView x:Name="OverviewList" SelectionMode="None"
@@ -344,8 +348,6 @@
                         <Border x:Name="ChainSelectionBar" Visibility="Collapsed"
                                 Style="{StaticResource HlFormInfoBox}">
                             <helpers:WrapPanel HorizontalSpacing="8" VerticalSpacing="6">
-                                <TextBlock x:Name="TxtChainSelCount" VerticalAlignment="Center"
-                                           Style="{StaticResource HlBody}" FontSize="13" Margin="0,0,8,0" />
                                 <Button Content="全选" Tag="chain" Click="BtnSelectAll_Click" Style="{StaticResource HlCompactButton}" />
                                 <Button Content="批量禁用" Tag="chain" Click="BtnBatchDisable_Click" Style="{StaticResource HlCompactButton}" />
                                 <Button Content="批量启用" Tag="chain" Click="BtnBatchEnable_Click" Style="{StaticResource HlCompactButton}" />
@@ -408,7 +410,7 @@
                                             <Grid ColumnSpacing="16" RowSpacing="6">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="160" />
+                                                    <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
@@ -480,7 +482,7 @@
                                     <Grid ColumnSpacing="16" RowSpacing="6">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="120" />
+                                            <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
@@ -514,10 +516,10 @@
                                     <Rectangle Height="1" Fill="{ThemeResource HlCardBorderBrush}" />
                                     <StackPanel Spacing="6">
                                         <TextBlock Text="设备拔出时 · 本程序的停止策略" Style="{StaticResource HlFieldLabel}" />
-                                        <Grid ColumnSpacing="14" RowSpacing="8">
+                                        <Grid ColumnSpacing="12" RowSpacing="8">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="160" />
-                                                <ColumnDefinition Width="110" />
+                                                <ColumnDefinition Width="{StaticResource HlColUnit}" />
+                                                <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Grid.RowDefinitions>
@@ -540,7 +542,7 @@
                                                       SelectionChanged="AppDisc_Changed" />
                                             <TextBox Grid.Row="1" Grid.Column="2" x:Name="TxtDiscCustomDelay" Header="延迟（毫秒）"
                                                      Style="{StaticResource HlTextBox}" TextChanged="AppDisc_Changed"
-                                                     MaxWidth="160" HorizontalAlignment="Left" Width="160" />
+                                                     HorizontalAlignment="Stretch" />
                                         </Grid>
                                     </StackPanel>
                                     <!-- 高级设置内的说明：展开高级设置后一并可见，保持普通信息条样式 -->
@@ -548,7 +550,7 @@
                                                 CornerRadius="6" Padding="12,10" Margin="0,8,0,0">
                                             <TextBlock Foreground="{ThemeResource HlSecondaryTextBrush}" FontSize="12"
                                                    TextWrapping="Wrap"
-                                                   Text="每个程序有独立的停止策略：「关闭程序」先尝试友好关闭，超过宽限期且勾选强制时结束进程；「保持运行」断开后继续运行；「不执行动作」仅记录断开事件；「自定义动作」改为启动下方指定程序。" />
+                                                   Text="「关闭程序」先友好关闭，超时后按强制选项结束进程；其余动作按所选语义执行。" />
                                         </Border>
                                     </StackPanel><!-- /PanelAppDiscPolicy 停止策略整块（随执行动作与所在链显隐） -->
                                     <!-- 动作风险与权限标注（审计 1.15 / 任务书 4.2）：在危险动作旁显式提示其影响 -->
@@ -560,7 +562,7 @@
                                                            Foreground="{ThemeResource HlWarningBrush}" />
                                                 <TextBlock Foreground="{ThemeResource HlSecondaryTextBrush}" FontSize="12"
                                                            TextWrapping="Wrap"
-                                                           Text="「以管理员权限启动」会触发 UAC 并让该程序获得提权（请只对可信程序勾选）；「超时强制结束」会直接终止进程、可能丢失未保存数据；「关闭程序」会结束本规则启动的程序实例。" />
+                                                           Text="⚠ 管理员启动会触发 UAC；强制结束可能丢失未保存数据；关闭仅结束本规则启动的实例。" />
                                             </StackPanel>
                                         </Border>
                                 </StackPanel>
@@ -668,7 +670,7 @@
                                                                Foreground="{ThemeResource HlWarningBrush}" />
                                                     <TextBlock Foreground="{ThemeResource HlSecondaryTextBrush}" FontSize="12"
                                                                TextWrapping="Wrap"
-                                                               Text="启动或停止 Windows 服务属于需要管理员权限的操作：规则触发时若权限不足，会弹出一次系统确认框（UAC）合并执行本条规则的全部服务动作；部分服务被禁用或不接受停止指令时会在日志中说明原因。" />
+                                                               Text="⚠ 启停服务需管理员权限，可能弹出一次 UAC 合并确认；失败原因见日志。" />
                                                 </StackPanel>
                                             </Border>
                                     </StackPanel>
@@ -689,26 +691,18 @@
                                     <Border Style="{StaticResource HlCard}">
                                         <StackPanel Spacing="16">
                                             <TextBlock Text="基础设置" Style="{StaticResource HlCardTitle}" />
-                                            <Grid ColumnSpacing="16" RowSpacing="6">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="150" />
-                                                    <ColumnDefinition Width="160" />
-                                                </Grid.ColumnDefinitions>
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
-                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="步骤类型" Style="{StaticResource HlFieldLabel}" />
+                                            <!-- B2：R1 全宽单行，移除隐藏 CheckBox 占位的三列网格 -->
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="步骤类型" Style="{StaticResource HlFieldLabel}" />
                                                 <!-- v1.8.2.2：「启用此步骤」不再出现在编辑表单——启用/禁用统一在列表中
                                                      通过行「更多」菜单或批量工具条设置（表单只管参数，列表管启停）。
                                                      编辑已有步骤时保留其原 Enabled 值；新建步骤默认启用。 -->
-                                                <CheckBox Grid.Row="1" Grid.Column="1" x:Name="ChkActionEnabled" Content="启用此步骤"
+                                                <CheckBox x:Name="ChkActionEnabled" Content="启用此步骤"
                                                           IsChecked="True" VerticalAlignment="Center" MinHeight="36"
                                                           Visibility="Collapsed" />
-                                                <ComboBox Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" x:Name="CmbActionKind"
+                                                <ComboBox x:Name="CmbActionKind"
                                                           SelectionChanged="CmbActionKind_SelectionChanged"
-                                                          loc:Localize.Tip="Tip.Editor.ActionKind|动作步骤类型：触发规则 / 执行命令 / 音频 / 服务启动类型 / 文件操作（启动程序/终止程序请在「程序」中添加；服务控制请在「服务」中添加）"
+                                                          loc:Localize.Tip="Tip.Editor.ActionKind|选择执行动作：等待 / 程序 / 服务 / 命令 / 规则 / 音频 / 文件"
                                                           HorizontalAlignment="Stretch" Style="{StaticResource HlComboBox}">
                                                     <!-- v1.8.2：下拉项由代码按入口（流程/动作）动态重建；这里为「动作」默认项 -->
                                                     <ComboBoxItem Content="触发规则" Tag="trigger_rule" />
@@ -718,7 +712,7 @@
                                                     <ComboBoxItem Content="修改服务启动类型" Tag="set_service_start_type" />
                                                     <ComboBoxItem Content="文件操作" Tag="file_operation" />
                                                 </ComboBox>
-                                            </Grid>
+                                            </StackPanel>
 
                                             <!-- Wait -->
                                             <StackPanel x:Name="PanelActionWait" Spacing="6">
@@ -734,11 +728,11 @@
                                             </StackPanel>
 
                                             <!-- RunService -->
-                                            <StackPanel x:Name="PanelActionSvc" Spacing="10" Visibility="Collapsed">
+                                            <StackPanel x:Name="PanelActionSvc" Spacing="12" Visibility="Collapsed">
                                                 <Grid ColumnSpacing="16" RowSpacing="6">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="150" />
+                                                        <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                                     </Grid.ColumnDefinitions>
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition Height="Auto" />
@@ -760,7 +754,7 @@
                                                 <CheckBox x:Name="ChkActionSvcWait" Content="等待服务达到目标状态" />
                                                 <Grid ColumnSpacing="16" RowSpacing="6">
                                                     <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="150" />
+                                                        <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                                         <ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
                                                     <Grid.RowDefinitions>
@@ -781,11 +775,11 @@
                                             </StackPanel>
 
                                             <!-- SetServiceStartType（第 6 轮 B，审计 1.6） -->
-                                            <StackPanel x:Name="PanelActionSvcStartType" Spacing="10" Visibility="Collapsed">
+                                            <StackPanel x:Name="PanelActionSvcStartType" Spacing="12" Visibility="Collapsed">
                                                 <Grid ColumnSpacing="16" RowSpacing="6">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="150" />
+                                                        <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                                     </Grid.ColumnDefinitions>
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition Height="Auto" />
@@ -809,7 +803,7 @@
                                             </StackPanel>
 
                                             <!-- TriggerRule -->
-                                            <StackPanel x:Name="PanelActionRule" Spacing="10" Visibility="Collapsed">
+                                            <StackPanel x:Name="PanelActionRule" Spacing="12" Visibility="Collapsed">
                                                 <TextBlock Text="目标规则" Style="{StaticResource HlFieldLabel}" />
                                                 <ComboBox x:Name="CmbActionRule" HorizontalAlignment="Stretch"
                                                           Style="{StaticResource HlComboBox}" DisplayMemberPath="Name" SelectedValuePath="Id" />
@@ -817,7 +811,7 @@
                                             </StackPanel>
 
                                             <!-- RunCommand -->
-                                            <StackPanel x:Name="PanelActionCmd" Spacing="10" Visibility="Collapsed">
+                                            <StackPanel x:Name="PanelActionCmd" Spacing="12" Visibility="Collapsed">
                                                 <StackPanel Spacing="6">
                                                     <TextBlock Text="命令行（cmd.exe /c 或 PowerShell 执行）" Style="{StaticResource HlFieldLabel}" />
                                                     <TextBox x:Name="TxtActionCommandLine" Style="{StaticResource HlTextBox}"
@@ -833,12 +827,12 @@
                                                     <TextBox x:Name="TxtActionCmdTimeout" Style="{StaticResource HlTextBox}" PlaceholderText="30000" />
                                                 </StackPanel>
                                                 <CheckBox x:Name="ChkActionCmdPowerShell" Content="用 PowerShell 执行（脚本可含管道/变量/Get-* 等）"
-                                                          loc:Localize.Tip="Tip.Editor.ActionCmdScriptShell|勾选后命令行交给 PowerShell（-NoProfile -NonInteractive -Command）执行；不勾选则用 cmd.exe /c，与「运行」对话框一致" />
+                                                          loc:Localize.Tip="Tip.Editor.ActionCmdScriptShell|勾选由 PowerShell 执行，否则用 cmd.exe /c（同「运行」对话框）" />
                                                 <CheckBox x:Name="ChkActionCmdCapture" Content="捕获命令输出（stdout+stderr 写入日志，最多 64KB；仅勾选等待时生效）" />
                                                 <CheckBox x:Name="ChkActionCmdAsk" Content="执行前向用户询问确认" />
                                             </StackPanel>
                                             <!-- 音频动作面板（第 4 轮续，审计 1.3）：切换默认设备 / 设置音量与静音 -->
-                                            <StackPanel x:Name="PanelActionAudio" Spacing="10" Visibility="Collapsed">
+                                            <StackPanel x:Name="PanelActionAudio" Spacing="12" Visibility="Collapsed">
                                                 <StackPanel Spacing="6">
                                                     <TextBlock Text="音频端点 id（留空 = 当前默认播放/录音设备；也可选「音频输出/音频输入」设备）" Style="{StaticResource HlFieldLabel}" />
                                                     <TextBox x:Name="TxtActionAudioEndpoint" Style="{StaticResource HlTextBox}"
@@ -853,7 +847,7 @@
                                                 <CheckBox x:Name="ChkActionAudioAsk" Content="执行前向用户询问确认" />
                                             </StackPanel>
                                             <!-- 文件操作面板（第 7 轮，审计 1.10）：只做复制/移动/建目录，不做删除 -->
-                                            <StackPanel x:Name="PanelActionFile" Spacing="10" Visibility="Collapsed">
+                                            <StackPanel x:Name="PanelActionFile" Spacing="12" Visibility="Collapsed">
                                                 <StackPanel Spacing="6">
                                                     <TextBlock Text="文件操作" Style="{StaticResource HlFieldLabel}" />
                                                     <ComboBox x:Name="CmbActionFileOp" HorizontalAlignment="Stretch"
@@ -883,7 +877,7 @@
                                                 <CheckBox x:Name="ChkActionFileAsk" Content="执行前向用户询问确认" />
                                             </StackPanel>
                                             <!-- 终止程序面板（v1.8.1）：启动程序的逆操作，结束指定程序的全部运行实例 -->
-                                            <StackPanel x:Name="PanelActionKill" Spacing="10" Visibility="Collapsed">
+                                            <StackPanel x:Name="PanelActionKill" Spacing="12" Visibility="Collapsed">
                                                 <StackPanel Spacing="6">
                                                     <TextBlock Text="要终止的程序（来自本规则已绑定的程序）" Style="{StaticResource HlFieldLabel}" />
                                                     <ComboBox x:Name="CmbActionKillApp" HorizontalAlignment="Stretch"
@@ -896,7 +890,7 @@
                                                 </StackPanel>
                                                 <CheckBox x:Name="ChkActionKillForce" Content="宽限期满后强制结束进程"
                                                           IsChecked="True"
-                                                          loc:Localize.Tip="Tip.Editor.ActionKillForce|先发送关闭消息（WM_CLOSE）让程序保存数据自行退出；超过宽限期且勾选本项时强制结束进程（可能丢失未保存数据）；不勾选则只发关闭消息、不强制" />
+                                                          loc:Localize.Tip="Tip.Editor.ActionKillForce|先发 WM_CLOSE 让程序保存并退出；超时后强制结束（可能丢失未保存数据）" />
                                                 <TextBlock Style="{StaticResource HlCaption}"
                                                            Foreground="{ThemeResource HlSecondaryTextBrush}"
                                                            TextWrapping="Wrap"
@@ -977,8 +971,6 @@
                         <Border x:Name="StopSelectionBar" Visibility="Collapsed"
                                 Style="{StaticResource HlFormInfoBox}">
                             <helpers:WrapPanel HorizontalSpacing="8" VerticalSpacing="6">
-                                <TextBlock x:Name="TxtStopSelCount" VerticalAlignment="Center"
-                                           Style="{StaticResource HlBody}" FontSize="13" Margin="0,0,8,0" />
                                 <Button Content="全选" Tag="stop" Click="BtnSelectAll_Click" Style="{StaticResource HlCompactButton}" />
                                 <Button Content="批量禁用" Tag="stop" Click="BtnBatchDisable_Click" Style="{StaticResource HlCompactButton}" />
                                 <Button Content="批量启用" Tag="stop" Click="BtnBatchEnable_Click" Style="{StaticResource HlCompactButton}" />
@@ -1067,7 +1059,7 @@
                                         Style="{StaticResource HlPrimaryButton}"
                                         MinHeight="36" />
                                 <Button x:Name="BtnAddGroup" Content="新建条件组"
-                                        Click="BtnAddGroup_Click" loc:Localize.Tip="Tip.Editor.AddGroup|新增嵌套条件组（逻辑容器，与设备页的「设备组」不同）。已有条件三种入组方式：行尾「⋯ → 移入条件组」、勾选多项后点「移入条件组」、按住行尾把手拖到组行下方；「取反」= 组内至少一个子条件不满足，建议只放一个子条件。"
+                                        Click="BtnAddGroup_Click" loc:Localize.Tip="Tip.Editor.AddGroup|新增嵌套条件组；可用行尾菜单、多选或拖拽将条件移入。详见 README"
                                         Style="{StaticResource HlButton}"
                                         MinHeight="36" />
                                 <Button x:Name="BtnEditCond" Content="编辑所选"
@@ -1083,8 +1075,6 @@
                                     AutomationProperties.Name="多选工具条"
                                     Style="{StaticResource HlFormInfoBox}">
                                 <helpers:WrapPanel HorizontalSpacing="8" VerticalSpacing="6">
-                                    <TextBlock x:Name="TxtCondSelCount" VerticalAlignment="Center"
-                                               Style="{StaticResource HlBody}" FontSize="13" Margin="0,0,8,0" />
                                     <Button Content="全选" Tag="condition" Click="BtnSelectAll_Click"
                                             AutomationProperties.AutomationId="CondBtnSelectAll"
                                             Style="{StaticResource HlCompactButton}" />
@@ -1143,8 +1133,6 @@
                                             AutomationProperties.Name="多选工具条"
                                             Style="{StaticResource HlFormInfoBox}">
                                         <helpers:WrapPanel HorizontalSpacing="8" VerticalSpacing="6">
-                                            <TextBlock x:Name="TxtExclSelCount" VerticalAlignment="Center"
-                                                       Style="{StaticResource HlBody}" FontSize="13" Margin="0,0,8,0" />
                                             <Button Content="全选" Tag="exclude" Click="BtnSelectAll_Click" Style="{StaticResource HlCompactButton}" />
                                             <Button Content="批量禁用" Tag="exclude" Click="BtnBatchDisable_Click" Style="{StaticResource HlCompactButton}" />
                                             <Button Content="批量启用" Tag="exclude" Click="BtnBatchEnable_Click" Style="{StaticResource HlCompactButton}" />
@@ -1169,7 +1157,9 @@
                         <!-- 条件编辑页（UX 重构）：外层不再嵌套卡片，各业务分区各自成卡；
                              标题与操作统一，说明与组合逻辑下拉就近排列 -->
                         <Border x:Name="CondEditViewHost" Visibility="Collapsed">
-<Grid x:Name="CondEditView" Visibility="Collapsed" RowSpacing="16">
+<!-- 统一表单栅格：所有行共享同一左右边界与 HlFormMaxWidth 上限（P0 A1） -->
+<Grid x:Name="CondEditView" Visibility="Collapsed" RowSpacing="16"
+      MaxWidth="{StaticResource HlFormMaxWidth}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
@@ -1215,10 +1205,10 @@
                                 <StackPanel Spacing="8">
                                     <TextBlock x:Name="TxtCondGroupTitle" Text="当前条件组"
                                                Style="{StaticResource HlCardTitle}" />
-                                    <StackPanel Spacing="6" MaxWidth="760" HorizontalAlignment="Left">
+                                    <StackPanel Spacing="6" HorizontalAlignment="Left">
                                         <ComboBox x:Name="CmbLogic" Header="本组逻辑" MinWidth="220"
                                                   HorizontalAlignment="Left"
-                                                  loc:Localize.Tip="Tip.Editor.Logic|组内子条件组合方式：全部满足 = 每个子条件都成立；任一满足 = 至少一个成立；取反 = 至少一个不成立（等价于「非全部满足」，建议只放一个子条件）。根组逻辑在返回列表后直接修改。"
+                                                  loc:Localize.Tip="Tip.Editor.Logic|全部满足=所有子条件成立；任一满足=至少一个成立；取反建议只放一项"
                                                   Style="{StaticResource HlComboBox}"
                                                   SelectionChanged="CmbLogic_SelectionChanged" />
                                         <TextBlock x:Name="TxtCondGroupHint"
@@ -1236,8 +1226,8 @@
                                     <TextBlock Text="基础设置" Style="{StaticResource HlCardTitle}" />
                                     <Grid ColumnSpacing="16" RowSpacing="6">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" MaxWidth="340" />
-                                            <ColumnDefinition Width="*" MaxWidth="340" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
@@ -1270,8 +1260,7 @@
                                             <ComboBox x:Name="CmbSourceType"
                                                       SelectionChanged="CmbSourceType_SelectionChanged"
                                                       loc:Localize.Tip="Tip.Editor.SourceType|事件源类型：进程（是否在运行）/ 前台窗口（标题或类名）/ 定时（每天某时刻）"
-                                                      Style="{StaticResource HlComboBox}" MinWidth="200"
-                                                      MaxWidth="{StaticResource HlFieldMaxWidth}" HorizontalAlignment="Left">
+                                                      Style="{StaticResource HlComboBox}" HorizontalAlignment="Stretch">
                                                 <ComboBoxItem Content="进程" Tag="process" />
                                                 <ComboBoxItem Content="前台窗口" Tag="window" />
                                                 <ComboBoxItem Content="定时" Tag="schedule" />
@@ -1286,8 +1275,8 @@
                                             <Grid ColumnSpacing="16" RowSpacing="6">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="150" />
-                                                    <ColumnDefinition Width="150" />
+                                                    <ColumnDefinition Width="{StaticResource HlColUnit}" />
+                                                    <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
@@ -1318,11 +1307,11 @@
                                         </StackPanel>
 
                                         <!-- 前台窗口：标题 / 类名各自可选，留空表示不限 -->
-                                        <StackPanel x:Name="PanelSourceWindow" Spacing="10" Visibility="Collapsed">
+                                        <StackPanel x:Name="PanelSourceWindow" Spacing="12" Visibility="Collapsed">
                                             <Grid ColumnSpacing="16" RowSpacing="6">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="150" />
+                                                    <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
@@ -1342,7 +1331,7 @@
                                             <Grid ColumnSpacing="16" RowSpacing="6">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="150" />
+                                                    <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
@@ -1365,7 +1354,7 @@
                                         <StackPanel x:Name="PanelSourceSchedule" Spacing="8" Visibility="Collapsed">
                                             <Grid ColumnSpacing="16" RowSpacing="6">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="150" />
+                                                    <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
@@ -1396,8 +1385,8 @@
                                         <StackPanel x:Name="PanelSourcePower" Spacing="8" Visibility="Collapsed">
                                             <Grid ColumnSpacing="16" RowSpacing="6">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="220" />
-                                                    <ColumnDefinition Width="160" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
@@ -1425,8 +1414,7 @@
                                         <StackPanel x:Name="PanelSourceSession" Spacing="6" Visibility="Collapsed">
                                             <TextBlock Text="会话条件" Style="{StaticResource HlFieldLabel}" />
                                             <ComboBox x:Name="CmbSourceSessionCond"
-                                                      Style="{StaticResource HlComboBox}" MinWidth="200"
-                                                      MaxWidth="{StaticResource HlFieldMaxWidth}" HorizontalAlignment="Left"
+                                                      Style="{StaticResource HlComboBox}" HorizontalAlignment="Stretch"
                                                       loc:Localize.Tip="Tip.Editor.SourceSessionCond|会话条件：锁屏 / 解锁 / 已登录 / 未登录">
                                                 <ComboBoxItem Content="锁屏" Tag="locked" />
                                                 <ComboBoxItem Content="解锁" Tag="unlocked" />
@@ -1439,8 +1427,8 @@
                                         <StackPanel x:Name="PanelSourceService" Spacing="8" Visibility="Collapsed">
                                             <Grid ColumnSpacing="16" RowSpacing="6">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="240" />
-                                                    <ColumnDefinition Width="150" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
@@ -1467,22 +1455,21 @@
                                     <StackPanel x:Name="PanelDeviceId" Spacing="6">
                                         <TextBlock Text="设备标识（输入即按包含过滤，可手输未连接设备）" Style="{StaticResource HlFieldLabel}" />
                                         <AutoSuggestBox x:Name="CmbDevice"
-                                                        HorizontalAlignment="Left"
-                                                        MinWidth="280"
-                                                        MaxWidth="{StaticResource HlFieldWideMaxWidth}"
+                                                        HorizontalAlignment="Stretch"
                                                         PlaceholderText="输入名称、分组、类型或设备 Id"
                                                         loc:Localize.Tip="Tip.Editor.DeviceInput|输入即按包含过滤已识别设备；也可直接手输未连接设备的 Id 或 group:分组名"
                                                         TextChanged="CmbDevice_TextChanged"
                                                         SuggestionChosen="CmbDevice_SuggestionChosen"
-                                                        QuerySubmitted="CmbDevice_QuerySubmitted" />
+                                                        QuerySubmitted="CmbDevice_QuerySubmitted"
+                                                        PointerEntered="CmbDevice_PointerEntered" />
                                     </StackPanel>
 
                                     <!-- 形态二：一级/二级分类 + 名称/名称模式（两列网格，宽度受控） -->
                                     <StackPanel x:Name="PanelAttr" Spacing="12" Visibility="Collapsed">
                                         <Grid ColumnSpacing="16" RowSpacing="6">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" MaxWidth="340" />
-                                                <ColumnDefinition Width="*" MaxWidth="340" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto" />
@@ -1503,8 +1490,8 @@
                                         </Grid>
                                         <Grid ColumnSpacing="16" RowSpacing="6">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" MaxWidth="340" />
-                                                <ColumnDefinition Width="*" MaxWidth="340" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto" />
@@ -1522,6 +1509,40 @@
                                         </Grid>
                                     </StackPanel>
 
+                                    <!-- 属性匹配条件：决定规则是否成立的主路径，上移至基础设置（P0 A3）；
+                                         仅「按属性匹配」形态可见，三列等分与其他基础行共享左右边界 -->
+                                    <StackPanel Spacing="6" x:Name="PanelProperty" Visibility="Collapsed">
+                                        <TextBlock Text="属性匹配条件" Style="{StaticResource HlFieldLabel}" />
+                                        <Grid ColumnSpacing="16" RowSpacing="6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="匹配属性" Style="{StaticResource HlFieldLabel}" />
+                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="属性值（留空不限）" Style="{StaticResource HlFieldLabel}" />
+                                            <TextBlock Grid.Row="0" Grid.Column="2" Text="属性模式" Style="{StaticResource HlFieldLabel}" />
+                                            <ComboBox Grid.Row="1" Grid.Column="0" x:Name="CmbPropertyKey" AutomationProperties.AutomationId="CmbPropertyKey" SelectedIndex="0"
+                                                      HorizontalAlignment="Stretch"
+                                                      SelectionChanged="CmbPropertyKey_SelectionChanged"
+                                                      loc:Localize.Tip="Tip.Editor.PropertyKey|选择要比较的设备属性（卷标 / SSID / 盘符 / 容量 / 型号 / IP 等）"
+                                                      Style="{StaticResource HlComboBox}" />
+                                            <ComboBox Grid.Row="1" Grid.Column="1" x:Name="CmbPropertyValue" AutomationProperties.AutomationId="CmbPropertyValue"
+                                                      IsEditable="True" PlaceholderText="留空不限" HorizontalAlignment="Stretch"
+                                                      Style="{StaticResource HlComboBox}" IsEnabled="False"
+                                                      loc:Localize.Tip="Tip.Editor.PropertyValue|属性值；常用取值（如 media=volume、mounted=1）提供候选，也可手动输入任意文本" />
+                                            <ComboBox Grid.Row="1" Grid.Column="2" x:Name="CmbPropertyMode" AutomationProperties.AutomationId="CmbPropertyMode" SelectedIndex="0"
+                                                      HorizontalAlignment="Stretch"
+                                                      IsEnabled="False"
+                                                      loc:Localize.Tip="Tip.Editor.PropertyMode|属性值匹配方式：包含 / 精确 / 通配符 / 正则 / 不包含"
+                                                      Style="{StaticResource HlComboBox}" />
+                                        </Grid>
+                                    </StackPanel>
+
                                     <!-- 排除条件：与基础设置同层的普通选项组（无卡片） -->
                                     <StackPanel Spacing="2" Margin="0,8,0,0">
                                         <CheckBox x:Name="ChkAsExclusion"
@@ -1535,16 +1556,19 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- 4. 高级设置（与「基础设置」平级，默认折叠；按匹配方式互斥显示） -->
-                            <Grid Grid.Row="3">
+                            <!-- 4. 高级设置：单一容器、默认折叠；内部子块按匹配形态显隐（P0 A4） -->
+                            <Expander Grid.Row="3" x:Name="ExpCondAdvanced" Header="高级设置"
+                                      AutomationProperties.AutomationId="ExpCondAdvanced"
+                                      Style="{StaticResource HlFormExpander}"
+                                      IsExpanded="False">
+                                <!-- Expander.Content 必须为单一元素：外层仅作内容宿主 -->
+                                <StackPanel Margin="0,10,0,0">
                                 <!-- 指定设备形态：启动策略绑定在本条件（设备或设备组）上，随规则保存 -->
-                                <Expander x:Name="ExpCondAdvancedDevice" Header="高级设置"
-                                          AutomationProperties.AutomationId="ExpCondAdvancedDevice"
-                                          Style="{StaticResource HlFormExpander}"
-                                          IsExpanded="True">
-                                    <Grid ColumnSpacing="20" RowSpacing="6" Margin="0,10,0,0">
+                                <StackPanel x:Name="PanelCondAdvancedDevice" Spacing="6"
+                                            Visibility="Collapsed">
+                                    <Grid ColumnSpacing="16" RowSpacing="6">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="280" />
+                                            <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
@@ -1557,7 +1581,7 @@
                                         <ComboBox Grid.Row="1" Grid.Column="0" x:Name="CmbDeviceStartupPolicy"
                                                   HorizontalAlignment="Stretch"
                                                   Style="{StaticResource HlComboBox}"
-                                                  loc:Localize.Tip="Tip.Editor.DeviceStartupPolicy|开机时若本条件里的设备/设备组已经插着（没有插入事件），如何处理：开机补触发一次=直接用当前状态判断，满足即执行；仅快照=开机只记录状态，不触发，等后续插拔；模拟刚插入=把已插着的设备当作刚插入，走防抖/复测/去重完整链路">
+                                                  loc:Localize.Tip="Tip.Editor.DeviceStartupPolicy|开机时设备已在线的处理方式；仅对本规则生效。三种模式详见 README">
                                             <ComboBoxItem Content="未设置（默认开机补触发一次）" Tag="3" />
                                             <ComboBoxItem Content="开机补触发一次（满足即执行）" Tag="0" />
                                             <ComboBoxItem Content="仅快照（不触发，等后续插拔）" Tag="1" />
@@ -1567,51 +1591,14 @@
                                                    AutomationProperties.AutomationId="TxtDevicePolicyCaption"
                                                    VerticalAlignment="Top"
                                                    Style="{StaticResource HlFormHint}"
-                                                   MaxWidth="520" HorizontalAlignment="Left"
                                                    Text="仅对本规则生效，随条件一起保存；同一设备在不同规则里可设不同策略。未设置时按「开机补触发一次」处理。" />
                                     </Grid>
-                                </Expander>
+                                </StackPanel>
 
-                                <!-- 按属性匹配形态：A 属性匹配条件 / B 设备专有设置与数量限制 -->
-                                <Expander x:Name="ExpCondAdvancedAttr" Header="高级设置"
-                                          AutomationProperties.AutomationId="ExpCondAdvancedAttr"
-                                          Style="{StaticResource HlFormExpander}"
-                                          IsExpanded="True" Visibility="Collapsed">
-                                    <StackPanel Spacing="16" Margin="0,10,0,0">
-                                        <!-- A. 属性匹配条件：紧凑三列网格，标签在控件上方 -->
-                                        <StackPanel Spacing="8" x:Name="PanelProperty">
-                                            <TextBlock Text="属性匹配条件" Style="{StaticResource HlFieldLabel}" />
-                                            <Grid ColumnSpacing="12" RowSpacing="6">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" MaxWidth="300" />
-                                                    <ColumnDefinition Width="*" MaxWidth="300" />
-                                                    <ColumnDefinition Width="*" MaxWidth="300" />
-                                                </Grid.ColumnDefinitions>
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
-                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="匹配属性" Style="{StaticResource HlFieldLabel}" />
-                                                <TextBlock Grid.Row="0" Grid.Column="1" Text="属性值（留空不限）" Style="{StaticResource HlFieldLabel}" />
-                                                <TextBlock Grid.Row="0" Grid.Column="2" Text="属性模式" Style="{StaticResource HlFieldLabel}" />
-                                                <ComboBox Grid.Row="1" Grid.Column="0" x:Name="CmbPropertyKey" AutomationProperties.AutomationId="CmbPropertyKey" SelectedIndex="0"
-                                                          HorizontalAlignment="Stretch"
-                                                          SelectionChanged="CmbPropertyKey_SelectionChanged"
-                                                          loc:Localize.Tip="Tip.Editor.PropertyKey|选择要比较的设备属性（卷标 / SSID / 盘符 / 容量 / 型号 / IP 等）"
-                                                          Style="{StaticResource HlComboBox}" />
-                                                <ComboBox Grid.Row="1" Grid.Column="1" x:Name="CmbPropertyValue" AutomationProperties.AutomationId="CmbPropertyValue"
-                                                         IsEditable="True" PlaceholderText="留空不限" HorizontalAlignment="Stretch"
-                                                         Style="{StaticResource HlComboBox}" IsEnabled="False"
-                                                         loc:Localize.Tip="Tip.Editor.PropertyValue|属性值；常用取值（如 media=volume、mounted=1）提供候选，也可手动输入任意文本" />
-                                                <ComboBox Grid.Row="1" Grid.Column="2" x:Name="CmbPropertyMode" AutomationProperties.AutomationId="CmbPropertyMode" SelectedIndex="0"
-                                                          HorizontalAlignment="Stretch"
-                                                          IsEnabled="False"
-                                                          loc:Localize.Tip="Tip.Editor.PropertyMode|属性值匹配方式：包含 / 精确 / 通配符 / 正则 / 不包含"
-                                                          Style="{StaticResource HlComboBox}" />
-                                            </Grid>
-                                        </StackPanel>
-
-                                        <!-- B. 设备专有设置与设备数量限制：独立逻辑分组，说明置于控件下方 -->
+                                <!-- 按属性匹配形态：设备专有设置与数量限制 -->
+                                <StackPanel x:Name="PanelCondAdvancedAttr" Spacing="16"
+                                            Visibility="Collapsed">
+                                        <!-- 设备专有设置与设备数量限制：独立逻辑分组，说明置于控件下方 -->
                                         <Border Style="{StaticResource HlFormSubCard}">
                                             <StackPanel Spacing="12">
                                                 <TextBlock Text="设备专有设置" Style="{StaticResource HlCardTitle}" />
@@ -1619,9 +1606,9 @@
                                                     <TextBlock Text="统计范围 / 专有条件" Style="{StaticResource HlFieldLabel}" />
                                                     <ComboBox x:Name="CmbSpecificKind" AutomationProperties.AutomationId="CmbSpecificKind"
                                                               SelectedIndex="0" Style="{StaticResource HlComboBox}"
-                                                              MinWidth="240" MaxWidth="{StaticResource HlFieldMaxWidth}" HorizontalAlignment="Left"
+                                                              HorizontalAlignment="Stretch"
                                                               SelectionChanged="CmbSpecificKind_SelectionChanged"
-                                                              loc:Localize.Tip="Tip.Editor.SpecificKind|按设备类型附加专有条件：有线网卡连接/未连接、WiFi 连接到或断开指定 SSID、同类设备接入数量比较；选「无」则按上方设备状态逐台判断">
+                                                              loc:Localize.Tip="Tip.Editor.SpecificKind|按设备类型附加条件（链路/SSID/同类数量）；选「无」则逐台判断">
                                                         <ComboBoxItem Content="无（按上方设备状态）" />
                                                         <ComboBoxItem Content="有线网卡：连接 / 未连接" />
                                                         <ComboBoxItem Content="无线网络：SSID 连接 / 断开" />
@@ -1636,7 +1623,7 @@
                                                 <StackPanel x:Name="PanelLink" Spacing="6" Visibility="Collapsed">
                                                     <TextBlock Text="链路状态" Style="{StaticResource HlFieldLabel}" />
                                                     <ComboBox x:Name="CmbLinkState" AutomationProperties.AutomationId="CmbLinkState" SelectedIndex="0"
-                                                              MinWidth="180" Style="{StaticResource HlComboBox}" HorizontalAlignment="Left"
+                                                              Style="{StaticResource HlComboBox}" HorizontalAlignment="Stretch"
                                                               loc:Localize.Tip="Tip.Editor.LinkState|有线网卡物理链路状态：已连接=插着网线且网络可用；未连接=网线拔掉或链路断开（禁用网卡不计入）">
                                                         <ComboBoxItem Content="已连接" />
                                                         <ComboBoxItem Content="未连接" />
@@ -1644,10 +1631,10 @@
                                                 </StackPanel>
 
                                                 <!-- WiFi SSID -->
-                                                <StackPanel x:Name="PanelWifi" Spacing="10" Visibility="Collapsed">
+                                                <StackPanel x:Name="PanelWifi" Spacing="12" Visibility="Collapsed">
                                                     <Grid ColumnSpacing="12" RowSpacing="6">
                                                         <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="260" />
+                                                            <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="*" />
                                                         </Grid.ColumnDefinitions>
                                                         <Grid.RowDefinitions>
@@ -1673,11 +1660,10 @@
                                                                   PlaceholderText="选择当前 SSID 或直接输入"
                                                                   loc:Localize.Tip="Tip.Editor.KnownSsid|可下拉选择当前已连接的 SSID，也可直接输入历史/任意 SSID；仅取当前连接状态，不扫描附近网络" />
                                                     </Grid>
-                                                    <Grid ColumnSpacing="12" RowSpacing="6">
+                                                    <Grid ColumnSpacing="16" RowSpacing="6">
                                                         <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="260" />
-                                                            <ColumnDefinition Width="130" />
                                                             <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="{StaticResource HlColUnit}" />
                                                         </Grid.ColumnDefinitions>
                                                         <Grid.RowDefinitions>
                                                             <RowDefinition Height="Auto" />
@@ -1698,21 +1684,24 @@
                                                             <ComboBoxItem Content="通配符" />
                                                             <ComboBoxItem Content="正则" />
                                                         </ComboBox>
-                                                        <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource HlFormHint}"
-                                                                   VerticalAlignment="Center"
-                                                                   Text="仅按当前已连接的 SSID 判断，不扫描附近网络；没有无线网卡时本条件不成立。" />
                                                     </Grid>
+                                                    <TextBlock Style="{StaticResource HlFormHint}"
+                                                               Text="仅按当前已连接的 SSID 判断，不扫描附近网络；没有无线网卡时本条件不成立。" />
                                                 </StackPanel>
 
                                                 <!-- 同类设备接入数量：比较符与阈值紧邻，说明置于下方 -->
                                                 <Border x:Name="PanelCount" Visibility="Collapsed"
-                                                        Style="{StaticResource HlFormInfoBox}"
-                                                        MaxWidth="560" HorizontalAlignment="Left">
+                                                        Style="{StaticResource HlFormInfoBox}">
                                                     <StackPanel Spacing="6">
-                                                        <TextBlock Text="接入数量" Style="{StaticResource HlFieldLabel}" />
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <ComboBox x:Name="CmbCountOp" AutomationProperties.AutomationId="CmbCountOp" SelectedIndex="1"
-                                                                      MinWidth="120" Style="{StaticResource HlComboBox}"
+                                                        <TextBlock Text="接入数量（0~64 的整数）" Style="{StaticResource HlFieldLabel}" />
+                                                        <Grid ColumnSpacing="12">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="{StaticResource HlColUnit}" />
+                                                                <ColumnDefinition Width="{StaticResource HlColUnit}" />
+                                                                <ColumnDefinition Width="*" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <ComboBox Grid.Column="0" x:Name="CmbCountOp" AutomationProperties.AutomationId="CmbCountOp" SelectedIndex="1"
+                                                                      HorizontalAlignment="Stretch" Style="{StaticResource HlComboBox}"
                                                                       loc:Localize.Tip="Tip.Editor.CountOp|比较当前已接入（满足上方分类/名称筛选）的设备台数与阈值">
                                                                 <ComboBoxItem Content="等于" />
                                                                 <ComboBoxItem Content="大于" />
@@ -1720,22 +1709,24 @@
                                                                 <ComboBoxItem Content="小于" />
                                                                 <ComboBoxItem Content="小于等于" />
                                                             </ComboBox>
-                                                            <TextBox x:Name="TxtCountValue" AutomationProperties.AutomationId="TxtCountValue" Text="1" Width="72"
+                                                            <TextBox Grid.Column="1" x:Name="TxtCountValue" AutomationProperties.AutomationId="TxtCountValue"
+                                                                     Text="1" PlaceholderText="1"
                                                                      Style="{StaticResource HlTextBox}"
                                                                      loc:Localize.Tip="Tip.Editor.CountValue|接入数量阈值（0~64 的整数）" />
-                                                        </StackPanel>
-                                                        <TextBlock Style="{StaticResource HlFormHint}"
-                                                                   Text="例如「USB 大于等于 2」= 接入 2 台及以上 USB 设备时成立（按物理设备去重）。" />
+                                                            <TextBlock Grid.Column="2" Style="{StaticResource HlFormHint}"
+                                                                       VerticalAlignment="Center"
+                                                                       Text="例如「USB 大于等于 2」= 接入 2 台及以上 USB 设备时成立（按物理设备去重）。" />
+                                                        </Grid>
                                                     </StackPanel>
                                                 </Border>
                                             </StackPanel>
                                         </Border>
 
                                         <TextBlock x:Name="TxtAttrHint" Style="{StaticResource HlFormHint}"
-                                                   Text="提示：新增的设备（扫描到的 U盘/网络/外设）以属性匹配，无需具体设备 Id；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式（默认不区分大小写）。" />
+                                                   Text="新设备按属性匹配即可；卷标/SSID 支持包含、精确、通配符、正则、不包含五种模式。" />
                                     </StackPanel>
+                                </StackPanel>
                                 </Expander>
-                            </Grid>
 
                         </Grid>
                         </Border>
@@ -1744,108 +1735,117 @@
 
                     <!-- ============ 执行策略：规则级触发时机与防抖恢复（与设备/程序/服务同级分页） ============ -->
                     <Grid Grid.Row="8" x:Name="PanelExecution" Visibility="Collapsed" RowSpacing="16">
-                        <StackPanel Spacing="16">
+                        <StackPanel Spacing="16" MaxWidth="{StaticResource HlFormMaxWidth}">
                             <!-- 分页标题层级与设备/程序/服务/动作链页签保持一致 -->
                             <StackPanel Spacing="2">
                                 <TextBlock Text="规则级执行策略" Style="{StaticResource HlCardTitle}" />
                                 <TextBlock Style="{StaticResource HlCaption}"
                                            Foreground="{ThemeResource HlSecondaryTextBrush}"
                                            TextWrapping="Wrap"
-                                           Text="这些策略作用于整条规则的触发与断开时机，与每个程序的启动延迟、停止策略相互独立；所有数值填 0 表示不限制。" />
+                                           Text="作用于整条规则的触发与恢复时机；0 = 不限制" />
                             </StackPanel>
-            <!-- 执行策略卡片（v5）：规则级触发时机与防抖恢复；0 = 不限制 -->
+
+                            <!-- P2 语义分组 1：触发时机（R3 等分两列，标签含单位，说明下沉为一行提示） -->
                             <Border Style="{StaticResource HlCard}">
-                <StackPanel Spacing="12">
-                    <TextBlock Text="执行策略" Style="{StaticResource HlCardTitle}" />
-                    <!-- 触发与执行限制（任务书 Phase 5）：WrapPanel 自动折行，
-                         宽屏一行 5 列，窄窗口自动换 2–3 列 / 单列，不出现横向滚动条 -->
-                    <helpers:WrapPanel HorizontalSpacing="12" VerticalSpacing="8">
-                        <StackPanel Width="150" Spacing="6">
-                            <TextBlock Text="触发延迟" Style="{StaticResource HlFieldLabel}" />
-                            <TextBox x:Name="TxtExecTriggerDelay" PlaceholderText="0"
-                                     loc:Localize.Tip="Tip.Editor.ExecDelay|条件满足后等待多少毫秒再执行；延迟期内条件失效则取消"
-                                     Style="{StaticResource HlTextBox}" />
-                        </StackPanel>
-                        <StackPanel Width="150" Spacing="6">
-                            <TextBlock Text="冷却时间" Style="{StaticResource HlFieldLabel}" />
-                            <TextBox x:Name="TxtExecCooldown" PlaceholderText="0"
-                                     loc:Localize.Tip="Tip.Editor.ExecCooldown|两次触发之间的最小间隔（毫秒），防止设备抖动反复启停"
-                                     Style="{StaticResource HlTextBox}" />
-                        </StackPanel>
-                        <StackPanel Width="150" Spacing="6">
-                            <TextBlock Text="重连宽限" Style="{StaticResource HlFieldLabel}" />
-                            <TextBox x:Name="TxtExecReconnectGrace" PlaceholderText="0"
-                                     loc:Localize.Tip="Tip.Editor.ExecReconnectGrace|断开后多少毫秒内重连则撤销断开动作；0 表示立即执行断开"
-                                     Style="{StaticResource HlTextBox}" />
-                        </StackPanel>
-                        <StackPanel Width="150" Spacing="6">
-                            <TextBlock Text="次数上限" Style="{StaticResource HlFieldLabel}" />
-                            <TextBox x:Name="TxtExecMaxTriggers" PlaceholderText="0"
-                                     loc:Localize.Tip="Tip.Editor.ExecMaxTriggers|最多触发次数；0 表示不限，1 表示仅首次触发。触发计数跨后台服务重启保留（累计计算）。"
-                                     Style="{StaticResource HlTextBox}" />
-                        </StackPanel>
-                        <StackPanel Width="150" Spacing="6">
-                            <TextBlock Text="周期重执行" Style="{StaticResource HlFieldLabel}" />
-                            <TextBox x:Name="TxtExecRearm" PlaceholderText="0"
-                                     loc:Localize.Tip="Tip.Editor.ExecRearm|条件持续满足期间每隔多少毫秒重新执行一次；0 表示不重复（与冷却时间的区别：冷却限制两次触发最小间隔，此项在条件保持满足期间周期重执行）"
-                                     Style="{StaticResource HlTextBox}" />
-                        </StackPanel>
-                    </helpers:WrapPanel>
-                    <TextBlock FontSize="12" Foreground="{ThemeResource HlSecondaryTextBrush}" TextWrapping="Wrap"
-                               Text="前五项单位为毫秒，均填 0 表示不限制；触发计数跨后台服务重启保留。" />
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="触发时机" Style="{StaticResource HlFieldLabel}" />
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Spacing="6">
+                                            <TextBlock Text="触发延迟（毫秒）" Style="{StaticResource HlFieldLabel}" />
+                                            <TextBox x:Name="TxtExecTriggerDelay" PlaceholderText="0"
+                                                     loc:Localize.Tip="Tip.Editor.ExecDelay|条件满足后等待多少毫秒再执行；延迟期内条件失效则取消"
+                                                     Style="{StaticResource HlTextBox}" />
+                                            <TextBlock Style="{StaticResource HlFormHint}" Text="条件满足后等待再执行" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="6">
+                                            <TextBlock Text="冷却时间（毫秒）" Style="{StaticResource HlFieldLabel}" />
+                                            <TextBox x:Name="TxtExecCooldown" PlaceholderText="0"
+                                                     loc:Localize.Tip="Tip.Editor.ExecCooldown|两次触发之间的最小间隔（毫秒），防止设备抖动反复启停"
+                                                     Style="{StaticResource HlTextBox}" />
+                                            <TextBlock Style="{StaticResource HlFormHint}" Text="两次触发的最小间隔" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
 
-                    <!-- 恢复与异常处理分组（审计 1.15 / 任务书 4.2）：把恢复类策略从「触发时机」中显式分离说明。
-                         不移动控件（保持 x:Name 与现有绑定/加载/保存逻辑不变），只加标题与语义说明。 -->
-                    <Border Background="{ThemeResource HlInfoSubtleBrush}"
-                            CornerRadius="6" Padding="12,10">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="恢复与异常处理" Style="{StaticResource HlFieldLabel}" />
-                            <TextBlock Foreground="{ThemeResource HlSecondaryTextBrush}" FontSize="12"
-                                       TextWrapping="Wrap"
-                                       Text="上方「重连宽限 / 次数上限 / 周期重执行」属于恢复与异常处理策略：重连宽限=断开后短时间重连撤销断开动作（防抖动）；次数上限=累计触发次数上限（跨后台服务重启保留）；周期重执行=条件持续满足期间每隔 N 毫秒再执行一次。三项均填 0 表示不限制。" />
-                        </StackPanel>
-                    </Border>
+                            <!-- P2 语义分组 2：恢复与异常处理（R4 等分三列；以分组结构替代原先 125 字说明条） -->
+                            <Border Style="{StaticResource HlCard}">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="恢复与异常处理" Style="{StaticResource HlFieldLabel}" />
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Spacing="6">
+                                            <TextBlock Text="重连宽限（毫秒）" Style="{StaticResource HlFieldLabel}" />
+                                            <TextBox x:Name="TxtExecReconnectGrace" PlaceholderText="0"
+                                                     loc:Localize.Tip="Tip.Editor.ExecReconnectGrace|断开后多少毫秒内重连则撤销断开动作；0 表示立即执行断开"
+                                                     Style="{StaticResource HlTextBox}" />
+                                            <TextBlock Style="{StaticResource HlFormHint}" Text="短时重连撤销断开" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="6">
+                                            <TextBlock Text="次数上限" Style="{StaticResource HlFieldLabel}" />
+                                            <TextBox x:Name="TxtExecMaxTriggers" PlaceholderText="0"
+                                                     loc:Localize.Tip="Tip.Editor.ExecMaxTriggers|最多触发次数；0 表示不限，1 表示仅首次触发。触发计数跨后台服务重启保留（累计计算）。"
+                                                     Style="{StaticResource HlTextBox}" />
+                                            <TextBlock Style="{StaticResource HlFormHint}" Text="累计上限，跨重启保留" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Spacing="6">
+                                            <TextBlock Text="周期重执行（毫秒）" Style="{StaticResource HlFieldLabel}" />
+                                            <TextBox x:Name="TxtExecRearm" PlaceholderText="0"
+                                                     loc:Localize.Tip="Tip.Editor.ExecRearm|条件持续满足期间每 N 毫秒重执行一次；0 = 不重复（与冷却不同）"
+                                                     Style="{StaticResource HlTextBox}" />
+                                            <TextBlock Style="{StaticResource HlFormHint}" Text="持续满足时周期执行" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
 
-                    <Rectangle Height="1" Fill="{ThemeResource HlCardBorderBrush}" />
-                    <StackPanel Spacing="8">
-                        <CheckBox x:Name="ChkExecTimeWindow" Content="仅在指定时间窗内触发"
-                                  Checked="ChkExecTimeWindow_Changed" Unchecked="ChkExecTimeWindow_Changed"
-                                  loc:Localize.Tip="Tip.Editor.ExecTimeWindow|只约束规则触发，不会主动结束时间窗外已启动的程序" />
-                        <!-- 时间窗详细设置：关闭时折叠隐藏（任务书 Phase 5：关闭时折叠或禁用时间窗详细设置） -->
-                        <Grid x:Name="ExecTimeWindowPanel" ColumnSpacing="12" RowSpacing="6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="110" />
-                                <ColumnDefinition Width="110" />
-                                <ColumnDefinition Width="160" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="开始" Style="{StaticResource HlFieldLabel}" />
-                            <TextBlock Grid.Row="0" Grid.Column="1" Text="结束" Style="{StaticResource HlFieldLabel}" />
-                            <TextBlock Grid.Row="0" Grid.Column="2" Text="适用日" Style="{StaticResource HlFieldLabel}" />
-                            <TextBox Grid.Row="1" Grid.Column="0" x:Name="TxtExecTimeStart"
-                                     PlaceholderText="09:00" loc:Localize.Tip="Tip.Editor.ExecTimeStart|开始时间 HH:MM；结束早于开始表示跨午夜至次日"
-                                     Style="{StaticResource HlTextBox}" />
-                            <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtExecTimeEnd"
-                                     PlaceholderText="18:00" loc:Localize.Tip="Tip.Editor.ExecTimeEnd|结束时间 HH:MM；与开始相同表示全天"
-                                     Style="{StaticResource HlTextBox}" />
-                            <!-- 统一星期选择控件（任务书 Phase 5）：周一至周日复选框组 -->
-                            <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                                <CheckBox x:Name="ChkExecDayMon" Content="一" MinWidth="0" />
-                                <CheckBox x:Name="ChkExecDayTue" Content="二" MinWidth="0" />
-                                <CheckBox x:Name="ChkExecDayWed" Content="三" MinWidth="0" />
-                                <CheckBox x:Name="ChkExecDayThu" Content="四" MinWidth="0" />
-                                <CheckBox x:Name="ChkExecDayFri" Content="五" MinWidth="0" />
-                                <CheckBox x:Name="ChkExecDaySat" Content="六" MinWidth="0" />
-                                <CheckBox x:Name="ChkExecDaySun" Content="日" MinWidth="0" />
-                            </StackPanel>
-                        </Grid>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-
+                            <!-- 时间窗：与上方三列等分栅格对齐 -->
+                            <Border Style="{StaticResource HlCard}">
+                                <StackPanel Spacing="8">
+                                    <CheckBox x:Name="ChkExecTimeWindow" Content="仅在指定时间窗内触发"
+                                              Checked="ChkExecTimeWindow_Changed" Unchecked="ChkExecTimeWindow_Changed"
+                                              loc:Localize.Tip="Tip.Editor.ExecTimeWindow|只约束规则触发，不会主动结束时间窗外已启动的程序" />
+                                    <!-- 时间窗详细设置：关闭时折叠隐藏（任务书 Phase 5：关闭时折叠或禁用时间窗详细设置） -->
+                                    <Grid x:Name="ExecTimeWindowPanel" ColumnSpacing="12" RowSpacing="6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="开始" Style="{StaticResource HlFieldLabel}" />
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Text="结束" Style="{StaticResource HlFieldLabel}" />
+                                        <TextBlock Grid.Row="0" Grid.Column="2" Text="适用日" Style="{StaticResource HlFieldLabel}" />
+                                        <TextBox Grid.Row="1" Grid.Column="0" x:Name="TxtExecTimeStart"
+                                                 PlaceholderText="09:00" loc:Localize.Tip="Tip.Editor.ExecTimeStart|开始时间 HH:MM；结束早于开始表示跨午夜至次日"
+                                                 Style="{StaticResource HlTextBox}" />
+                                        <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtExecTimeEnd"
+                                                 PlaceholderText="18:00" loc:Localize.Tip="Tip.Editor.ExecTimeEnd|结束时间 HH:MM；与开始相同表示全天"
+                                                 Style="{StaticResource HlTextBox}" />
+                                        <!-- 统一星期选择控件（任务书 Phase 5）：周一至周日复选框组 -->
+                                        <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                                            <CheckBox x:Name="ChkExecDayMon" Content="一" MinWidth="0" />
+                                            <CheckBox x:Name="ChkExecDayTue" Content="二" MinWidth="0" />
+                                            <CheckBox x:Name="ChkExecDayWed" Content="三" MinWidth="0" />
+                                            <CheckBox x:Name="ChkExecDayThu" Content="四" MinWidth="0" />
+                                            <CheckBox x:Name="ChkExecDayFri" Content="五" MinWidth="0" />
+                                            <CheckBox x:Name="ChkExecDaySat" Content="六" MinWidth="0" />
+                                            <CheckBox x:Name="ChkExecDaySun" Content="日" MinWidth="0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </Grid>
 
@@ -1859,10 +1859,23 @@
         </Grid>
     </Grid>
 
+    <!-- 底部固定状态 Toast：勾选数量等实时状态常驻显示，不自动消失、不占布局空间；
+         与上方临时反馈 Toast 分层，避免「已删除 N 项」等操作反馈覆盖状态。 -->
+    <Border x:Name="StatusToastBorder" Visibility="Collapsed"
+            HorizontalAlignment="Center" VerticalAlignment="Bottom"
+            Margin="0,0,0,24" Padding="12,6" MaxWidth="760"
+            CornerRadius="6" Background="{ThemeResource HlToastBackgroundBrush}"
+            BorderBrush="{ThemeResource HlCardBorderBrush}" BorderThickness="1"
+            IsHitTestVisible="False" Canvas.ZIndex="10">
+        <TextBlock x:Name="StatusToastText" Style="{StaticResource HlBody}" FontSize="13"
+                   AutomationProperties.AutomationId="StatusToastText"
+                   VerticalAlignment="Center" />
+    </Border>
+
     <!-- 底部浮层 Toast：操作反馈与校验错误统一在此弹出，不占布局空间，数秒后自动消失 -->
     <Border x:Name="ToastBorder" Visibility="Collapsed"
             HorizontalAlignment="Center" VerticalAlignment="Bottom"
-            Margin="0,0,0,28" Padding="16,10" MaxWidth="760"
+            Margin="0,0,0,72" Padding="16,10" MaxWidth="760"
             CornerRadius="8" Background="{ThemeResource HlToastBackgroundBrush}"
             BorderBrush="{ThemeResource HlCardBorderBrush}" BorderThickness="1"
             IsHitTestVisible="False" Canvas.ZIndex="10">

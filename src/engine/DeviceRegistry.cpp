@@ -21,6 +21,20 @@ bool substantiveChange(const DeviceInfo& a, const DeviceInfo& b) {
            a.ignored != b.ignored || a.attributes != b.attributes;
 }
 
+// 身份字段择优补全：已有记录优先，空缺处用新到广播补齐（不覆盖更完整的值）。
+void mergeIdentityFields(DeviceIdentity& dst, const DeviceIdentity& src) {
+    if (dst.physicalId.empty()) dst.physicalId = src.physicalId;
+    if (dst.instanceId.empty()) dst.instanceId = src.instanceId;
+    if (dst.hardwareId.empty()) dst.hardwareId = src.hardwareId;
+    if (dst.interfacePath.empty()) dst.interfacePath = src.interfacePath;
+    if (dst.friendlyName.empty()) dst.friendlyName = src.friendlyName;
+    if (dst.serial.empty()) dst.serial = src.serial;
+    if (dst.vid == 0) dst.vid = src.vid;
+    if (dst.pid == 0) dst.pid = src.pid;
+    if (dst.description.empty()) dst.description = src.description;
+    if (dst.type == DeviceType::Unknown) dst.type = src.type;
+}
+
 } // namespace
 
 DeviceRegistry& DeviceRegistry::instance() {
@@ -57,10 +71,37 @@ DeviceInfo DeviceRegistry::upsert(const DeviceInfo& device) {
 }
 
 DeviceInfo DeviceRegistry::setConnected(const DeviceIdentity& identity, bool connected) {
-    DeviceInfo d;
-    d.identity = identity;
-    d.state = connected ? DeviceState::Connected : DeviceState::Disconnected;
-    return upsert(d);
+    // 只切换连接状态，绝不抹掉设备名称、VID/PID、类别属性与忽略标记。
+    // 历史实现构造最小 DeviceInfo 后直接 upsert，导致广播到达/移除路径把
+    // describe() 刚采集的 friendlyName、attributes 整包覆盖为空：
+    //   - UI 设备列表名称变空；
+    //   - 断开侧规则条件（如 media=volume / drive_letter / vid_pid）因属性缺失而漏判；
+    //   - verifyUsbPnpStates 因设备已是 Connected 不再补全描述，空名长期残留。
+    std::function<void(const DeviceInfo&)> cb;
+    DeviceInfo result;
+    const DeviceState state = connected ? DeviceState::Connected : DeviceState::Disconnected;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        auto it = devices_.find(identity.id);
+        if (it != devices_.end()) {
+            const bool notify = it->second.state != state;
+            result = it->second;
+            mergeIdentityFields(result.identity, identity);
+            result.state = state;
+            result.stableCount = it->second.state == state ? it->second.stableCount + 1 : 1;
+            it->second = result;
+            if (notify) cb = onChanged_;
+        } else {
+            // 首次出现：按最小身份入库（调用方随后可 upsert 补全），不丢忽略语义
+            result.identity = identity;
+            result.state = state;
+            result.stableCount = 1;
+            devices_[result.identity.id] = result;
+            cb = onChanged_;
+        }
+    }
+    if (cb) cb(result);
+    return result;
 }
 
 bool DeviceRegistry::get(const std::wstring& id, DeviceInfo& out) const {

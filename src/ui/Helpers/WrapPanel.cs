@@ -54,25 +54,52 @@ public sealed class WrapPanel : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         double maxWidth = double.IsInfinity(finalSize.Width) ? double.PositiveInfinity : finalSize.Width;
-        double x = 0, y = 0, lineHeight = 0;
-        bool anyLine = false;
+
+        // 先按可用宽度分组并算出每行高度，再把行内元素按行高垂直居中排列。
+        // 之前逐元素顶对齐 Arrange：32px 的 HlCompactButton 与 ~19px 的「已选 N 项」文本
+        // 基线错位，子元素自身的 VerticalAlignment="Center" 在自定义 Panel 内不生效。
+        var lines = new List<List<UIElement>>();
+        var lineHeights = new List<double>();
+        var current = new List<UIElement>();
+        double lineWidth = 0, lineHeight = 0;
 
         foreach (var child in Children)
         {
             if (child is not UIElement el || el.Visibility == Visibility.Collapsed) continue;
             var desired = el.DesiredSize;
-            if (anyLine && x > 0 && x + HorizontalSpacing + desired.Width > maxWidth)
+            if (current.Count > 0 && !double.IsInfinity(maxWidth)
+                && lineWidth + HorizontalSpacing + desired.Width > maxWidth)
             {
-                y += lineHeight + VerticalSpacing;
-                x = 0;
+                lines.Add(current);
+                lineHeights.Add(lineHeight);
+                current = new List<UIElement>();
+                lineWidth = 0;
                 lineHeight = 0;
-                anyLine = false;
             }
-            if (anyLine && x > 0) x += HorizontalSpacing;
-            el.Arrange(new Rect(x, y, desired.Width, desired.Height));
-            x += desired.Width;
+            if (current.Count > 0) lineWidth += HorizontalSpacing;
+            lineWidth += desired.Width;
             lineHeight = Math.Max(lineHeight, desired.Height);
-            anyLine = true;
+            current.Add(el);
+        }
+        if (current.Count > 0)
+        {
+            lines.Add(current);
+            lineHeights.Add(lineHeight);
+        }
+
+        double y = 0;
+        for (int i = 0; i < lines.Count; ++i)
+        {
+            double x = 0;
+            double rowHeight = lineHeights[i];
+            foreach (var el in lines[i])
+            {
+                var desired = el.DesiredSize;
+                el.Arrange(new Rect(x, y + (rowHeight - desired.Height) / 2,
+                                    desired.Width, desired.Height));
+                x += desired.Width + HorizontalSpacing;
+            }
+            y += rowHeight + VerticalSpacing;
         }
         return finalSize;
     }
