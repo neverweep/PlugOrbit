@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(PlugOrbit VERSION 1.11.0 LANGUAGES CXX RC)
+project(PlugOrbit VERSION 1.12.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -190,6 +190,22 @@ endif()
 add_custom_command(TARGET PlugOrbit.Prompt POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "$<TARGET_FILE:PlugOrbit.Prompt>"
+        "${CMAKE_SOURCE_DIR}/release/"
+)
+
+# ---- 分离启动中间进程：daemon 经它拉起规则程序后立刻退出 ----
+# 切断任务管理器「进程」页的父子分组，被启动程序的内存不再计入 PlugOrbit。
+# 协议见 src/spawn/SpawnMain.cpp 头注释（参数走环境变量，结果走 stdout 单行）。
+add_executable(PlugOrbit.Spawn
+    src/spawn/SpawnMain.cpp
+)
+target_include_directories(PlugOrbit.Spawn PRIVATE src/common)
+set_target_properties(PlugOrbit.Spawn PROPERTIES
+    OUTPUT_NAME "PlugOrbit.Spawn"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+add_custom_command(TARGET PlugOrbit.Spawn POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:PlugOrbit.Spawn>"
         "${CMAKE_SOURCE_DIR}/release/"
 )
 

@@ -26,8 +26,10 @@ static std::wstring selfRunPath() {
     return L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 }
 
-// 自启动命令行附加参数：静默启动（不弹主窗口，托盘常驻）。
-static constexpr wchar_t kSelfAutostartArgs[] = L" --minimized";
+// 开机自启只拉起 daemon：无窗口、自带托盘图标，无需任何附加参数。
+// 旧版本写的是 PlugOrbit.exe --minimized（隐藏 UI 主进程做看门狗），
+// 下面 migrateLegacyAutostart() 会在 daemon 启动时一次性迁移为 daemon 路径。
+static constexpr wchar_t kSelfAutostartArgs[] = L"";
 
 void StartupManager::migrateLegacyAutostart() {
     HKEY hKey = nullptr;
@@ -52,9 +54,10 @@ void StartupManager::migrateLegacyAutostart() {
         }
         RegDeleteValueW(hKey, kLegacySelfRunValue);
     }
-    // 自愈（不动 UI 侧的写值主权，只做两类修复）：
-    //   1) 命令缺少 --minimized（旧版本注册的开机会弹主窗口）→ 追加参数；
-    //   2) 指向的 exe 已不存在（应用被移动/改名）→ 按当前 exe 路径重写。
+    // 自愈 / 一次性迁移（不动 UI 侧的写值主权，仅处理本安装的值）：
+    //   1) 旧版 Run\PlugOrbit = "PlugOrbit.exe" --minimized → 改写为同目录 daemon；
+    //   2) 指向的 exe 已不存在（应用被移动/改名）→ 按当前 daemon 路径重写；
+    //   3) 指向 daemon 但残留旧参数 → 规范化为纯 daemon 路径。
     // 保护：若 Run\PlugOrbit 指向「另一个仍存在的 exe」（例如用户正式安装版），
     // 便携/测试实例绝不能改写它，否则测试后正式安装的开机自启会消失。
     len = sizeof(buf);
@@ -74,22 +77,16 @@ void StartupManager::migrateLegacyAutostart() {
             }
         }
         const std::wstring selfPath = utils::GetExePath();
-        if (!path.empty() && utils::FileExists(path) &&
-            utils::ToLower(path) != utils::ToLower(selfPath)) {
+        const std::wstring legacyUiPath = utils::GetModuleDir() + L"\\PlugOrbit.exe";
+        const std::wstring lowerPath = utils::ToLower(path);
+        const bool pointsOurs = lowerPath == utils::ToLower(selfPath) ||
+                                lowerPath == utils::ToLower(legacyUiPath);
+        if (!path.empty() && utils::FileExists(path) && !pointsOurs) {
             RegCloseKey(hKey);
             return;   // 归属于另一个安装，不碰
         }
-        if (cmd.find(L"--minimized") == std::wstring::npos) {
-            std::wstring fixed = cmd;
-            if (!fixed.empty() && fixed.back() == L'"')
-                fixed.insert(fixed.size() - 1, kSelfAutostartArgs);
-            else
-                fixed += kSelfAutostartArgs;
-            RegSetValueExW(hKey, kSelfRunValue, 0, REG_SZ,
-                           (const BYTE*)fixed.c_str(),
-                           (DWORD)((fixed.size() + 1) * sizeof(wchar_t)));
-        } else if (!path.empty() && !utils::FileExists(path)) {
-            std::wstring want = utils::QuoteArgument(utils::GetExePath()) + kSelfAutostartArgs;
+        const std::wstring want = utils::QuoteArgument(selfPath) + kSelfAutostartArgs;
+        if (utils::ToLower(cmd) != utils::ToLower(want)) {
             RegSetValueExW(hKey, kSelfRunValue, 0, REG_SZ,
                            (const BYTE*)want.c_str(),
                            (DWORD)((want.size() + 1) * sizeof(wchar_t)));
@@ -107,8 +104,10 @@ bool StartupManager::isSelfAutostartEnabled() const {
     LONG r = RegQueryValueExW(hKey, kSelfRunValue, nullptr, nullptr, (LPBYTE)buf, &len);
     RegCloseKey(hKey);
     if (r != ERROR_SUCCESS) return false;
-    std::wstring cmd = buf;
-    return utils::ToLower(cmd).find(utils::ToLower(utils::FileNameOf(utils::GetExePath()))) != std::wstring::npos;
+    // Run\PlugOrbit 统一指向同目录 daemon；UI 侧调用本接口时也必须认得 daemon 名
+    const std::wstring lowerCmd = utils::ToLower(std::wstring(buf));
+    return lowerCmd.find(utils::ToLower(utils::FileNameOf(utils::GetExePath()))) != std::wstring::npos ||
+           lowerCmd.find(L"plugorbit.daemon.exe") != std::wstring::npos;
 }
 
 bool StartupManager::setSelfAutostart(bool enable, std::wstring& err) {
@@ -120,7 +119,7 @@ bool StartupManager::setSelfAutostart(bool enable, std::wstring& err) {
     }
     if (enable) {
         std::wstring exe = utils::GetExePath();
-        // 自启动静默进入托盘，不弹主窗口；UI 侧解析该参数（App.OnLaunched）
+        // 只自启 daemon（自带托盘图标，无窗口），不常驻 UI 主进程
         std::wstring cmd = utils::QuoteArgument(exe) + kSelfAutostartArgs;
         r = RegSetValueExW(hKey, kSelfRunValue, 0, REG_SZ, (const BYTE*)cmd.c_str(),
                            (DWORD)((cmd.size() + 1) * sizeof(wchar_t)));

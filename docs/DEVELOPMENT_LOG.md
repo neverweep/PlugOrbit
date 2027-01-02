@@ -1161,3 +1161,20 @@ C++ 引擎已支持「RunService 等待达到目标状态」与 `SetServiceStart
 ### 验证与发布
 - C++ 单测 **247/247**（新增 DeviceRegistry 3 条、EventDispatcher 2 条）；隔离 MCP e2e **39/39**（19 工具）；布局守卫 36/36；编辑器守卫 53/53；l10n **11 语种 × 1621 键**对称，质量审计全绿，实机 9/9 语言 PASS。
 - 版本号同步 8 处 → 1.11.0；`artifacts/PlugOrbit-1.11.0.zip`（590 文件，92.78 MB，含 11 语种资源）。
+
+## v1.12.0（2027-01-02）
+
+### 进程独立显示与开机自启收敛
+- **分离启动打断父链**：新增 `PlugOrbit.Spawn.exe`（`src/spawn/SpawnMain.cpp` + CMakeLists 目标），创建目标程序后立即退出；`ProcessLauncher::launch` 常规程序改经 Spawn（缺失回退直启），参数以 Base64(UTF-16LE) 命令行包传递、结果经匿名管道回传，Spawn 自然继承 daemon 完整环境。任务管理器不再把被启动程序内存计入 PlugOrbit 组。
+- UI 拉起 daemon 改经 `cmd /c start ""`（`CreateNoWindow=true`，实测 0 新增可见窗口），且先探测管道，daemon 已在运行时不再额外起 cmd。
+- Spawn 3s 超时回退前按「路径 + 10s 内创建时间」认领已启动实例，避免双开。
+- **仅自启 daemon**：`HKCU\...\Run\PlugOrbit` 与 UI 开关、daemon 自愈统一写同目录 `PlugOrbit.Daemon.exe`；旧值 `PlugOrbit.exe --minimized` 一次性自动迁移，仍保护指向其他安装的自启项；`isSelfAutostartEnabled` 同步认 daemon 名。开机后只剩 daemon，托盘图标与「打开主界面」照常。
+
+### MSIX 版本漂移与路径兼容
+- `ProcessLauncher` 统一归一化路径分隔符（`/` → `\`）；`IsMsixPackagedPath` / `ResolveMsixAumid` 兼容正斜杠配置。
+- MSIX 应用更新后版本目录变化导致旧路径失效：启动时按「包族名 + 包内相对 exe 路径」用 `GetPackagesByPackageFamily`（辅以 WindowsApps 目录扫描）定位当前已安装最高版本，再走 AUMID 激活；规则无需重写即可跨版本生效。
+
+### 验证与发布
+- C++ 单测 **247/247**（新增正斜杠 MSIX 识别与 AUMID 断言）；隔离 MCP e2e **39/39**；布局守卫 36/36；编辑器守卫 53/53；l10n 11 语种 × 1621 键对称。
+- 实机验证：探针进程 `PARENT-DEAD` 且 `PATH`/`SYSTEMROOT`/`APPDATA`/`TEMP` 完整继承；旧版 Twinkle Tray 路径（反斜杠/正斜杠）均能成功激活当前已安装版本；自启项自动迁移；`cmd start` 无可见窗口。
+- 版本号同步 8 处 → 1.12.0；`artifacts/PlugOrbit-1.12.0.zip`（591 文件 = 上版 590 + `PlugOrbit.Spawn.exe`，88.5 MB）。

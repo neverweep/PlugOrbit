@@ -40,13 +40,24 @@ public static class DaemonLauncher
     {
         if (!File.Exists(DaemonPath)) return false;
 
+        // daemon 已在运行时直接返回，避免每次打开主界面都额外拉起 cmd 中间进程
+        {
+            var probe = new IpcLauncherService();
+            if (probe.TryConnect()) return true;
+        }
+
         try
         {
-            // daemon 是无窗口托盘程序，直接启动；已运行时其单实例互斥会让新进程自行退出
+            // 经 cmd start 秒退中间层拉起：daemon 的父进程（cmd）立刻退出，
+            // 进程树父链断裂 → 任务管理器把 daemon 显示为独立应用，
+            // 其内存不再计入 PlugOrbit 主进程的分组合计。
+            // 已运行时 daemon 自带单实例互斥，重复调用安全。
             Process.Start(new ProcessStartInfo
             {
-                FileName = DaemonPath,
+                FileName = "cmd.exe",
+                Arguments = "/c start \"\" " + QuotePath(DaemonPath),
                 UseShellExecute = false,
+                CreateNoWindow = true,
                 WorkingDirectory = Path.GetDirectoryName(DaemonPath),
             });
         }
@@ -66,4 +77,7 @@ public static class DaemonLauncher
         }
         return false;
     }
+
+    /// <summary>路径加引号（cmd start 的 start 命令要求第一个引号参数是窗口标题，故前补空标题）。</summary>
+    private static string QuotePath(string path) => "\"" + path + "\"";
 }

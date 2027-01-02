@@ -456,20 +456,22 @@ public static class LocalCapabilities
                 @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", writable: true);
             if (key is null) return;
             var myExe = Environment.ProcessPath ?? "";
+            var myDir = Path.GetDirectoryName(myExe) ?? "";
+            // 开机自启只拉起 daemon（托盘图标本身属于 daemon），不常驻隐藏的 UI 主进程。
+            var daemonExe = string.IsNullOrEmpty(myDir) ? "" : Path.Combine(myDir, "PlugOrbit.Daemon.exe");
             var existing = key.GetValue(valueName) as string;
             var existingExe = ExePathFromCommand(existing);
-            if (!string.IsNullOrEmpty(existingExe) &&
-                !string.IsNullOrEmpty(myExe) &&
-                !string.Equals(existingExe, myExe, StringComparison.OrdinalIgnoreCase) &&
-                File.Exists(existingExe))
+            bool ours = string.Equals(existingExe, myExe, StringComparison.OrdinalIgnoreCase) ||
+                        (!string.IsNullOrEmpty(daemonExe) &&
+                         string.Equals(existingExe, daemonExe, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrEmpty(existingExe) && !ours && File.Exists(existingExe))
             {
                 return;   // 归属于另一个安装，不碰
             }
-            if (settings.StartWithWindows && !string.IsNullOrEmpty(myExe))
+            if (settings.StartWithWindows && !string.IsNullOrEmpty(daemonExe) && File.Exists(daemonExe))
             {
-                // 自启动静默进入托盘：--minimized 由 App.OnLaunched 解析，
-                // 开机后不弹主窗口（与 SyncTrayzor 等托盘应用一致）。
-                key.SetValue(valueName, $"\"{myExe}\" --minimized");
+                // daemon 无窗口且自带托盘图标，无需 --minimized；开机后只有 daemon 一个进程。
+                key.SetValue(valueName, $"\"{daemonExe}\"");
             }
             else if (existing is not null)
             {

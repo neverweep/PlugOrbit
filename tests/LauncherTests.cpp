@@ -21,6 +21,9 @@ TTEST(msix_path_detection) {
         L"C:\\Program Files\\SomeApp\\app.exe"));
     EXPECT(!ProcessLauncher::IsMsixPackagedPath(L""));
     EXPECT(!ProcessLauncher::IsMsixPackagedPath(L"WindowsApps\\pkg\\a.exe"));  // 无前导反斜杠，不是完整路径
+    // 正斜杠形式（JSON 导入/跨工具配置）同样应识别为 MSIX 路径
+    EXPECT(ProcessLauncher::IsMsixPackagedPath(
+        L"C:/Program Files/WindowsApps/Pkg_123/app/App.exe"));
     return true;
 }
 
@@ -69,6 +72,12 @@ TTEST(msix_aumid_derivation) {
     }
     EXPECT(ProcessLauncher::ResolveMsixAumid(fullPkgDir + L"\\Fake.exe") ==
            L"Fake.Pkg_abc123!MyApp");
+    // 2c) 正斜杠路径同样应折算 AUMID
+    {
+        std::wstring fwd = fullPkgDir + L"\\Fake.exe";
+        for (wchar_t& ch : fwd) if (ch == L'\\') ch = L'/';
+        EXPECT(ProcessLauncher::ResolveMsixAumid(fwd) == L"Fake.Pkg_abc123!MyApp");
+    }
 
     // 3) 清单缺失：返回空串而不是崩溃
     fs::remove(tmp + L"\\WindowsApps\\Fake.Pkg_abc123\\AppxManifest.xml");

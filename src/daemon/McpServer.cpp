@@ -399,7 +399,7 @@ Json dispatchRpc(const Json& req) {
         Json server = Json::object();
         server["name"] = "PlugOrbit";
         // v1.8.3：serverInfo.version 与产品版本号同步（此前硬编码 1.7.0 脱节）
-        server["version"] = "1.11.0";
+        server["version"] = "1.12.0";
         Json caps = Json::object();
         Json tools = Json::object();
         tools["listChanged"] = false;

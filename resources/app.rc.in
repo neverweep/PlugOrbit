@@ -23,11 +23,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "PlugOrbit"
             VALUE "FileDescription", "@HL_FILE_DESCRIPTION@"
-            VALUE "FileVersion", "1.11.0.0"
+            VALUE "FileVersion", "1.12.0.0"
             VALUE "InternalName", "@HL_INTERNAL_NAME@"
             VALUE "OriginalFilename", "@HL_ORIGINAL_FILENAME@"
             VALUE "ProductName", "PlugOrbit"
-            VALUE "ProductVersion", "1.11.0.0"
+            VALUE "ProductVersion", "1.12.0.0"
         END
     END
     BLOCK "VarFileInfo"
